@@ -105,6 +105,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   };
   const writeBranch = async (user, body) => { const id = user.branch_id || Number(body.branch_id); if (!id || !await q1('select 1 from kh_branches where id = ? and active = 1', id)) throw bad('Hãy chọn chi nhánh'); return id; };
   const isChain = u => !u.branch_id && u.role === 'quanly';
+  // CSKH và Lead: chỉ vào Booking (xem, thêm, đổi trạng thái; không sửa, không xóa) và Feedback khách (xem). Dữ liệu khác (tổng quan, thống kê, cài đặt) bị chặn ở máy chủ.
+  const full = u => { if (u.role !== 'quanly') throw bad('Tài khoản này chỉ xem, thêm và đổi trạng thái booking, xem feedback khách', 403); return u; };
   const keyOf = b => branchKey(b.sheet_name || b.name);
   const surveyFor = (rows, branches, ids) => { const keys = new Set(branches.filter(b => ids.includes(b.id)).map(keyOf)); return rows.filter(r => keys.has(branchKey(r.branch))); };
 
@@ -147,7 +149,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   // ---------- API ----------
   const routes = [];
   const R = (method, pattern, fn, open = false) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn, open });
-  R('GET', '/api/auth/hint', () => ({ hint: demo ? 'Tài khoản demo: admin (cả chuỗi), ql1 (Quận 1), ql2 (Quận 3), cskh (NV chăm sóc khách, cả chuỗi) · Mật khẩu: demo1234' : '' }), true);
+  R('GET', '/api/auth/hint', () => ({ hint: demo ? 'Tài khoản demo: admin (cả chuỗi), ql1 (Quận 1), ql2 (Quận 3), cskh (NV CSKH, cả chuỗi), lead (Lead Quận 1) · Mật khẩu: demo1234' : '' }), true);
   R('POST', '/api/auth/login', async ({ body }, res) => {
     const u = await q1('select * from kh_users where username = ?', String(body.username ?? '').trim().toLowerCase());
     if (!u || !u.active || !await checkPw(String(body.password ?? ''), u.pass)) throw bad('Sai tên đăng nhập hoặc mật khẩu', 401);
@@ -160,7 +162,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     if (!await checkPw(String(body.old_password ?? ''), user.pass)) throw bad('Mật khẩu hiện tại không đúng', 403); const n = String(body.new_password ?? ''); if (n.length < 6) throw bad('Mật khẩu mới tối thiểu 6 ký tự');
     await run('update kh_users set pass = ? where id = ?', await hashPw(n), user.id); return { ok: true };
   });
-  R('GET', '/api/dashboard', async c => await dashboard(c.user, c.req, c.query));
+  R('GET', '/api/dashboard', async c => await dashboard(full(c.user), c.req, c.query));
 
   // Số liệu tổng hợp chỉ-đọc cho Dashboard Tổng của KẺNG BBQ TỔNG (GET /internal/summary, khóa SYNC_SECRET). Định dạng chung: kpis / charts / tables / alerts.
   async function khSummary(days, branch) {
@@ -201,12 +203,13 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     return (await q(`select * from kh_bookings where branch_id in (${ids.join(',') || 0}) and date between ? and ? order by date, time, id`, from, to)).map(b => bookingOut(b, br));
   });
   R('POST', '/api/bookings', async ({ user, body }) => {
+    if (body.id && user.role !== 'quanly') throw bad('Tài khoản này chỉ được thêm booking, không sửa', 403);
     const bid = await writeBranch(user, body), f = bookingIn(body), id = Number(body.id) || 0;
     if (id) { await ownBooking(user, id); await run('update kh_bookings set branch_id = ?, date = ?, time = ?, name = ?, phone = ?, guests = ?, note = ? where id = ?', bid, f.date, f.time, f.name, f.phone, f.guests, f.note, id); return { id }; }
     return { id: Number((await run('insert into kh_bookings (branch_id, date, time, name, phone, guests, note, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)', bid, f.date, f.time, f.name, f.phone, f.guests, f.note, 'moi', user.id, now().toISOString())).lastInsertRowid) };
   });
   R('POST', '/api/bookings/:id/status', async ({ user, params, body }) => { const b = await ownBooking(user, params.id); if (!STATUS.includes(body.status)) throw bad('Trạng thái không hợp lệ'); await run('update kh_bookings set status = ? where id = ?', body.status, b.id); return { ok: true }; });
-  R('POST', '/api/bookings/:id/delete', async ({ user, params }) => { if (user.role === 'cskh') throw bad('NV CSKH chuyển trạng thái Hủy thay vì xóa', 403); await run('delete from kh_bookings where id = ?', (await ownBooking(user, params.id)).id); return { ok: true }; });
+  R('POST', '/api/bookings/:id/delete', async ({ user, params }) => { full(user); await run('delete from kh_bookings where id = ?', (await ownBooking(user, params.id)).id); return { ok: true }; });
 
   // feedback nhân viên, thống kê khách (đọc từ QL Nhân Sự) và khảo sát (Google Sheet)
   const range = query => { const from = date(query.from, 'từ ngày'), to = date(query.to, 'đến ngày'); if (from > to) throw bad('Khoảng ngày không hợp lệ'); return [from, to]; };
@@ -215,7 +218,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     return { error: nv.error, list: nv.feedback.filter(r => ids.includes(r.branch_id)).map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })) };
   });
   R('GET', '/api/stats', async ({ user, req, query }) => {
-    const ids = await scopeIds(user, req, query), [from, to] = range(query), nv = await nvData(from, to), br = await activeBranches(), rows = nv.stats.filter(r => ids.includes(r.branch_id));
+    full(user); const ids = await scopeIds(user, req, query), [from, to] = range(query), nv = await nvData(from, to), br = await activeBranches(), rows = nv.stats.filter(r => ids.includes(r.branch_id));
     const by = br.filter(b => ids.includes(b.id)).map(b => ({ id: b.id, name: b.name, ...sumStats(rows.filter(r => r.branch_id === b.id)) }));
     return { error: nv.error, list: rows.map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })), total: sumStats(rows), by_branch: by };
   });
@@ -238,7 +241,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
       if (a) {
         const username = str(a.username, 'tên đăng nhập', 30).toLowerCase(); if (!USERNAME.test(username)) throw bad('Tên đăng nhập 3 đến 30 ký tự, chỉ gồm chữ không dấu, số, . _ -');
         const bid = a.branch_id ? int(a.branch_id, 'chi nhánh', { min: 1 }) : null; if (bid && !await q1('select 1 from kh_branches where id = ?', bid)) throw bad('Chi nhánh chưa có ở QL Khách Hàng');
-        const role = a.role === 'cskh' ? 'cskh' : 'quanly', name = str(a.name, 'họ tên', 80), old = await q1('select * from kh_users where username = ?', username), active = a.active === false ? 0 : 1;
+        const role = ['cskh', 'lead'].includes(a.role) ? a.role : 'quanly', name = str(a.name, 'họ tên', 80), old = await q1('select * from kh_users where username = ?', username), active = a.active === false ? 0 : 1;
         if (old) {
           await run('update kh_users set name = ?, branch_id = ?, role = ?, active = ? where id = ?', name, bid, role, active, old.id);
           if (a.password) { if (String(a.password).length < 6) throw bad('Mật khẩu tối thiểu 6 ký tự'); await run('update kh_users set pass = ? where id = ?', await hashPw(String(a.password)), old.id); }

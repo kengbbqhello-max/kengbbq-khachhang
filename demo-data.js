@@ -3,7 +3,7 @@
 export function seedDemo({ run, hashPw, addDays, today }) {
   run("insert into branches (id, name, address, sheet_name) values (1, 'Kẻng BBQ Quận 1', '12 Lê Lợi, Quận 1', 'Kẻng Hòa Hưng'), (2, 'Kẻng BBQ Quận 3', '88 Võ Văn Tần, Quận 3', 'Kẻng Xô Viết')");
   const pw = hashPw('demo1234');
-  for (const [u, n, r, b] of [['ql1', 'Phạm Quản Lý Q1', 'quanly', 1], ['ql2', 'Hoàng Quản Lý Q3', 'quanly', 2], ['cskh', 'Mai CSKH', 'cskh', null]]) run('insert into users (username, name, role, pass, branch_id) values (?,?,?,?,?)', u, n, r, pw, b);
+  for (const [u, n, r, b] of [['ql1', 'Phạm Quản Lý Q1', 'quanly', 1], ['ql2', 'Hoàng Quản Lý Q3', 'quanly', 2], ['cskh', 'Mai CSKH', 'cskh', null], ['lead', 'Trần Lead Q1', 'lead', 1]]) run('insert into users (username, name, role, pass, branch_id) values (?,?,?,?,?)', u, n, r, pw, b);
   const names = ['Anh Tuấn', 'Chị Lan', 'Bạn Minh', 'Anh Hùng', 'Chị Thảo', 'Công ty ABC', 'Anh Nam', 'Chị Hoa'], times = ['11:30', '12:00', '18:00', '18:30', '19:00', '19:30', '20:00'];
   let k = 0;
   for (const b of [1, 2]) for (let d = -3; d <= 6; d++) for (let i = 0; i < 2 + (d + b) % 3; i++, k++) {

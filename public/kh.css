@@ -18,3 +18,4 @@
 .fab{position:fixed;right:22px;bottom:24px;z-index:30;display:flex;align-items:center;gap:10px;padding:18px 28px;border:0;border-radius:99px;font-size:1.2rem;font-weight:800;color:#fff;background:var(--grad-btn);box-shadow:0 12px 28px -8px rgba(143,74,40,.7),inset 0 1px 0 rgba(255,255,255,.4)}
 .fab svg{width:26px;height:26px}
 @media (max-width:900px){.fab{right:16px;bottom:calc(112px + env(safe-area-inset-bottom));padding:18px 24px}}
+body.limited [data-e]{display:none} /* CSKH, Lead: đổi được trạng thái nhưng không sửa (máy chủ cũng chặn) */

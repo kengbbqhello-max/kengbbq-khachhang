@@ -7,6 +7,8 @@ const me = { user: null, chain: false, branches: [] };
 const f1 = v => v == null ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const tr = v => v >= 1e6 ? (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + 'tr' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(v);
 const hm = ts => new Date(ts).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const limited = () => me.user.role !== 'quanly'; // CSKH, Lead: chỉ Booking (xem, thêm) và Feedback khách (xem)
+const ROLE = { quanly: 'Quản lý', cskh: 'NV CSKH', lead: 'Lead' };
 const multi = () => me.branches.length > 1 && !me.user.branch_id;
 const scoreChip = v => v == null ? '<span class="muted">—</span>' : `<span class="sc s${Math.round(v)}">${f1(v)}</span>`;
 const delta = (cur, prev, inverse = false) => { if (!prev || cur == null) return ''; const p = Math.round((cur - prev) / prev * 100); if (!p) return ''; const good = inverse ? p < 0 : p > 0; return `<span class="delta ${good ? 'up' : 'down'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`; };
@@ -187,11 +189,11 @@ const ITEMS = [{ id: 'tong-quan', label: 'Tổng quan', icon: 'chart', fn: tongQ
 async function boot() {
   let data; try { data = await api('/api/auth/me'); } catch { return renderAuth((await api('/api/auth/hint').catch(() => ({}))).hint); }
   me.user = data.user; me.chain = data.chain; me.branches = data.branches;
-  const items = ITEMS.filter(i => !i.chain || me.chain), ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), noMore = items.length <= 4;
+  const items = ITEMS.filter(i => limited() ? ['booking', 'feedback'].includes(i.id) : (!i.chain || me.chain)), ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), noMore = items.length <= 4;
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.short || i.label)}</span></a>`;
-  const brand = `<a class="brand" href="#/"><img src="/logo.png" alt="Logo Kẻng BBQ"><span><b>QL KHÁCH HÀNG</b><small>Kẻng BBQ · ${me.user.role === 'cskh' ? 'NV CSKH' : me.chain ? 'Quản lý chuỗi' : 'Quản lý chi nhánh'}</small></span></a>`;
-  const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div><b>${esc(me.user.name)}</b>${me.user.role === 'cskh' ? 'NV CSKH' : 'Quản lý'}</div>`;
-  document.body.className = 'has-side';
+  const brand = `<a class="brand" href="#/"><img src="/logo.png" alt="Logo Kẻng BBQ"><span><b>QL KHÁCH HÀNG</b><small>Kẻng BBQ · ${limited() ? ROLE[me.user.role] : me.chain ? 'Quản lý chuỗi' : 'Quản lý chi nhánh'}</small></span></a>`;
+  const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div><b>${esc(me.user.name)}</b>${ROLE[me.user.role] || 'Quản lý'}</div>`;
+  document.body.className = 'has-side' + (limited() ? ' limited' : '');
   document.body.innerHTML = `<aside class="side">${brand}<nav aria-label="Menu chính">${items.map(link).join('')}</nav><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>Đổi mật khẩu</button><button class="sm" data-logout>Đăng xuất</button></div></div></aside>
     <header class="topbar">${brand}<button class="icon-btn" style="margin-left:auto" data-logout aria-label="Đăng xuất">${ic('x')}</button></header><div id="branchBar" class="branch-bar"></div><main id="view" aria-live="polite"></main>
     <nav class="tabbar" aria-label="Menu nhanh">${tabs.map(link).join('')}${noMore ? '' : `<button type="button" data-more><span class="ic">${gi('menu')}</span><span class="lbl">Thêm</span></button>`}</nav>
@@ -212,7 +214,7 @@ async function boot() {
   sheet?.addEventListener('click', e => { if (e.target.closest('a')) sheet.close(); });
   async function route() {
     stopLive(); let id = location.hash.replace(/^#\/?/, '').split('?')[0];
-    if (!ids.has(id)) { if (id) return (location.hash = '#/tong-quan'); id = 'tong-quan'; }
+    const home = items[0].id; if (!ids.has(id)) { if (id) return (location.hash = '#/' + home); id = home; }
     $$('[data-id]').forEach(a => a.classList.toggle('on', a.dataset.id === id));
     const view = $('#view'); view.innerHTML = '<p class="muted">Đang tải…</p>';
     try { await items.find(i => i.id === id).fn(view); } catch (e) { view.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }

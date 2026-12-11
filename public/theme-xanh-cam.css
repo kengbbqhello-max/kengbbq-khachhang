@@ -36,3 +36,5 @@ button.primary,.fab{background:var(--grad-btn);color:#fff;border-color:transpare
 .notice{background:#fff0dc}
 .quote{background:#f6faf2;border-left-color:#f08a3e}
 .auth-hero{background:linear-gradient(160deg,#35523f,#27402f)}.auth-hero .name,.auth-hero .sub,.auth-hero li{color:#fff !important}
+.side nav a.on .gi::before,.side nav a.on .gi::after{display:none}
+.side nav a.on .gi .i{stroke:#c9571a !important;stroke-width:2.2;filter:none;z-index:2}

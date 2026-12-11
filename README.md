@@ -17,7 +17,7 @@ Cần chạy cùng lúc QL Nhân Sự (`keng-nv`) để có Thống kê khách v
 ## Ai thấy gì
 - **Quản lý chuỗi** (tài khoản không gắn chi nhánh): chọn "Cả chuỗi" hoặc từng chi nhánh, nhập booking cho bất kỳ chi nhánh, có trang Cài đặt.
 - **Quản lý chi nhánh**: chỉ thấy và thêm booking của chi nhánh mình.
-- **NV CSKH**: nhập, sửa, đổi trạng thái booking (không xóa, chuyển sang Hủy). Gắn chi nhánh hoặc cả chuỗi như quản lý.
+- **NV CSKH và Lead**: chỉ thấy menu Booking (xem, thêm, đổi trạng thái; không sửa, không xóa) và Feedback khách (xem cả tab nhân viên lẫn khảo sát). Tổng quan, Thống kê, Cài đặt bị chặn ở máy chủ (403). Gắn một chi nhánh hoặc cả chuỗi như quản lý.
 - Tài khoản tạo ở KẺNG BBQ TỔNG, mục "Tài khoản quản lý", tab QL Khách Hàng; chọn chi nhánh và vai trò.
 
 ## Dữ liệu
