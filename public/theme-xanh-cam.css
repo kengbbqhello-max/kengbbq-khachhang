@@ -1,0 +1,38 @@
+/* Giao diện QL Khách Hàng: nền xanh dịu, thanh trên/menu xanh rừng đậm, điểm nhấn cam. Muốn đổi màu: sửa các biến ở :root. */
+:root{--bg:#dbe5d3;--card:#f6faf2;--fill:#c8d6bf;--line:#b3c6a8;--text:#1f3326;--muted:#56725b;
+--brand:#e0702e;--brand-weak:#fde6d0;--flame:#f08a3e;--flame-700:#d4651f;--cream:#e6efe1;
+--grad-btn:linear-gradient(135deg,#f6a15a,#e5702c);--grad:linear-gradient(135deg,#3a5a45,#27402f);
+--grad-side:linear-gradient(180deg,#35523f,#27402f);
+--shadow:0 1px 2px rgba(30,60,40,.06),0 10px 28px -14px rgba(30,60,40,.3)}
+h1,h2,h3,.tile .big{color:#1f3326}
+a{color:#d4651f}
+/* thanh bên (máy tính) và thanh trên (điện thoại) */
+.side{border-right:0;box-shadow:6px 0 30px -20px rgba(20,40,28,.7)}
+.side,.side *{color:#e6efe1 !important}
+.side .brand b,.topbar .brand b{color:#fff !important}
+.side .brand small,.topbar .brand small{color:#cfe0c8 !important;opacity:1}
+.side nav a:hover{background:rgba(255,255,255,.1)}
+.side nav a.on,.side nav a.active,.side nav a[aria-current]{background:#f6faf2 !important;box-shadow:inset 3px 0 0 #e8742a,0 6px 16px -10px rgba(0,0,0,.5) !important}
+.side nav a.on .lbl,.side nav a.on .gi,.side nav a.on .gi svg{color:#c9571a !important;font-weight:800}
+.side nav a.on .gi{background:#fde6d0 !important;border-color:#f3c9a2 !important}
+.side .me{border-top:1px solid rgba(255,255,255,.15)}
+.side .me button{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+.side .me .av,.sheet .av{color:#fff !important}
+.topbar{background:var(--grad) !important;color:#fff;border-bottom:0}
+.topbar .icon-btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25);color:#ffd2ad}
+.tabbar{background:#2d4636 !important;border:0;box-shadow:0 12px 30px -14px rgba(20,40,28,.7)}
+.tabbar a,.tabbar button{color:#cfe0c8 !important}
+.tabbar .on{background:var(--grad-btn) !important}
+.tabbar .on,.tabbar .on span{color:#fff !important}
+/* nội dung */
+.tabs{background:#c8d6bf}.tabs button.on,.tabs .on{background:#f6faf2;color:#c9571a;box-shadow:0 2px 8px -4px rgba(30,60,40,.5)}
+button.primary,.fab{background:var(--grad-btn);color:#fff;border-color:transparent}
+.fab{box-shadow:0 14px 30px -10px rgba(229,112,44,.75),inset 0 1px 0 rgba(255,255,255,.45)}
+.tile.accent,.tile.warn{background:linear-gradient(180deg,#f6faf2,#fff0dc);border-color:rgba(232,116,42,.35)}
+.tile.warn .big{color:#c9571a}
+.hb .track{background:#c8d6bf}.hb .track i{background:linear-gradient(90deg,#f6b46a,#e5702c)}
+.badge.accent{background:#fde6d0;color:#c9571a}
+.bk-row{background:#f6faf2;border-color:#b3c6a8}
+.notice{background:#fff0dc}
+.quote{background:#f6faf2;border-left-color:#f08a3e}
+.auth-hero{background:linear-gradient(160deg,#35523f,#27402f)}.auth-hero .name,.auth-hero .sub,.auth-hero li{color:#fff !important}

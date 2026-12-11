@@ -1,0 +1,24 @@
+{
+  "name": "keng-kh",
+  "version": "3.0.0",
+  "private": true,
+  "description": "QL Khách Hàng (Kẻng BBQ): booking, feedback khách, thống kê khách theo chi nhánh, có trang tổng quan.",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo",
+    "test": "node --test test/",
+    "test:cloud": "node --test test/cloud-kh.test.js test/cloud-sso.test.js test/cloud-summary.test.js",
+    "demo:cloud": "node demo-cloud.mjs"
+  },
+  "dependencies": {
+    "postgres": "^4.3.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

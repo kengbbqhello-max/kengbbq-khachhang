@@ -1,0 +1,20 @@
+/* QL Khách Hàng: phần riêng thêm vào bộ giao diện chung của Kẻng */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.toolbar select,.toolbar input{width:auto}
+.delta{font-size:.78rem;font-weight:700;margin-left:6px}.delta.up{color:#2f7a3f}.delta.down{color:#c0432b}
+.bk-day{margin:18px 0 8px;font-weight:800;color:var(--text)}
+.bk-row{display:grid;grid-template-columns:62px 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-bottom:8px}
+.bk-row .tm{font-weight:800;font-size:1.05rem}.bk-row .nm{font-weight:700}.bk-row .sub{color:var(--muted);font-size:.85rem}
+.bk-row.dim{opacity:.6}.bk-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:700px){.bk-row{grid-template-columns:54px 1fr}.bk-act{grid-column:1/-1;justify-content:flex-start}}
+.chart text{font-size:11px;fill:var(--muted)}.chart .val{fill:var(--text);font-weight:700}
+.notice{padding:12px 14px;border-radius:14px;background:#fff4e8;border:1px solid rgba(224,138,60,.45);margin-bottom:14px;font-size:.9rem}
+.upd{color:var(--muted);font-size:.82rem}
+.quote{padding:10px 12px;border-left:3px solid var(--flame);background:rgba(255,255,255,.5);border-radius:0 12px 12px 0;margin:8px 0}
+.quote .sub{color:var(--muted);font-size:.8rem;margin-bottom:2px}
+.sc{display:inline-block;min-width:30px;text-align:center;padding:2px 8px;border-radius:99px;color:#fff;font-weight:800;font-size:.8rem}
+.sc.s5,.sc.s4{background:#2f7a3f}.sc.s3{background:#d28a1c}.sc.s2,.sc.s1{background:#c0432b}
+/* Nút thêm booking lớn, cố định góc dưới phải; trên điện thoại nằm trên thanh menu */
+.fab{position:fixed;right:22px;bottom:24px;z-index:30;display:flex;align-items:center;gap:10px;padding:18px 28px;border:0;border-radius:99px;font-size:1.2rem;font-weight:800;color:#fff;background:var(--grad-btn);box-shadow:0 12px 28px -8px rgba(143,74,40,.7),inset 0 1px 0 rgba(255,255,255,.4)}
+.fab svg{width:26px;height:26px}
+@media (max-width:900px){.fab{right:16px;bottom:calc(112px + env(safe-area-inset-bottom));padding:18px 24px}}
