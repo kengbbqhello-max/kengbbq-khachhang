@@ -15,7 +15,7 @@ async function boot() {
   const seen = [];
   const fakeNv = http.createServer((req, res) => { seen.push(req.headers['x-sync-secret']); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(nv)); });
   await new Promise(r => fakeNv.listen(0, r));
-  const seed = async ({ run, hashPw }) => { await run("insert into kh_branches (id, name, sheet_name) values (1, 'Kẻng BBQ Quận 1', 'Kẻng Hòa Hưng'), (2, 'Kẻng BBQ Quận 3', 'Kẻng Xô Viết')"); const pw = await hashPw('demo1234');
+  const seed = async ({ run, hashPw }) => { for (const r of nv.stats) await run("insert into kh_cust_stats (branch_id, date, revenue, tables_n, guests, created_at) values (?,?,?,?,?,'x')", r.branch_id, r.date, r.revenue, r.tables, r.guests); await run("insert into kh_branches (id, name, sheet_name) values (1, 'Kẻng BBQ Quận 1', 'Kẻng Hòa Hưng'), (2, 'Kẻng BBQ Quận 3', 'Kẻng Xô Viết')"); const pw = await hashPw('demo1234');
     for (const [u, r, b] of [['ql1', 'quanly', 1], ['ql2', 'quanly', 2], ['cskh', 'cskh', null], ['lead', 'lead', 1]]) await run('insert into kh_users (username, name, role, pass, branch_id) values (?,?,?,?,?)', u, u, r, pw, b); };
   const { server, db } = await createCloudApp({ seed, syncSecret: 'sec', nvUrl: `http://localhost:${fakeNv.address().port}`, sheetText: async () => CSV });
   await new Promise(r => server.listen(0, r));
@@ -101,7 +101,8 @@ test('CSKH và Lead: booking (xem, thêm) và feedback (xem); tổng quan, thố
   const { client, close } = await boot(); const q = `from=${ago(30)}&to=${today}`;
   for (const u of ['cskh', 'lead']) {
     const c = client(); await login(c, u);
-    for (const p of ['/api/dashboard', `/api/stats?${q}`, '/api/branch-map']) assert.equal((await c('GET', p)).status, 403, u + ' ' + p);
+    for (const p of ['/api/dashboard', '/api/branch-map']) assert.equal((await c('GET', p)).status, 403, u + ' ' + p);
+    assert.equal((await c('GET', `/api/stats?${q}`)).status, u === 'lead' ? 200 : 403, u + ' stats'); // Lead được xem và nhập thống kê khách
     for (const p of [`/api/feedback?${q}`, `/api/survey?${q}`]) assert.equal((await c('GET', p)).status, 200, u + ' ' + p); // được xem feedback khách
     assert.equal((await c('POST', '/api/branch-map', { id: 1, sheet_name: 'x' })).status, 403);
     assert.equal((await c('GET', `/api/bookings?from=${today}&to=${today}`)).status, 200);
@@ -112,4 +113,33 @@ test('CSKH và Lead: booking (xem, thêm) và feedback (xem); tổng quan, thố
   const lead = client(); await login(lead, 'lead'); // Lead gắn chi nhánh 1: chỉ thấy booking chi nhánh 1
   assert.ok((await lead('GET', `/api/bookings?from=${today}&to=${today}`, null, { 'X-Branch': '2' })).data.every(b => b.branch_id === 1));
   close();
+});
+
+test('thống kê khách: Quản lý và Lead nhập, sửa, xóa; CSKH không; nhập Excel chỉ Quản lý', async () => {
+  const { client, close } = await boot(), ql = client(), lead = client(), cskh = client();
+  await login(ql, 'ql1'); await login(lead, 'lead'); await login(cskh, 'cskh');
+  const day = ago(3), get = async () => (await ql('GET', `/api/stats?from=${day}&to=${day}`)).data;
+  assert.equal((await lead('POST', '/api/stats/save', { date: day, revenue: '11.729.150', tables: '30', guests: '80', gender: 'nam nữ cân bằng', crowd: 'hssv' })).status, 200);
+  assert.equal((await ql('POST', '/api/stats/save', { date: day, revenue: 12000000, branch_id: 2 })).status, 200); // tài khoản chi nhánh 1 không ghi được sang chi nhánh 2
+  const d = await get(); assert.equal(d.list.length, 1); assert.equal(d.list[0].branch_id, 1); assert.equal(d.total.revenue, 12000000);
+  for (const bad of [{ date: day }, { date: '2099-01-01', revenue: 1 }, { date: day, revenue: 1, gender: 'abc' }]) assert.equal((await ql('POST', '/api/stats/save', bad)).status, 400);
+  assert.equal((await cskh('POST', '/api/stats/save', { branch_id: 1, date: day, revenue: 1 })).status, 403);
+  assert.equal((await lead('POST', '/api/stats/import', { rows: [] })).status, 403);
+  assert.deepEqual((await ql('POST', '/api/stats/import', { rows: [{ date: day, revenue: 1 }, { date: ago(4), revenue: 2 }, { date: 'x', revenue: 1 }] })).data, { imported: 1, updated: 1, invalid: 1 });
+  assert.equal((await lead('POST', '/api/stats/delete', { date: day })).status, 200); assert.equal((await get()).list.length, 0);
+  close();
+});
+
+test('cổng nội bộ booking cho web nhân viên: cần khóa bí mật, chỉ đúng chi nhánh', async () => {
+  const { server, db } = await createCloudApp({ syncSecret: 'sec', sheetText: async () => CSV, seed: async ({ run }) => { await run("insert into kh_branches (id, name) values (1, 'A'), (2, 'B')"); await run("insert into kh_bookings (branch_id, date, time, name, phone, guests, created_at) values (1, '2026-01-05', '19:00', 'K', '0901234567', 4, 'x')"); } });
+  await new Promise(r => server.listen(0, r));
+  const call = async (path, body, secret = 'sec') => { const res = await fetch(`http://localhost:${server.address().port}${path}`, { method: body ? 'POST' : 'GET', headers: { 'X-Sync-Secret': secret }, body: body && JSON.stringify(body) }); return { status: res.status, data: await res.json() }; };
+  const q = '/internal/bookings?from=2026-01-01&to=2026-01-31&branches=';
+  assert.equal((await call(q + '1', null, 'sai')).status, 403);
+  assert.equal((await call(q + '2')).data.list.length, 0);
+  const b = (await call(q + '1')).data.list[0]; assert.equal(b.name, 'K');
+  assert.equal((await call('/internal/booking-status', { id: b.id, branch_id: 2, status: 'daden' })).status, 404);
+  assert.equal((await call('/internal/booking-status', { id: b.id, branch_id: 1, status: 'daden' })).status, 200);
+  assert.equal((await call(q + '1')).data.list[0].status, 'daden');
+  server.closeAllConnections(); server.close(); db.close();
 });

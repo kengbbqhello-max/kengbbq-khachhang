@@ -80,8 +80,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     try {
       const res = await fetch(`${nvUrl.replace(/\/$/, '')}/internal/khach?from=${from}&to=${to}`, { headers: { 'X-Sync-Secret': syncSecret }, signal: AbortSignal.timeout(6000) });
       const d = await res.json().catch(() => ({})); if (!res.ok) throw new Error(d.error || res.status);
-      return { feedback: d.feedback || [], stats: d.stats || [], error: '' };
-    } catch (e) { return { feedback: [], stats: [], error: `Chưa đọc được dữ liệu QL Nhân Sự (${e.message}). Kiểm tra trang QL Nhân Sự đang chạy và cùng khóa SYNC_SECRET.` }; }
+      return { feedback: d.feedback || [], error: '' };
+    } catch (e) { return { feedback: [], error: `Chưa đọc được dữ liệu QL Nhân Sự (${e.message}). Kiểm tra trang QL Nhân Sự đang chạy và cùng khóa SYNC_SECRET.` }; }
   });
   let sheetState = { rows: [], at: 0, error: '' };
   const sheet = async () => await cached('sheet', 30000, async () => {
@@ -91,6 +91,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     } catch (e) { sheetState = { ...sheetState, error: `Chưa đọc được Google Sheet (${e.message}). Sheet cần để chế độ "Bất kỳ ai có đường liên kết đều xem được". Đang hiện dữ liệu lần đọc trước.` }; }
     return sheetState;
   });
+
+  const statsBetween = async (from, to) => (await q('select * from kh_cust_stats where date between ? and ? order by date desc', from, to)).map(x => ({ branch_id: x.branch_id, date: x.date, revenue: x.revenue, tables: x.tables_n, guests: x.guests, gender: x.gender, crowd: x.crowd }));
 
   // ---------- phiên đăng nhập, quyền ----------
   const parseCookie = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, v.join('=')]));
@@ -107,6 +109,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   const isChain = u => !u.branch_id && u.role === 'quanly';
   // CSKH và Lead: chỉ vào Booking (xem, thêm, đổi trạng thái; không sửa, không xóa) và Feedback khách (xem). Dữ liệu khác (tổng quan, thống kê, cài đặt) bị chặn ở máy chủ.
   const full = u => { if (u.role !== 'quanly') throw bad('Tài khoản này chỉ xem, thêm và đổi trạng thái booking, xem feedback khách', 403); return u; };
+  // Thống kê khách: Quản lý và Lead được xem, nhập, sửa, xóa.
+  const statUser = u => { if (u.role !== 'quanly' && u.role !== 'lead') throw bad('Tài khoản này không xem được thống kê khách', 403); return u; };
   const keyOf = b => branchKey(b.sheet_name || b.name);
   const surveyFor = (rows, branches, ids) => { const keys = new Set(branches.filter(b => ids.includes(b.id)).map(keyOf)); return rows.filter(r => keys.has(branchKey(r.branch))); };
 
@@ -123,7 +127,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     const days = [7, 30, 90].includes(Number(query.days)) ? Number(query.days) : 7, t = todayStr(), from = addDays(t, -(days - 1)), pFrom = addDays(from, -days), pTo = addDays(from, -1);
     const ids = await scopeIds(user, req, query), branches = await activeBranches(), inIds = b => ids.includes(b.id);
     const [nv, sh] = await Promise.all([await nvData(pFrom, t), await sheet()]);
-    const stats = nv.stats.filter(r => ids.includes(r.branch_id)), fb = nv.feedback.filter(r => ids.includes(r.branch_id));
+    const stats = (await statsBetween(pFrom, t)).filter(r => ids.includes(r.branch_id)), fb = nv.feedback.filter(r => ids.includes(r.branch_id));
     const cur = stats.filter(r => r.date >= from), prev = stats.filter(r => r.date <= pTo);
     const series = Array.from({ length: days }, (_, i) => { const d = addDays(from, i), rs = cur.filter(r => r.date === d); return { date: d, revenue: sum(rs, 'revenue'), guests: sum(rs, 'guests') }; });
     const fbCur = fb.filter(r => r.date >= from), che = fbCur.filter(r => r.kind === 'Chê');
@@ -169,14 +173,14 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     const today = todayStr(), from = addDays(today, -(days - 1)), brs = (await activeBranches()).filter(b => !branch || b.id === branch), ids = brs.map(b => b.id), inIds = r => ids.includes(r.branch_id);
     const dates = Array.from({ length: days }, (_, i) => addDays(from, i)), bks = (await q('select * from kh_bookings where date between ? and ?', from, addDays(today, 7))).filter(inIds);
     const past = bks.filter(b => b.date <= today), todays = bks.filter(b => b.date === today), upcoming = bks.filter(b => b.date > today && b.status !== 'huy');
-    const [nv, sh] = await Promise.all([await nvData(from, today), await sheet()]), stats = nv.stats.filter(inIds), fb = nv.feedback.filter(inIds), sv = surveyFor(sh.rows, await activeBranches(), ids).filter(r => r.date >= from && r.date <= today);
+    const [nv, sh] = await Promise.all([await nvData(from, today), await sheet()]), stats = (await statsBetween(from, today)).filter(inIds), fb = nv.feedback.filter(inIds), sv = surveyFor(sh.rows, await activeBranches(), ids).filter(r => r.date >= from && r.date <= today);
     const decided = past.filter(b => b.status === 'daden' || b.status === 'khongden'), noShow = decided.length ? Math.round(decided.filter(b => b.status === 'khongden').length / decided.length * 100) : null;
     const per = (rows, f) => dates.map(d => rows.filter(r => r.date === d).reduce((s, r) => s + f(r), 0)), overall = avg(sv.map(r => r.overall)), bad = fb.filter(f => f.kind === 'Chê');
     const hours = Array.from({ length: 14 }, (_, i) => i + 10), alerts = [];
     if (noShow !== null && noShow >= 20) alerts.push({ level: 'warn', text: `Tỉ lệ khách không đến ${noShow}% trong ${days} ngày` });
     if (overall !== null && overall < 4) alerts.push({ level: 'bad', text: `Điểm hài lòng khách ${overall}/5, dưới mức 4` });
     if (bad.length >= 3) alerts.push({ level: 'warn', text: `${bad.length} phản hồi "Chê" trong ${days} ngày` });
-    if (nv.error) alerts.push({ level: 'warn', text: 'Chưa đọc được doanh thu, feedback từ QL Nhân Sự' });
+    if (nv.error) alerts.push({ level: 'warn', text: 'Chưa đọc được feedback từ QL Nhân Sự' });
     if (sh.error) alerts.push({ level: 'warn', text: 'Chưa đọc được khảo sát Google Sheet' });
     const allBr = await activeBranches();
     return { site: 'khachhang', alerts,
@@ -217,10 +221,27 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     const ids = await scopeIds(user, req, query), [from, to] = range(query), nv = await nvData(from, to), br = await activeBranches();
     return { error: nv.error, list: nv.feedback.filter(r => ids.includes(r.branch_id)).map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })) };
   });
+  const GENDER = ['Nam nhiều hơn nữ', 'Nữ nhiều hơn Nam', 'Nam nữ cân bằng'], CROWD = ['HSSV', 'Nhân viên văn phòng', 'Cặp đôi', 'Gia đình', 'Khác'];
+  const pick = (v, list, name) => { const t = String(v ?? '').trim(); if (!t) return ''; const f = list.find(x => plain(x) === plain(t)); if (!f) throw bad(`${name} không hợp lệ`); return f; };
+  const csNum = (v, name) => { const t = String(v ?? '').replace(/[.,\s₫đ]/g, ''); return t === '' ? null : int(t, name); };
+  const csIn = b => { const f = { date: date(b.date), revenue: csNum(b.revenue, 'doanh thu'), tables: csNum(b.tables, 'số lượt bàn'), guests: csNum(b.guests, 'số lượng khách'), gender: pick(b.gender, GENDER, 'tỉ lệ nam/nữ'), crowd: pick(b.crowd, CROWD, 'phần đông khách') };
+    if (f.date > todayStr()) throw bad('Chưa ghi được cho ngày chưa tới'); if (f.revenue === null) throw bad('Thiếu doanh thu'); return f; };
+  const csSave = async (bid, f, uid) => await run('insert into kh_cust_stats (branch_id, date, revenue, tables_n, guests, gender, crowd, created_by, created_at) values (?,?,?,?,?,?,?,?,?) on conflict(branch_id, date) do update set revenue = excluded.revenue, tables_n = excluded.tables_n, guests = excluded.guests, gender = excluded.gender, crowd = excluded.crowd, created_by = excluded.created_by, created_at = excluded.created_at', bid, f.date, f.revenue, f.tables, f.guests, f.gender, f.crowd, uid, now().toISOString());
   R('GET', '/api/stats', async ({ user, req, query }) => {
-    full(user); const ids = await scopeIds(user, req, query), [from, to] = range(query), nv = await nvData(from, to), br = await activeBranches(), rows = nv.stats.filter(r => ids.includes(r.branch_id));
+    statUser(user); const ids = await scopeIds(user, req, query), [from, to] = range(query), br = await activeBranches(), rows = (await statsBetween(from, to)).filter(r => ids.includes(r.branch_id));
     const by = br.filter(b => ids.includes(b.id)).map(b => ({ id: b.id, name: b.name, ...sumStats(rows.filter(r => r.branch_id === b.id)) }));
-    return { error: nv.error, list: rows.map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })), total: sumStats(rows), by_branch: by };
+    return { gender: GENDER, crowd: CROWD, list: rows.map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })), total: sumStats(rows), by_branch: by };
+  });
+  R('POST', '/api/stats/save', async ({ user, body }) => { statUser(user); await csSave(await writeBranch(user, body), csIn(body), user.id); return { ok: true }; });
+  R('POST', '/api/stats/delete', async ({ user, body }) => { statUser(user); await run('delete from kh_cust_stats where branch_id = ? and date = ?', await writeBranch(user, body), date(body.date)); return { ok: true }; });
+  R('POST', '/api/stats/import', async ({ user, body }) => {
+    full(user); const bid = await writeBranch(user, body), rows = Array.isArray(body.rows) ? body.rows : []; if (rows.length > 500) throw bad('Mỗi lần nhập tối đa 500 dòng');
+    let imported = 0, updated = 0, invalid = 0;
+    await tx(async () => {
+      for (const row of rows) { let f; try { f = csIn(row); } catch { invalid++; continue; }
+        const had = await q1('select 1 from kh_cust_stats where branch_id = ? and date = ?', bid, f.date); await csSave(bid, f, user.id); had ? updated++ : imported++; }
+    });
+    return { imported, updated, invalid };
   });
   R('GET', '/api/survey', async ({ user, req, query }) => {
     const ids = await scopeIds(user, req, query), [from, to] = range(query), sh = await sheet(), br = await activeBranches();
@@ -278,6 +299,14 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
         }
         if (P === '/internal/sync' && M === 'POST') { secretOk(request); return json(200, await sync(await readBody(request))); }
         if (P === '/internal/summary' && M === 'GET') { secretOk(request); return json(200, await khSummary(Math.min(Math.max(Number(url.searchParams.get('days')) || 7, 1), 90), Number(url.searchParams.get('branch')) || 0)); }
+        if (P === '/internal/bookings' && M === 'GET') { secretOk(request); // QL Nhân Sự gọi hộ web nhân viên
+          const ids = String(url.searchParams.get('branches') || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0), br = await activeBranches();
+          const rows = await q(`select * from kh_bookings where branch_id in (${ids.join(',') || 0}) and date between ? and ? order by date, time, id`, date(url.searchParams.get('from'), 'từ ngày'), date(url.searchParams.get('to'), 'đến ngày'));
+          return json(200, { list: rows.map(b => bookingOut(b, br)) }); }
+        if (P === '/internal/booking-status' && M === 'POST') { secretOk(request); const body = await readBody(request);
+          const b = await q1('select * from kh_bookings where id = ? and branch_id = ?', int(body.id, 'booking', { min: 1 }), int(body.branch_id, 'chi nhánh', { min: 1 }));
+          if (!b) throw bad('Không tìm thấy booking', 404); if (!STATUS.includes(body.status)) throw bad('Trạng thái không hợp lệ');
+          await run('update kh_bookings set status = ? where id = ?', body.status, b.id); return json(200, { ok: true }); }
         if (!P.startsWith('/api/')) return assets ? assets(request) : new Response('Không tìm thấy', { status: 404 });
         const route = routes.map(r => r.method === M && { r, m: r.re.exec(P) }).find(x => x && x.m);
         if (!route) throw bad('Không tìm thấy', 404);

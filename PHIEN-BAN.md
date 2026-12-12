@@ -10,3 +10,5 @@ Thay đổi đi kèm ở trang khác (không làm đổi dữ liệu của chún
 - KẺNG BBQ TỔNG v3: tab QL Khách Hàng ở "Tài khoản quản lý" (có chọn vai trò), chi nhánh mới/sửa được gửi sang cả QL Nhân Sự và QL Khách Hàng. Bản sao trước: keng-tong-v2-backup.
 - QL Nhân Sự (keng-nv): thêm cổng đọc `GET /internal/khach` (chỉ đọc, có khóa). Không đổi giao diện hay dữ liệu, vẫn v6. Bản sao trước: keng-nv-v6-backup.
 | v2 | 2026-12-10 | Thêm cổng đọc `GET /internal/summary` (chỉ đọc, có khóa SYNC_SECRET) cho Dashboard Tổng: booking, doanh thu, lượt khách, tỉ lệ không đến, điểm hài lòng, phản hồi Chê. Không đổi giao diện hay dữ liệu. Bản sao trước: keng-kh-v1b-backup. |
+
+- 2026-12-12 (đã code, CHỜ DUYỆT demo, chưa deploy): Thống kê khách nhập và lưu tại QL Khách Hàng (Quản lý, Lead; nhập Excel chỉ Quản lý), bỏ khỏi QL Nhân Sự; cổng /internal/bookings cho web nhân viên. Khi deploy: port src/cloud, tạo bảng và chép số liệu từ nv_cust_stats.

@@ -1,5 +1,6 @@
 // QL KHÁCH HÀNG (Kẻng BBQ): tổng quan, booking, feedback khách, thống kê khách. Giao diện dùng chung bộ style của Kẻng.
-import { $, $$, api, post, esc, vnd, num, today, addDays, dmy, dmyFull, dow, toast, safe, modal, confirmBox, ic, gi, initials } from '/core.js';
+import { $, $$, api, post, esc, vnd, num, today, addDays, dmy, dmyFull, dow, toast, safe, modal, confirmBox, ic, gi, initials, download, XLSX_T } from '/core.js';
+import { buildXlsx } from '/xlsx-lite.js';
 
 const ST = { moi: 'Mới', xacnhan: 'Đã xác nhận', daden: 'Đã đến', khongden: 'Không đến', huy: 'Đã hủy' };
 const ST_CLS = { moi: 'warn', xacnhan: 'accent', daden: 'ok', khongden: 'bad', huy: '' };
@@ -7,7 +8,7 @@ const me = { user: null, chain: false, branches: [] };
 const f1 = v => v == null ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const tr = v => v >= 1e6 ? (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + 'tr' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(v);
 const hm = ts => new Date(ts).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-const limited = () => me.user.role !== 'quanly'; // CSKH, Lead: chỉ Booking (xem, thêm) và Feedback khách (xem)
+const limited = () => me.user.role !== 'quanly'; // CSKH, Lead: Booking (xem, thêm), Feedback khách (xem); Lead thêm Thống kê khách
 const ROLE = { quanly: 'Quản lý', cskh: 'NV CSKH', lead: 'Lead' };
 const multi = () => me.branches.length > 1 && !me.user.branch_id;
 const scoreChip = v => v == null ? '<span class="muted">—</span>' : `<span class="sc s${Math.round(v)}">${f1(v)}</span>`;
@@ -63,7 +64,7 @@ async function tongQuan(el) {
         <tbody>${d.compare.map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${vnd(c.revenue)}</td><td class="num">${num(c.guests)}</td><td class="num">${c.per_guest_rev ? vnd(c.per_guest_rev) : '—'}</td><td class="num">${c.upcoming}</td><td class="num">${scoreChip(c.survey_overall)} <span class="muted">(${c.survey_n})</span></td><td class="num">${c.khen} / ${c.che}${c.che_open ? ` <span class="badge bad">${c.che_open} chưa xử lý</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
       <div class="grid2"><div class="card"><h2>${gi('star')} Khảo sát theo nhóm</h2>${hbars(groups(sv.cur.criteria))}
         ${weak.length ? `<h3 style="margin-bottom:6px">Cần cải thiện nhất</h3>${hbars(weak)}` : ''}</div>
-        <div class="card"><h2>${gi('alert')} Lời chê gần đây</h2>${f.recent_che.length ? f.recent_che.map(r => `<div class="quote"><div class="sub">${dmy(r.date)} · ${esc(r.branch)} · ${esc(r.category)} ${r.solution ? '<span class="badge ok">Đã có phương án</span>' : '<span class="badge bad">Chưa xử lý</span>'}</div>${esc(r.content)}</div>`).join('') : '<p class="empty">Không có lời chê nào trong kỳ.</p>'}
+        <div class="card"><h2>${gi('alert')} Lời chê gần đây</h2>${f.recent_che.length ? f.recent_che.map(r => `<div class="quote"><div class="sub">${dmy(r.date)} · ${esc(r.branch)}${r.author ? ' · ' + esc(r.author) : ''} · ${esc(r.category)} ${r.solution ? '<span class="badge ok">Đã có phương án</span>' : '<span class="badge bad">Chưa xử lý</span>'}</div>${esc(r.content)}</div>`).join('') : '<p class="empty">Không có lời chê nào trong kỳ.</p>'}
           <p style="margin-bottom:0"><a href="#/feedback">Xem tất cả feedback</a></p></div></div>
       <div class="grid2"><div class="card"><h2>${gi('bell')} Khảo sát điểm thấp (≤ 3 sao)</h2>${sv.low.length ? sv.low.map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${scoreChip(r.overall)}</div>${esc(r.comment || '(không có góp ý)')}</div>`).join('') : '<p class="empty">Không có phiếu điểm thấp.</p>'}</div>
         <div class="card"><h2>${gi('send')} Góp ý mới từ khách</h2>${sv.comments.length ? sv.comments.map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${scoreChip(r.overall)}</div>${esc(r.comment)}</div>`).join('') : '<p class="empty">Chưa có góp ý trong kỳ.</p>'}</div></div>`;
@@ -128,7 +129,7 @@ async function feedback(el) {
       box.innerHTML = `${notice([d.error].filter(Boolean))}<div class="kpis"><div class="tile kpi"><div class="kh">${gi('checkc')}<span>Khen</span></div><div class="big">${n('Khen')}</div></div><div class="tile kpi"><div class="kh">${gi('alert')}<span>Chê</span></div><div class="big">${n('Chê')}</div></div>
         <div class="tile kpi"><div class="kh">${gi('send')}<span>Đóng góp</span></div><div class="big">${n('Đóng góp')}</div></div><div class="tile kpi ${open ? 'warn' : ''}"><div class="kh">${gi('bell')}<span>Chê chưa có phương án</span></div><div class="big">${open}</div></div></div>
         <div class="card"><div class="toolbar"><select id="fk"><option value="">Mọi loại</option>${['Khen', 'Chê', 'Đóng góp'].map(k => `<option ${fbKind === k ? 'selected' : ''}>${k}</option>`).join('')}</select><span class="muted">Nhân viên nhập trên Kẻng NV; xử lý và sửa ở QL Nhân Sự. Trang này chỉ xem.</span></div>
-        <div class="table-wrap"><table><thead><tr><th>Ngày</th>${multi() ? '<th>Chi nhánh</th>' : ''}<th>Loại</th><th>Phân loại</th><th>Nội dung</th><th>Phương án</th><th>Cảm ơn</th></tr></thead><tbody>${list.map(r => `<tr><td>${dmy(r.date)}</td>${multi() ? `<td>${esc(r.branch)}</td>` : ''}<td><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span></td><td>${esc(r.category)}</td><td style="white-space:normal;min-width:220px">${esc(r.content)}</td><td style="white-space:normal;min-width:160px">${esc(r.solution) || (r.kind === 'Chê' ? '<span class="badge bad">Chưa có</span>' : '')}</td><td>${r.thanked ? '✓' : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">Không có feedback.</td></tr>`}</tbody></table></div></div>`;
+        <div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Chi nhánh</th><th>Nhân viên</th><th>Loại</th><th>Phân loại</th><th>Nội dung</th><th>Phương án</th><th>Cảm ơn</th></tr></thead><tbody>${list.map(r => `<tr><td>${dmy(r.date)}</td><td style="white-space:nowrap">${esc(r.branch)}</td><td style="white-space:nowrap">${esc(r.author) || '—'}</td><td><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span></td><td>${esc(r.category)}</td><td style="white-space:normal;min-width:220px">${esc(r.content)}</td><td style="white-space:normal;min-width:160px">${esc(r.solution) || (r.kind === 'Chê' ? '<span class="badge bad">Chưa có</span>' : '')}</td><td>${r.thanked ? '✓' : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">Không có feedback.</td></tr>`}</tbody></table></div></div>`;
       $('#fk', box).onchange = e => { fbKind = e.target.value; feedback(el); };
     } else {
       const d = await api('/api/survey?' + q), s = d.summary, list = fbOnly === 'cmt' ? d.list.filter(r => r.comment) : fbOnly === 'low' ? d.list.filter(r => r.overall != null && r.overall <= 3) : d.list;
@@ -152,22 +153,76 @@ async function feedback(el) {
   await draw();
 }
 
-// ================= THỐNG KÊ KHÁCH =================
+// ================= THỐNG KÊ KHÁCH (nhập tại đây: Quản lý và Lead; nhập Excel: Quản lý) =================
+// Chi nhánh đang ghi: tài khoản gắn chi nhánh là chi nhánh đó; tài khoản chuỗi dùng chi nhánh chọn trên đầu trang.
+const pickedBranch = () => me.user.branch_id || Number(localStorage.getItem('nv-branch')) || 0;
+const branchField = def => me.user.branch_id ? '' : `<p><label>Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></p>`;
+function statForm(s, d0, done) {
+  const opts = (list, cur) => `<option value="">Chưa chọn</option>${list.map(x => `<option ${cur === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}`, v = x => x ?? '';
+  const d = modal(`<h2>${gi('users')} Thống kê khách ngày</h2><form id="f">${branchField(s.branch_id || pickedBranch())}
+    <p><label>Ngày</label><input id="d" type="date" max="${today()}" value="${s.date}" required></p>
+    <p><label>Doanh thu (₫)</label><input id="rv" inputmode="numeric" value="${v(s.revenue)}" placeholder="11729150" required></p>
+    <div class="grid2" style="gap:10px"><p><label>Số lượt bàn</label><input id="tb" inputmode="numeric" value="${v(s.tables)}"></p><p><label>Số lượng khách</label><input id="gu" inputmode="numeric" value="${v(s.guests)}"></p></div>
+    <p><label>Tỉ lệ nam/nữ</label><select id="ge">${opts(d0.gender, s.gender)}</select></p><p><label>Phần đông khách</label><select id="cr">${opts(d0.crowd, s.crowd)}</select></p>
+    <div class="row"><button type="button" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
+  $('#f', d).onsubmit = safe(async e => { e.preventDefault(); await post('/api/stats/save', { branch_id: $('#br', d)?.value, date: $('#d', d).value, revenue: $('#rv', d).value, tables: $('#tb', d).value, guests: $('#gu', d).value, gender: $('#ge', d).value, crowd: $('#cr', d).value }); d.close(); toast('Đã lưu'); done(); });
+}
+
+// "20/10/2026", "20/10" (thiếu năm thì lấy năm nay, ra ngày chưa tới thì lùi một năm), hoặc "2026-10-20"
+function toIso(v) {
+  const s = String(v ?? '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{4}))?$/); if (!m) return null;
+  const pad = n => String(n).padStart(2, '0'), y = m[3] || today().slice(0, 4), iso = `${y}-${pad(m[2])}-${pad(m[1])}`;
+  return !m[3] && iso > today() ? `${y - 1}-${pad(m[2])}-${pad(m[1])}` : iso;
+}
+const loadXlsx = () => window.XLSX ? Promise.resolve() : new Promise((ok, fail) => { const s = document.createElement('script'); s.src = '/vendor/xlsx.mini.min.js'; s.onload = ok; s.onerror = () => fail(new Error('Không tải được bộ đọc Excel')); document.head.append(s); });
+function statImport(done) {
+  const bid = pickedBranch(); if (!bid) return toast('Chọn một chi nhánh ở đầu trang trước khi nhập', true);
+  const name = me.branches.find(b => b.id === bid)?.name || '';
+  const d = modal(`<h2>${gi('upload')} Nhập từ Excel · ${esc(name)}</h2><p class="muted">Google Sheets: Tệp → Tải xuống → .xlsx. Cột A ngày, B doanh thu, C lượt bàn, D khách, E nam/nữ, F phần đông khách. Ngày đã có số liệu sẽ được cập nhật.</p>
+    <p><input type="file" id="fl" accept=".xlsx,.xls,.csv"></p><p id="shw" hidden><label>Chọn sheet</label><select id="sh"></select></p><div id="prev"></div><p><button type="button" data-close style="width:100%">Đóng</button></p>`, 'dlg-sm');
+  $('#fl', d).onchange = safe(async e => {
+    const f = e.target.files[0]; if (!f) return; await loadXlsx(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), sel = $('#sh', d), prev = $('#prev', d);
+    sel.innerHTML = wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join(''); $('#shw', d).hidden = wb.SheetNames.length < 2;
+    const show = () => {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sel.value], { header: 1, raw: false, defval: '' }).map(r => ({ date: toIso(r[0]), revenue: r[1], tables: r[2], guests: r[3], gender: r[4], crowd: r[5] })).filter(r => r.date && String(r.revenue).replace(/\D/g, ''));
+      prev.innerHTML = rows.length ? `<p><b>${rows.length}</b> ngày có doanh thu · từ ${dmyFull(rows[0].date)} đến ${dmyFull(rows.at(-1).date)}</p><p><button class="primary" id="go" style="width:100%">Nhập ${rows.length} ngày</button></p>` : '<p class="empty">Không đọc được dòng nào trong sheet này.</p>';
+      $('#go', prev)?.addEventListener('click', safe(async () => {
+        const tot = { imported: 0, updated: 0, invalid: 0 };
+        for (let i = 0; i < rows.length; i += 200) { const r = await post('/api/stats/import', { branch_id: bid, rows: rows.slice(i, i + 200) }); for (const k in tot) tot[k] += r[k]; }
+        d.close(); toast(`Đã nhập ${tot.imported} ngày mới, cập nhật ${tot.updated}${tot.invalid ? `, bỏ ${tot.invalid} dòng lỗi` : ''}`); done();
+      }));
+    };
+    sel.onchange = show; show();
+  });
+}
+
 async function thongKe(el) {
   stopLive();
-  const rb = rangeBar(() => thongKe(el), el), d = await api(`/api/stats?from=${rb.from}&to=${rb.to}`), t = d.total;
+  const rb = rangeBar(() => thongKe(el), el), d = await api(`/api/stats?from=${rb.from}&to=${rb.to}`), t = d.total, redraw = () => thongKe(el);
   const byDay = Object.values(d.list.reduce((o, r) => { (o[r.date] ||= { label: dmy(r.date), date: r.date, v: 0 }).v += r.revenue || 0; return o; }, {})).sort((a, b) => a.date.localeCompare(b.date));
   const div = (a, b, r = 0) => a != null && b ? (Math.round(a / b * 10 ** r) / 10 ** r) : null;
-  el.innerHTML = `<div class="page-head"><h1>Thống kê khách</h1></div><div class="toolbar">${rb.html}</div>${notice([d.error].filter(Boolean))}
-    <div class="kpis"><div class="tile kpi"><div class="kh">${gi('cash')}<span>Doanh thu</span></div><div class="big">${vnd(t.revenue)}</div><div class="muted">${t.days} ngày có số liệu</div></div>
+  const top = key => Object.entries(d.list.reduce((o, r) => { if (r[key]) o[r[key]] = (o[r[key]] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${esc(n)} (${c} ngày)`).join(', ') || '—';
+  const money = v => v == null ? '—' : vnd(v), rowKey = r => `${r.branch_id}|${r.date}`;
+  el.innerHTML = `<div class="page-head"><h1>Thống kê khách</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm" id="xl">${ic('upload')} Xuất Excel</button>${me.user.role === 'quanly' ? `<button class="sm" id="imp">${ic('upload')} Nhập từ Excel</button>` : ''}<button class="primary sm" id="add">${ic('plus')} Nhập một ngày</button></div></div><div class="toolbar">${rb.html}</div>
+    <div class="kpis"><div class="tile kpi"><div class="kh">${gi('cash')}<span>Doanh thu</span></div><div class="big">${vnd(t.revenue)}</div><div class="muted">${d.list.length} dòng số liệu</div></div>
       <div class="tile kpi"><div class="kh">${gi('users')}<span>Số khách</span></div><div class="big">${num(t.guests)}</div></div>
       <div class="tile kpi"><div class="kh">${gi('table')}<span>Lượt bàn</span></div><div class="big">${num(t.tables)}</div><div class="muted">${div(t.guests, t.tables, 1) ? f1(div(t.guests, t.tables, 1)) + ' khách/bàn' : ''}</div></div>
       <div class="tile kpi"><div class="kh">${gi('wallet')}<span>Doanh thu / khách</span></div><div class="big">${t.per_guest_rev ? vnd(t.per_guest_rev) : '—'}</div></div></div>
+    <p class="muted">Phần đông khách: ${top('crowd')}. Tỉ lệ nam/nữ hay gặp: ${top('gender')}.</p>
     <div class="card"><h2>${gi('chart')} Doanh thu theo ngày</h2>${barChart(byDay)}</div>
-    ${d.by_branch.length > 1 ? `<div class="card"><h2>${gi('store')} Theo chi nhánh</h2><div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th class="num">Doanh thu</th><th class="num">Lượt bàn</th><th class="num">Khách</th><th class="num">DT/khách</th></tr></thead><tbody>${d.by_branch.map(b => `<tr><td><b>${esc(b.name)}</b></td><td class="num">${vnd(b.revenue)}</td><td class="num">${num(b.tables)}</td><td class="num">${num(b.guests)}</td><td class="num">${b.per_guest_rev ? vnd(b.per_guest_rev) : '—'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-    <div class="card"><h2>${gi('table')} Theo ngày</h2><p class="muted" style="margin-top:0">Dữ liệu nhập ở QL Nhân Sự; trang này chỉ xem.</p><div class="table-wrap"><table><thead><tr><th>Ngày</th>${multi() ? '<th>Chi nhánh</th>' : ''}<th class="num">Doanh thu</th><th class="num">Bàn</th><th class="num">Khách</th><th class="num">Khách/bàn</th><th class="num">DT/khách</th><th>Giới tính</th><th>Đối tượng</th></tr></thead>
-      <tbody>${d.list.map(r => `<tr><td>${dow(r.date)} ${dmy(r.date)}</td>${multi() ? `<td>${esc(r.branch)}</td>` : ''}<td class="num">${r.revenue == null ? '—' : vnd(r.revenue)}</td><td class="num">${r.tables ?? '—'}</td><td class="num">${r.guests ?? '—'}</td><td class="num">${r.per_table_guests ?? '—'}</td><td class="num">${r.per_guest_rev == null ? '—' : vnd(r.per_guest_rev)}</td><td>${esc(r.gender)}</td><td>${esc(r.crowd)}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">Chưa có số liệu.</td></tr>'}</tbody></table></div></div>`;
+    ${d.by_branch.length > 1 ? `<div class="card"><h2>${gi('store')} Theo chi nhánh</h2><div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th class="num">Doanh thu</th><th class="num">Lượt bàn</th><th class="num">Khách</th><th class="num">DT/khách</th></tr></thead><tbody>${d.by_branch.map(b => `<tr><td>${esc(b.name)}</td><td class="num">${vnd(b.revenue)}</td><td class="num">${num(b.tables)}</td><td class="num">${num(b.guests)}</td><td class="num">${money(b.per_guest_rev)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    <div class="card"><h2>${gi('table')} Theo ngày</h2><div class="table-wrap"><table><thead><tr><th>Ngày</th>${multi() ? '<th>Chi nhánh</th>' : ''}<th class="num">Doanh thu</th><th class="num">Bàn</th><th class="num">Khách</th><th>Nam/nữ</th><th>Phần đông</th><th class="num">DT/bàn</th><th class="num">DT/khách</th><th></th></tr></thead>
+      <tbody>${d.list.map(r => `<tr><td>${dow(r.date)} ${dmy(r.date)}</td>${multi() ? `<td>${esc(r.branch)}</td>` : ''}<td class="num">${money(r.revenue)}</td><td class="num">${r.tables ?? '—'}</td><td class="num">${r.guests ?? '—'}</td><td>${esc(r.gender)}</td><td>${esc(r.crowd)}</td><td class="num">${money(div(r.revenue, r.tables))}</td><td class="num">${money(div(r.revenue, r.guests))}</td>
+        <td><button class="sm" data-se="${rowKey(r)}">Sửa</button> <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">Chưa có số liệu trong khoảng này.</td></tr>'}</tbody></table></div></div>`;
   rb.bind();
+  const find = k => d.list.find(r => rowKey(r) === k);
+  $('#add', el).onclick = () => statForm({ date: today() }, d, redraw);
+  $('#imp', el)?.addEventListener('click', () => statImport(redraw));
+  $$('[data-se]', el).forEach(b => b.onclick = () => statForm(find(b.dataset.se), d, redraw));
+  $$('[data-x]', el).forEach(b => b.onclick = safe(async () => { const r = find(b.dataset.x); if (!await confirmBox(`Xóa số liệu ngày ${dmyFull(r.date)}?`)) return; await post('/api/stats/delete', { branch_id: r.branch_id, date: r.date }); toast('Đã xóa'); redraw(); }));
+  $('#xl', el).onclick = () => { const cols = [['Ngày', 'text'], ['Chi nhánh', 'text'], ['Doanh thu', 'int'], ['Số lượt bàn', 'int'], ['Số lượng khách', 'int'], ['Tỉ lệ nam/nữ', 'text'], ['Phần đông khách', 'text']];
+    download(new Blob([buildXlsx([{ name: 'Thong_ke_khach', columns: cols.map(([label, type]) => ({ label, type })), header: cols.map(c => c[0]), rows: d.list.map(r => [dmyFull(r.date), r.branch, r.revenue ?? '', r.tables ?? '', r.guests ?? '', r.gender, r.crowd]) }])], { type: XLSX_T }), `keng-kh_thong-ke-khach_${rb.from}_${rb.to}.xlsx`); };
 }
 
 // ================= CÀI ĐẶT (quản lý chuỗi) =================
@@ -178,7 +233,7 @@ async function caiDat(el) {
     <p class="muted" style="margin-top:0">Hệ thống tự nối khi tên giống nhau (bỏ chữ "Kẻng", "BBQ"). Nếu tên khác, chọn tên đúng trong sheet cho từng chi nhánh.</p>
     <div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th>Tên trong Google Sheet</th></tr></thead><tbody>${d.branches.map(b => `<tr><td><b>${esc(b.name)}</b></td><td><select data-b="${b.id}"><option value="">Tự nhận theo tên chi nhánh</option>${d.sheet_names.map(n => `<option ${b.sheet_name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
     <div class="card"><h2>${gi('gear')} Nguồn dữ liệu</h2><ul class="list"><li><div><b>Booking</b><div class="muted">Lưu riêng ở QL Khách Hàng; quản lý chuỗi, quản lý chi nhánh và NV CSKH nhập tay.</div></div></li>
-      <li><div><b>Feedback nhân viên và Thống kê khách</b><div class="muted">Đọc từ QL Nhân Sự (chỉ đọc, không sửa dữ liệu bên đó).</div></div></li><li><div><b>Khảo sát khách</b><div class="muted">Đọc trực tiếp từ Google Sheet, làm mới mỗi 30 giây.</div></div></li></ul></div>`;
+      <li><div><b>Thống kê khách</b><div class="muted">Nhập và lưu tại QL Khách Hàng.</div></div></li><li><div><b>Feedback nhân viên</b><div class="muted">Đọc từ QL Nhân Sự (chỉ đọc, không sửa dữ liệu bên đó).</div></div></li><li><div><b>Khảo sát khách</b><div class="muted">Đọc trực tiếp từ Google Sheet, làm mới mỗi 30 giây.</div></div></li></ul></div>`;
   $$('[data-b]', el).forEach(s => s.onchange = safe(async () => { await post('/api/branch-map', { id: Number(s.dataset.b), sheet_name: s.value }); toast('Đã lưu'); }));
 }
 
@@ -189,7 +244,7 @@ const ITEMS = [{ id: 'tong-quan', label: 'Tổng quan', icon: 'chart', fn: tongQ
 async function boot() {
   let data; try { data = await api('/api/auth/me'); } catch { return renderAuth((await api('/api/auth/hint').catch(() => ({}))).hint); }
   me.user = data.user; me.chain = data.chain; me.branches = data.branches;
-  const items = ITEMS.filter(i => limited() ? ['booking', 'feedback'].includes(i.id) : (!i.chain || me.chain)), ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), noMore = items.length <= 4;
+  const items = ITEMS.filter(i => limited() ? ['booking', 'feedback', ...(me.user.role === 'lead' ? ['thong-ke'] : [])].includes(i.id) : (!i.chain || me.chain)), ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), noMore = items.length <= 4;
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.short || i.label)}</span></a>`;
   const brand = `<a class="brand" href="#/"><img src="/logo.png" alt="Logo Kẻng BBQ"><span><b>QL KHÁCH HÀNG</b><small>Kẻng BBQ · ${limited() ? ROLE[me.user.role] : me.chain ? 'Quản lý chuỗi' : 'Quản lý chi nhánh'}</small></span></a>`;
   const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div><b>${esc(me.user.name)}</b>${ROLE[me.user.role] || 'Quản lý'}</div>`;

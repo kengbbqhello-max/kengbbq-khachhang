@@ -8,7 +8,7 @@ test('QL Khách Hàng /internal/summary: cần khóa, gộp booking + doanh thu 
   const nv = { feedback: [{ branch_id: 1, date: today, kind: 'Chê', category: 'Đồ ăn', content: 'Dai' }], stats: [{ branch_id: 1, date: today, revenue: 1000000, tables: 10, guests: 30 }, { branch_id: 2, date: today, revenue: 500000, tables: 5, guests: 10 }] };
   const fakeNv = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(nv)); });
   await new Promise(r => fakeNv.listen(0, r));
-  const seed = async ({ run }) => { await run("insert into kh_branches (id, name, sheet_name) values (1, 'Kẻng BBQ Quận 1', 'Q1'), (2, 'Kẻng BBQ Quận 3', 'Q3')");
+  const seed = async ({ run }) => { for (const r of nv.stats) await run("insert into kh_cust_stats (branch_id, date, revenue, tables_n, guests, created_at) values (?,?,?,?,?,'x')", r.branch_id, r.date, r.revenue, r.tables, r.guests); await run("insert into kh_branches (id, name, sheet_name) values (1, 'Kẻng BBQ Quận 1', 'Q1'), (2, 'Kẻng BBQ Quận 3', 'Q3')");
     await run("insert into kh_bookings (branch_id, date, time, name, phone, guests, status, created_at) values (1, ?, '19:00', 'An', '0900000000', 4, 'moi', ?), (2, ?, '12:30', 'Bình', '0900000001', 2, 'khongden', ?)", today, today, today, today); };
   const { server, db } = await createCloudApp({ seed, syncSecret: 'sec', nvUrl: `http://localhost:${fakeNv.address().port}`, sheetText: async () => 'h\n' });
   await new Promise(r => server.listen(0, r));
