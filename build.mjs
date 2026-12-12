@@ -9,6 +9,10 @@ pages_build_output_dir = "dist"
 compatibility_date = "2025-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Cho code chạy gần database (Supabase Tokyo), đỡ mỗi truy vấn một vòng xa
+[placement]
+mode = "smart"
+
 [vars]
 NV_URL = "https://kengbbq-nhansu.pages.dev"
 
@@ -18,3 +22,5 @@ binding = "HYPERDRIVE"
 id = "070088671a13463d8c348a61fa56b50b"
 `);
 console.log('Đã dựng dist');
+// Font và ảnh ít đổi: điện thoại giữ 7 ngày, khỏi hỏi lại mỗi lần mở (đổi ảnh thì đặt tên mới)
+writeFileSync('dist/_headers', ['/fonts/*', '/img/*', '/logo.png'].map(p => p + '\n  Cache-Control: public, max-age=604800\n').join(''));
