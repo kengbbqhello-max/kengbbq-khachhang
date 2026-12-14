@@ -1,6 +1,5 @@
 // QL KHÁCH HÀNG (Kẻng BBQ): tổng quan, booking, feedback khách, thống kê khách. Giao diện dùng chung bộ style của Kẻng.
 import { $, $$, api, post, esc, vnd, num, today, addDays, dmy, dmyFull, dow, toast, safe, modal, confirmBox, ic, gi, initials, download, XLSX_T } from '/core.js';
-import { buildXlsx } from '/xlsx-lite.js';
 
 const ST = { moi: 'Mới', xacnhan: 'Đã xác nhận', daden: 'Đã đến', khongden: 'Không đến', huy: 'Đã hủy' };
 const ST_CLS = { moi: 'warn', xacnhan: 'accent', daden: 'ok', khongden: 'bad', huy: '' };
@@ -43,8 +42,8 @@ const rangeBar = (redraw, box) => { const [from, to] = rangeOf();
 // ================= TỔNG QUAN =================
 let dashDays = 7;
 async function tongQuan(el) {
-  const draw = async () => {
-    const [d, todayBk] = await Promise.all([api('/api/dashboard?days=' + dashDays), api(`/api/bookings?from=${today()}&to=${today()}`)]), s = d.stats, sv = d.survey, b = d.booking, f = d.feedback, cur = s.cur, prev = s.prev;
+  const render = (d, todayBk) => {
+    const s = d.stats, sv = d.survey, b = d.booking, f = d.feedback, cur = s.cur, prev = s.prev;
     const kpi = (icon, label, val, note, cls = '') => `<div class="tile kpi ${cls}"><div class="kh">${gi(icon)}<span>${label}</span></div><div class="big">${val}</div><div class="muted">${note}</div></div>`;
     const weak = [...sv.cur.criteria].filter(c => c.avg != null).sort((x, y) => x.avg - y.avg).slice(0, 3);
     el.innerHTML = `<div class="page-head"><div><h1>Tổng quan khách hàng</h1><div class="upd">${me.user.branch_id || !multi() ? esc(me.branches[0]?.name || '') : (localStorage.getItem('nv-branch') && localStorage.getItem('nv-branch') !== 'all' ? esc(me.branches.find(x => String(x.id) === localStorage.getItem('nv-branch'))?.name || 'Cả chuỗi') : 'Cả chuỗi')} · cập nhật lúc ${hm(Date.now())}, tự làm mới mỗi 30 giây</div></div>
@@ -70,6 +69,13 @@ async function tongQuan(el) {
         <div class="card"><h2>${gi('send')} Góp ý mới từ khách</h2>${sv.comments.length ? sv.comments.map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${scoreChip(r.overall)}</div>${esc(r.comment)}</div>`).join('') : '<p class="empty">Chưa có góp ý trong kỳ.</p>'}</div></div>`;
     $('#addBk', el).onclick = () => form(null, draw); bindBk(el, todayBk, draw);
     $$('[data-n]', el).forEach(x => x.onclick = () => { dashDays = Number(x.dataset.n); stopLive(); tongQuan(el); });
+  };
+  const swrKey = `swr:kh:${me.user.username}:${localStorage.getItem('nv-branch') || 'all'}:${dashDays}`;
+  try { const old = JSON.parse(localStorage.getItem(swrKey) || 'null'); if (old?.d && old?.todayBk) render(old.d, old.todayBk); } catch {}
+  const draw = async () => {
+    const [d, todayBk] = await Promise.all([api('/api/dashboard?days=' + dashDays), api(`/api/bookings?from=${today()}&to=${today()}`)]);
+    try { localStorage.setItem(swrKey, JSON.stringify({ d, todayBk })); } catch {}
+    render(d, todayBk);
   };
   await draw(); live(draw);
 }
@@ -221,8 +227,8 @@ async function thongKe(el) {
   $('#imp', el)?.addEventListener('click', () => statImport(redraw));
   $$('[data-se]', el).forEach(b => b.onclick = () => statForm(find(b.dataset.se), d, redraw));
   $$('[data-x]', el).forEach(b => b.onclick = safe(async () => { const r = find(b.dataset.x); if (!await confirmBox(`Xóa số liệu ngày ${dmyFull(r.date)}?`)) return; await post('/api/stats/delete', { branch_id: r.branch_id, date: r.date }); toast('Đã xóa'); redraw(); }));
-  $('#xl', el).onclick = () => { const cols = [['Ngày', 'text'], ['Chi nhánh', 'text'], ['Doanh thu', 'int'], ['Số lượt bàn', 'int'], ['Số lượng khách', 'int'], ['Tỉ lệ nam/nữ', 'text'], ['Phần đông khách', 'text']];
-    download(new Blob([buildXlsx([{ name: 'Thong_ke_khach', columns: cols.map(([label, type]) => ({ label, type })), header: cols.map(c => c[0]), rows: d.list.map(r => [dmyFull(r.date), r.branch, r.revenue ?? '', r.tables ?? '', r.guests ?? '', r.gender, r.crowd]) }])], { type: XLSX_T }), `keng-kh_thong-ke-khach_${rb.from}_${rb.to}.xlsx`); };
+  $('#xl', el).onclick = safe(async () => { const { buildXlsx } = await import('/xlsx-lite.js'); const cols = [['Ngày', 'text'], ['Chi nhánh', 'text'], ['Doanh thu', 'int'], ['Số lượt bàn', 'int'], ['Số lượng khách', 'int'], ['Tỉ lệ nam/nữ', 'text'], ['Phần đông khách', 'text']];
+    download(new Blob([buildXlsx([{ name: 'Thong_ke_khach', columns: cols.map(([label, type]) => ({ label, type })), header: cols.map(c => c[0]), rows: d.list.map(r => [dmyFull(r.date), r.branch, r.revenue ?? '', r.tables ?? '', r.guests ?? '', r.gender, r.crowd]) }])], { type: XLSX_T }), `keng-kh_thong-ke-khach_${rb.from}_${rb.to}.xlsx`); });
 }
 
 // ================= CÀI ĐẶT (quản lý chuỗi) =================
@@ -242,7 +248,16 @@ const ITEMS = [{ id: 'tong-quan', label: 'Tổng quan', icon: 'chart', fn: tongQ
   { id: 'thong-ke', label: 'Thống kê khách', short: 'Thống kê', icon: 'users', fn: thongKe }, { id: 'cai-dat', label: 'Cài đặt', icon: 'gear', fn: caiDat, chain: true }];
 
 async function boot() {
-  let data; try { data = await api('/api/auth/me'); } catch { return renderAuth((await api('/api/auth/hint').catch(() => ({}))).hint); }
+  let cachedMe = null;
+  try { cachedMe = JSON.parse(sessionStorage.getItem('me:v1') || 'null'); } catch {}
+  const freshP = api('/api/auth/me').then(d => { try { sessionStorage.setItem('me:v1', JSON.stringify(d)); } catch {} return d; });
+  let data = cachedMe;
+  if (!data) {
+    try { data = await freshP; } catch { return renderAuth((await api('/api/auth/hint').catch(() => ({}))).hint); }
+  } else {
+    freshP.then(d => { if (d.user?.id !== data.user?.id || d.user?.role !== data.user?.role) location.reload(); })
+      .catch(() => { try { sessionStorage.removeItem('me:v1'); } catch {} location.reload(); });
+  }
   me.user = data.user; me.chain = data.chain; me.branches = data.branches;
   const items = ITEMS.filter(i => limited() ? ['booking', 'feedback', ...(me.user.role === 'lead' ? ['thong-ke'] : [])].includes(i.id) : (!i.chain || me.chain)), ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), noMore = items.length <= 4;
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.short || i.label)}</span></a>`;
@@ -263,7 +278,7 @@ async function boot() {
     const t = e.target.closest('[data-pw],[data-logout],[data-more],[data-close]'); if (!t) return;
     if (t.hasAttribute('data-more')) return sheet.showModal();
     if (t.hasAttribute('data-close') && t.closest('.sheet')) return sheet.close();
-    if (t.hasAttribute('data-logout')) { await post('/api/auth/logout'); location.hash = ''; location.reload(); return; }
+    if (t.hasAttribute('data-logout')) { try { sessionStorage.removeItem('me:v1'); } catch {} await post('/api/auth/logout'); location.hash = ''; location.reload(); return; }
     if (t.hasAttribute('data-pw')) { sheet?.open && sheet.close(); changePassword(); }
   });
   sheet?.addEventListener('click', e => { if (e.target.closest('a')) sheet.close(); });
@@ -283,6 +298,7 @@ function changePassword() {
   $('#f', d).onsubmit = safe(async e => { e.preventDefault(); await post('/api/auth/password', { old_password: $('#a', d).value, new_password: $('#b', d).value }); d.close(); toast('Đã đổi mật khẩu'); });
 }
 function renderAuth(hint) {
+  try { sessionStorage.removeItem('me:v1'); } catch {}
   document.body.className = 'auth';
   document.body.innerHTML = `<section class="auth-hero"><img src="/logo.png" alt="Logo Kẻng BBQ"><div class="name">QL KHÁCH HÀNG</div><div class="sub">Kẻng BBQ · booking, feedback và thống kê khách của cả chuỗi và từng chi nhánh</div>
     <ul><li>${gi('calendar')} Booking đặt bàn theo chi nhánh</li><li>${gi('bell')} Feedback từ nhân viên và khảo sát khách</li><li>${gi('chart')} Tổng quan tình hình khách hàng</li></ul></section>

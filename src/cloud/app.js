@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { verifySsoWeb, ssoFail } from './sso.js';
+import { edgeCacheJson } from './pg.js';
 
 const SHEET_ID = '1KeMEageu9iJCAmSPhafEpXieKpsPnEwFmSqTORJThJU'; // Google Sheet khảo sát (để chế độ ai có liên kết đều xem được)
 
@@ -66,31 +67,43 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     if (m && ID_TABLES.has(m[1]) && !/on conflict/i.test(sql)) return { lastInsertRowid: await cur().insert(sql, ...a), changes: 1 };
     return cur().run(sql, ...a);
   };
-  const tx = fn => { const st = als.getStore(); return st.inTx ? fn() : st.db.tx(t => als.run({ db: t, inTx: true }, fn)); };
+  const tx = fn => { const st = als.getStore(); return st.inTx ? fn() : st.db.tx(t => als.run({ ...st, db: t, inTx: true }, fn)); };
   // Mật khẩu băm bcrypt ngay trong Postgres (Worker gói Free chỉ có 10ms CPU).
   const hashPw = async pw => (await q1("select extensions.crypt(?, extensions.gen_salt('bf', 10)) h", pw)).h;
   const checkPw = async (pw, h) => /^\$2[aby]\$/.test(String(h)) ? (await q1('select extensions.crypt(?, ?) = ? ok', pw, h, h)).ok : false;
   const now = () => new Date(), todayStr = () => dateStr(now());
   const tools = { run, q, q1, hashPw, addDays, get today() { return todayStr(); } };
 
-  // ---------- nguồn dữ liệu ngoài, có nhớ tạm ----------
+  // ---------- nguồn dữ liệu ngoài, có nhớ tạm (Edge Cache API + SWR) ----------
   const cache = new Map();
-  const cached = async (key, ttl, load) => { const c = cache.get(key); if (c && Date.now() - c.at < ttl) return c.v; if (c?.p) return c.p; const p = load().then(v => { cache.set(key, { at: Date.now(), v }); return v; }, e => { cache.delete(key); throw e; }); cache.set(key, { ...(c || { at: 0, v: null }), p }); return p; };
-  const nvData = async (from, to) => await cached(`nv:${from}:${to}`, 15000, async () => {
-    try {
-      const res = await fetch(`${nvUrl.replace(/\/$/, '')}/internal/khach?from=${from}&to=${to}`, { headers: { 'X-Sync-Secret': syncSecret }, signal: AbortSignal.timeout(6000) });
-      const d = await res.json().catch(() => ({})); if (!res.ok) throw new Error(d.error || res.status);
-      return { feedback: d.feedback || [], error: '' };
-    } catch (e) { return { feedback: [], error: `Chưa đọc được dữ liệu QL Nhân Sự (${e.message}). Kiểm tra trang QL Nhân Sự đang chạy và cùng khóa SYNC_SECRET.` }; }
-  });
+  const cached = async (key, ttl, load, bypass = false) => { const c = cache.get(key); if (!bypass && c && Date.now() - c.at < ttl) return c.v; if (!bypass && c?.p) return c.p; const p = load().then(v => { cache.set(key, { at: Date.now(), v }); return v; }, e => { cache.delete(key); throw e; }); cache.set(key, { ...(c || { at: 0, v: null }), p }); return p; };
+  const nvData = async (from, to, bypass = false) => {
+    const st = als.getStore() || {};
+    const fetchNv = async () => {
+      try {
+        const res = await fetch(`${nvUrl.replace(/\/$/, '')}/internal/khach?from=${from}&to=${to}`, { headers: { 'X-Sync-Secret': syncSecret }, signal: AbortSignal.timeout(6000) });
+        const d = await res.json().catch(() => ({})); if (!res.ok) throw new Error(d.error || res.status);
+        return { feedback: d.feedback || [], error: '' };
+      } catch (e) { return { feedback: [], error: `Chưa đọc được dữ liệu QL Nhân Sự (${e.message}). Kiểm tra trang QL Nhân Sự đang chạy và cùng khóa SYNC_SECRET.` }; }
+    };
+    if (st.request && typeof caches !== 'undefined') return edgeCacheJson(st.request, st.waitUntil, `kh:nv:${from}:${to}`, 30, fetchNv, { bypass });
+    return cached(`nv:${from}:${to}`, 30000, fetchNv, bypass);
+  };
   let sheetState = { rows: [], at: 0, error: '' };
-  const sheet = async () => await cached('sheet', 30000, async () => {
+  const fetchSheetOnce = async () => {
     try {
       const text = sheetText ? await sheetText() : await (async () => { const r = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })();
       sheetState = { rows: surveyRows(text), at: Date.now(), error: '' };
     } catch (e) { sheetState = { ...sheetState, error: `Chưa đọc được Google Sheet (${e.message}). Sheet cần để chế độ "Bất kỳ ai có đường liên kết đều xem được". Đang hiện dữ liệu lần đọc trước.` }; }
     return sheetState;
-  });
+  };
+  const sheet = async (bypass = false) => {
+    const st = als.getStore() || {};
+    if (!sheetText && st.request && typeof caches !== 'undefined') {
+      return edgeCacheJson(st.request, st.waitUntil, 'kh:sheet:v1', 1800, fetchSheetOnce, { bypass, swrMs: 120_000 });
+    }
+    return cached('sheet', 30000, fetchSheetOnce, bypass);
+  };
 
   const statsBetween = async (from, to) => (await q('select * from kh_cust_stats where date between ? and ? order by date desc', from, to)).map(x => ({ branch_id: x.branch_id, date: x.date, revenue: x.revenue, tables: x.tables_n, guests: x.guests, gender: x.gender, crowd: x.crowd }));
 
@@ -125,13 +138,23 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
 
   async function dashboard(user, req, query) {
     const days = [7, 30, 90].includes(Number(query.days)) ? Number(query.days) : 7, t = todayStr(), from = addDays(t, -(days - 1)), pFrom = addDays(from, -days), pTo = addDays(from, -1);
-    const ids = await scopeIds(user, req, query), branches = await activeBranches(), inIds = b => ids.includes(b.id);
-    const [nv, sh] = await Promise.all([await nvData(pFrom, t), await sheet()]);
-    const stats = (await statsBetween(pFrom, t)).filter(r => ids.includes(r.branch_id)), fb = nv.feedback.filter(r => ids.includes(r.branch_id));
+    const [branches, nv, sh, allStats, allBk] = await Promise.all([
+      activeBranches(),
+      nvData(pFrom, t),
+      sheet(),
+      statsBetween(pFrom, t),
+      q('select * from kh_bookings where date between ? and ? order by date, time', pFrom, addDays(t, 7)),
+    ]);
+    const allIds = branches.map(b => b.id);
+    let ids;
+    if (user.branch_id) ids = allIds.includes(user.branch_id) ? [user.branch_id] : [];
+    else { const pick = String(req.headers['x-branch'] || query.branch || 'all'); if (pick === 'all') ids = allIds; else { const id = Number(pick); if (!allIds.includes(id)) throw bad('Chi nhánh không hợp lệ'); ids = [id]; } }
+    const inIds = b => ids.includes(b.id);
+    const stats = allStats.filter(r => ids.includes(r.branch_id)), fb = nv.feedback.filter(r => ids.includes(r.branch_id));
     const cur = stats.filter(r => r.date >= from), prev = stats.filter(r => r.date <= pTo);
     const series = Array.from({ length: days }, (_, i) => { const d = addDays(from, i), rs = cur.filter(r => r.date === d); return { date: d, revenue: sum(rs, 'revenue'), guests: sum(rs, 'guests') }; });
     const fbCur = fb.filter(r => r.date >= from), che = fbCur.filter(r => r.kind === 'Chê');
-    const inQ = ids.length ? `(${ids.join(',')})` : '(0)', bk = await q(`select * from kh_bookings where branch_id in ${inQ} and date between ? and ? order by date, time`, pFrom, addDays(t, 7));
+    const bk = allBk.filter(b => ids.includes(b.branch_id));
     const day = d => { const r = bk.filter(b => b.date === d && b.status !== 'huy'); return { date: d, count: r.length, guests: sum(r, 'guests') }; };
     const upcoming = Array.from({ length: 7 }, (_, i) => day(addDays(t, i))), done = bk.filter(b => b.date >= from && b.date <= t && (b.status === 'daden' || b.status === 'khongden'));
     const allSurvey = surveyFor(sh.rows, branches, ids), sCur = allSurvey.filter(r => r.date >= from), sPrev = allSurvey.filter(r => r.date >= pFrom && r.date <= pTo);
@@ -151,8 +174,12 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   }
 
   // ---------- API ----------
-  const routes = [];
-  const R = (method, pattern, fn, open = false) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn, open });
+  const exactRoutes = new Map(), paramRoutes = [];
+  const R = (method, pattern, fn, open = false) => {
+    const item = { method, fn, open };
+    if (pattern.includes(':')) paramRoutes.push({ ...item, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$') });
+    else exactRoutes.set(method + ' ' + pattern, item);
+  };
   R('GET', '/api/auth/hint', () => ({ hint: demo ? 'Tài khoản demo: admin (cả chuỗi), ql1 (Quận 1), ql2 (Quận 3), cskh (NV CSKH, cả chuỗi), lead (Lead Quận 1) · Mật khẩu: demo1234' : '' }), true);
   R('POST', '/api/auth/login', async ({ body }, res) => {
     const u = await q1('select * from kh_users where username = ?', String(body.username ?? '').trim().toLowerCase());
@@ -169,11 +196,19 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   R('GET', '/api/dashboard', async c => await dashboard(full(c.user), c.req, c.query));
 
   // Số liệu tổng hợp chỉ-đọc cho Dashboard Tổng của KẺNG BBQ TỔNG (GET /internal/summary, khóa SYNC_SECRET). Định dạng chung: kpis / charts / tables / alerts.
-  async function khSummary(days, branch) {
-    const today = todayStr(), from = addDays(today, -(days - 1)), brs = (await activeBranches()).filter(b => !branch || b.id === branch), ids = brs.map(b => b.id), inIds = r => ids.includes(r.branch_id);
-    const dates = Array.from({ length: days }, (_, i) => addDays(from, i)), bks = (await q('select * from kh_bookings where date between ? and ?', from, addDays(today, 7))).filter(inIds);
+  async function khSummary(days, branch, bypass = false) {
+    const today = todayStr(), from = addDays(today, -(days - 1));
+    const [allBr, allBks, nv, sh, allStats] = await Promise.all([
+      activeBranches(),
+      q('select * from kh_bookings where date between ? and ?', from, addDays(today, 7)),
+      nvData(from, today, bypass),
+      sheet(bypass),
+      statsBetween(from, today),
+    ]);
+    const brs = allBr.filter(b => !branch || b.id === branch), ids = brs.map(b => b.id), inIds = r => ids.includes(r.branch_id);
+    const dates = Array.from({ length: days }, (_, i) => addDays(from, i)), bks = allBks.filter(inIds);
     const past = bks.filter(b => b.date <= today), todays = bks.filter(b => b.date === today), upcoming = bks.filter(b => b.date > today && b.status !== 'huy');
-    const [nv, sh] = await Promise.all([await nvData(from, today), await sheet()]), stats = (await statsBetween(from, today)).filter(inIds), fb = nv.feedback.filter(inIds), sv = surveyFor(sh.rows, await activeBranches(), ids).filter(r => r.date >= from && r.date <= today);
+    const stats = allStats.filter(inIds), fb = nv.feedback.filter(inIds), sv = surveyFor(sh.rows, allBr, ids).filter(r => r.date >= from && r.date <= today);
     const decided = past.filter(b => b.status === 'daden' || b.status === 'khongden'), noShow = decided.length ? Math.round(decided.filter(b => b.status === 'khongden').length / decided.length * 100) : null;
     const per = (rows, f) => dates.map(d => rows.filter(r => r.date === d).reduce((s, r) => s + f(r), 0)), overall = avg(sv.map(r => r.overall)), bad = fb.filter(f => f.kind === 'Chê');
     const hours = Array.from({ length: 14 }, (_, i) => i + 10), alerts = [];
@@ -182,7 +217,6 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     if (bad.length >= 3) alerts.push({ level: 'warn', text: `${bad.length} phản hồi "Chê" trong ${days} ngày` });
     if (nv.error) alerts.push({ level: 'warn', text: 'Chưa đọc được feedback từ QL Nhân Sự' });
     if (sh.error) alerts.push({ level: 'warn', text: 'Chưa đọc được khảo sát Google Sheet' });
-    const allBr = await activeBranches();
     return { site: 'khachhang', alerts,
       kpis: [{ label: 'Booking hôm nay', value: todays.length }, { label: 'Khách đặt hôm nay', value: sum(todays, 'guests') }, { label: 'Booking 7 ngày tới', value: upcoming.length }, { label: 'Tỉ lệ không đến', value: noShow, fmt: '%' },
         { label: `Doanh thu (${days} ngày)`, value: sum(stats, 'revenue'), fmt: 'vnd' }, { label: `Lượt khách (${days} ngày)`, value: sum(stats, 'guests') }, { label: 'Điểm hài lòng', value: overall }, { label: 'Phản hồi "Chê"', value: bad.length }],
@@ -237,10 +271,20 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   R('POST', '/api/stats/import', async ({ user, body }) => {
     full(user); const bid = await writeBranch(user, body), rows = Array.isArray(body.rows) ? body.rows : []; if (rows.length > 500) throw bad('Mỗi lần nhập tối đa 500 dòng');
     let imported = 0, updated = 0, invalid = 0;
-    await tx(async () => {
-      for (const row of rows) { let f; try { f = csIn(row); } catch { invalid++; continue; }
-        const had = await q1('select 1 from kh_cust_stats where branch_id = ? and date = ?', bid, f.date); await csSave(bid, f, user.id); had ? updated++ : imported++; }
-    });
+    const parsed = [], byDate = new Map();
+    for (const row of rows) { let f; try { f = csIn(row); } catch { invalid++; continue; } parsed.push(f); byDate.set(f.date, f); }
+    if (parsed.length) {
+      const dates = [...byDate.keys()];
+      await tx(async () => {
+        const had = new Set((await q('select date from kh_cust_stats where branch_id = ? and date = any(?::text[])', bid, dates)).map(r => r.date));
+        for (const f of parsed) { if (had.has(f.date)) updated++; else { imported++; had.add(f.date); } }
+        const uniq = [...byDate.values()], ts = now().toISOString();
+        await run(`insert into kh_cust_stats (branch_id, date, revenue, tables_n, guests, gender, crowd, created_by, created_at)
+          select ?, u.d, u.rev, u.tb, u.gu, u.ge, u.cr, ?, ? from unnest(?::text[], ?::bigint[], ?::int[], ?::int[], ?::text[], ?::text[]) as u(d, rev, tb, gu, ge, cr)
+          on conflict(branch_id, date) do update set revenue = excluded.revenue, tables_n = excluded.tables_n, guests = excluded.guests, gender = excluded.gender, crowd = excluded.crowd, created_by = excluded.created_by, created_at = excluded.created_at`,
+          bid, user.id, ts, uniq.map(f => f.date), uniq.map(f => f.revenue), uniq.map(f => f.tables), uniq.map(f => f.guests), uniq.map(f => f.gender), uniq.map(f => f.crowd));
+      });
+    }
     return { imported, updated, invalid };
   });
   R('GET', '/api/survey', async ({ user, req, query }) => {
@@ -257,17 +301,31 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   // ---------- nhận chi nhánh + tài khoản từ KẺNG BBQ TỔNG ----------
   async function sync(body) {
     const branches = (Array.isArray(body.branches) ? body.branches : []).map(b => ({ id: int(b.id, 'chi nhánh', { min: 1 }), name: str(b.name, 'tên chi nhánh', 80), address: str(b.address, 'địa chỉ', 200, false), active: b.active !== false ? 1 : 0 })), a = body.account;
+    let pwHash = null;
+    if (a) {
+      const username = str(a.username, 'tên đăng nhập', 30).toLowerCase(); if (!USERNAME.test(username)) throw bad('Tên đăng nhập 3 đến 30 ký tự, chỉ gồm chữ không dấu, số, . _ -');
+      if (a.password) { if (String(a.password).length < 6) throw bad('Mật khẩu tối thiểu 6 ký tự'); pwHash = await hashPw(String(a.password)); }
+    }
     await tx(async () => {
-      for (const b of branches) await run('insert into kh_branches (id, name, address, active) values (?,?,?,?) on conflict(id) do update set name = excluded.name, address = excluded.address, active = excluded.active', b.id, b.name, b.address, b.active);
+      if (branches.length) {
+        await run(`insert into kh_branches (id, name, address, active)
+          select * from unnest(?::int[], ?::text[], ?::text[], ?::int[])
+          on conflict(id) do update set name = excluded.name, address = excluded.address, active = excluded.active
+          where (kh_branches.name, kh_branches.address, kh_branches.active) is distinct from (excluded.name, excluded.address, excluded.active)`,
+          branches.map(b => b.id), branches.map(b => b.name), branches.map(b => b.address), branches.map(b => b.active));
+      }
       if (a) {
-        const username = str(a.username, 'tên đăng nhập', 30).toLowerCase(); if (!USERNAME.test(username)) throw bad('Tên đăng nhập 3 đến 30 ký tự, chỉ gồm chữ không dấu, số, . _ -');
+        const username = str(a.username, 'tên đăng nhập', 30).toLowerCase();
         const bid = a.branch_id ? int(a.branch_id, 'chi nhánh', { min: 1 }) : null; if (bid && !await q1('select 1 from kh_branches where id = ?', bid)) throw bad('Chi nhánh chưa có ở QL Khách Hàng');
         const role = ['cskh', 'lead'].includes(a.role) ? a.role : 'quanly', name = str(a.name, 'họ tên', 80), old = await q1('select * from kh_users where username = ?', username), active = a.active === false ? 0 : 1;
         if (old) {
           await run('update kh_users set name = ?, branch_id = ?, role = ?, active = ? where id = ?', name, bid, role, active, old.id);
-          if (a.password) { if (String(a.password).length < 6) throw bad('Mật khẩu tối thiểu 6 ký tự'); await run('update kh_users set pass = ? where id = ?', await hashPw(String(a.password)), old.id); }
-          if (!active || a.password) await run('delete from kh_sessions where user_id = ?', old.id);
-        } else { if (String(a.password ?? '').length < 6) throw bad('Mật khẩu tối thiểu 6 ký tự'); await run('insert into kh_users (username, name, role, pass, branch_id, active) values (?,?,?,?,?,?)', username, name, role, await hashPw(String(a.password)), bid, active); }
+          if (pwHash) await run('update kh_users set pass = ? where id = ?', pwHash, old.id);
+          if (!active || pwHash) await run('delete from kh_sessions where user_id = ?', old.id);
+        } else {
+          if (!pwHash) throw bad('Mật khẩu tối thiểu 6 ký tự');
+          await run('insert into kh_users (username, name, role, pass, branch_id, active) values (?,?,?,?,?,?)', username, name, role, pwHash, bid, active);
+        }
       }
     });
     return { ok: true };
@@ -284,8 +342,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     const text = await request.text(); if (text.length > 100e3) throw bad('Dữ liệu quá lớn', 413);
     try { return text ? JSON.parse(text) : {}; } catch { throw bad('Dữ liệu gửi lên không đúng dạng'); }
   };
-  async function handle(request, { db, assets }) {
-    return als.run({ db }, async () => {
+  async function handle(request, { db, assets, waitUntil }) {
+    return als.run({ db, request, waitUntil }, async () => {
       const url = new URL(request.url), P = url.pathname, M = request.method, secure = url.protocol === 'https:' ? '; Secure' : '';
       try {
         if (P === '/sso' && M === 'GET') { // KẺNG BBQ TỔNG: đăng nhập một lần bằng mã 30 giây ký SYNC_SECRET; không có tên tài khoản trong mã thì vào bằng tài khoản quản lý chuỗi
@@ -298,17 +356,23 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
           } catch (e) { return new Response(ssoFail(e.status ? e.message : 'Lỗi máy chủ'), { status: e.status || 500, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }); }
         }
         if (P === '/internal/sync' && M === 'POST') { secretOk(request); return json(200, await sync(await readBody(request))); }
-        if (P === '/internal/summary' && M === 'GET') { secretOk(request); return json(200, await khSummary(Math.min(Math.max(Number(url.searchParams.get('days')) || 7, 1), 90), Number(url.searchParams.get('branch')) || 0)); }
+        if (P === '/internal/summary' && M === 'GET') {
+          secretOk(request);
+          const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 7, 1), 90), branch = Number(url.searchParams.get('branch')) || 0, fresh = url.searchParams.get('fresh') === '1';
+          const out = await edgeCacheJson(request, waitUntil, `kh:sum:${days}:${branch}`, 30, () => khSummary(days, branch, fresh), { bypass: fresh });
+          return json(200, out);
+        }
         if (P === '/internal/bookings' && M === 'GET') { secretOk(request); // QL Nhân Sự gọi hộ web nhân viên
-          const ids = String(url.searchParams.get('branches') || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0), br = await activeBranches();
-          const rows = await q(`select * from kh_bookings where branch_id in (${ids.join(',') || 0}) and date between ? and ? order by date, time, id`, date(url.searchParams.get('from'), 'từ ngày'), date(url.searchParams.get('to'), 'đến ngày'));
+          const ids = String(url.searchParams.get('branches') || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0);
+          const [br, rows] = await Promise.all([activeBranches(), q(`select * from kh_bookings where branch_id in (${ids.join(',') || 0}) and date between ? and ? order by date, time, id`, date(url.searchParams.get('from'), 'từ ngày'), date(url.searchParams.get('to'), 'đến ngày'))]);
           return json(200, { list: rows.map(b => bookingOut(b, br)) }); }
         if (P === '/internal/booking-status' && M === 'POST') { secretOk(request); const body = await readBody(request);
           const b = await q1('select * from kh_bookings where id = ? and branch_id = ?', int(body.id, 'booking', { min: 1 }), int(body.branch_id, 'chi nhánh', { min: 1 }));
           if (!b) throw bad('Không tìm thấy booking', 404); if (!STATUS.includes(body.status)) throw bad('Trạng thái không hợp lệ');
           await run('update kh_bookings set status = ? where id = ?', body.status, b.id); return json(200, { ok: true }); }
         if (!P.startsWith('/api/')) return assets ? assets(request) : new Response('Không tìm thấy', { status: 404 });
-        const route = routes.map(r => r.method === M && { r, m: r.re.exec(P) }).find(x => x && x.m);
+        const exact = exactRoutes.get(M + ' ' + P);
+        const route = exact ? { r: exact, m: { groups: {} } } : paramRoutes.map(r => r.method === M && { r, m: r.re.exec(P) }).find(x => x && x.m);
         if (!route) throw bad('Không tìm thấy', 404);
         let body = {};
         if (M === 'POST') { body = await readBody(request); const origin = request.headers.get('origin'); if (origin && new URL(origin).host !== url.host) throw bad('Nguồn gửi không hợp lệ', 403); }
