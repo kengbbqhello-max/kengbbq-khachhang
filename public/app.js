@@ -15,9 +15,10 @@ const delta = (cur, prev, inverse = false) => { if (!prev || cur == null) return
 const notice = errs => errs?.length ? errs.map(e => `<div class="notice">${ic('alert')} ${esc(e)}</div>`).join('') : '';
 
 // ---------- làm mới tự động (30 giây) cho trang đang xem ----------
-let timer = 0;
+let timer = 0, routeSeq = 0, routeAc = null;
 const stopLive = () => clearInterval(timer);
-const live = fn => { stopLive(); timer = setInterval(() => { if (!document.querySelector('dialog[open]') && !document.hidden) fn().catch(() => {}); }, 30000); };
+const live = (fn, seq = routeSeq) => { stopLive(); timer = setInterval(() => { if (seq === routeSeq && !document.querySelector('dialog[open]') && !document.hidden) fn().catch(() => {}); }, 30000); };
+const clearSwr = () => { try { Object.keys(localStorage).filter(k => k.startsWith('swr:')).forEach(k => localStorage.removeItem(k)); } catch {} };
 
 // ---------- biểu đồ ----------
 function barChart(items, { fmt = tr, color = '#ef8a3c', h = 170 } = {}) {
@@ -41,15 +42,16 @@ const rangeBar = (redraw, box) => { const [from, to] = rangeOf();
 
 // ================= TỔNG QUAN =================
 let dashDays = 7;
-async function tongQuan(el) {
+async function tongQuan(el, mySeq = routeSeq, signal) {
+  const swrKey = `swr:kh:${me.user.id}:${localStorage.getItem('nv-branch') || 'all'}:${dashDays}`;
+  let draw;
   const render = (d, todayBk) => {
     const s = d.stats, sv = d.survey, b = d.booking, f = d.feedback, cur = s.cur, prev = s.prev;
     const kpi = (icon, label, val, note, cls = '') => `<div class="tile kpi ${cls}"><div class="kh">${gi(icon)}<span>${label}</span></div><div class="big">${val}</div><div class="muted">${note}</div></div>`;
     const weak = [...sv.cur.criteria].filter(c => c.avg != null).sort((x, y) => x.avg - y.avg).slice(0, 3);
     el.innerHTML = `<div class="page-head"><div><h1>Tổng quan khách hàng</h1><div class="upd">${me.user.branch_id || !multi() ? esc(me.branches[0]?.name || '') : (localStorage.getItem('nv-branch') && localStorage.getItem('nv-branch') !== 'all' ? esc(me.branches.find(x => String(x.id) === localStorage.getItem('nv-branch'))?.name || 'Cả chuỗi') : 'Cả chuỗi')} · cập nhật lúc ${hm(Date.now())}, tự làm mới mỗi 30 giây</div></div>
-      <div class="tabs">${[7, 30, 90].map(n => `<button data-n="${n}" class="${n === dashDays ? 'on' : ''}">${n} ngày</button>`).join('')}</div></div>${notice(d.errors)}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="tabs">${[7, 30, 90].map(n => `<button data-n="${n}" class="${n === dashDays ? 'on' : ''}">${n} ngày</button>`).join('')}</div><button class="primary fab" id="addBk" aria-label="Thêm booking">${ic('plus')} Thêm booking</button></div></div>${notice(d.errors)}
       <div class="card"><h2>${gi('calendar')} Booking hôm nay · ${todayBk.filter(x => x.status !== 'huy').length} lượt</h2>${todayBk.length ? todayBk.map(bkRow).join('') : '<p class="empty">Hôm nay chưa có booking.</p>'}<p style="margin-bottom:0"><a href="#/booking">Xem booking các ngày khác</a></p></div>
-      <button class="fab" id="addBk" aria-label="Thêm booking">${ic('plus')} Thêm booking</button>
       <div class="kpis">
         ${kpi('calendar', 'Booking hôm nay', `${b.today.count} <small>lượt</small>`, `${b.today.guests} khách · mai ${b.tomorrow.count} lượt, ${b.tomorrow.guests} khách`)}
         ${kpi('bell', 'Booking chờ xác nhận', b.pending, `<a href="#/booking">Mở booking</a>${b.no_show_pct != null ? ` · không đến ${b.no_show_pct}%` : ''}`, b.pending ? 'warn' : '')}
@@ -68,16 +70,16 @@ async function tongQuan(el) {
       <div class="grid2"><div class="card"><h2>${gi('bell')} Khảo sát điểm thấp (≤ 3 sao)</h2>${sv.low.length ? sv.low.map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${scoreChip(r.overall)}</div>${esc(r.comment || '(không có góp ý)')}</div>`).join('') : '<p class="empty">Không có phiếu điểm thấp.</p>'}</div>
         <div class="card"><h2>${gi('send')} Góp ý mới từ khách</h2>${sv.comments.length ? sv.comments.map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${scoreChip(r.overall)}</div>${esc(r.comment)}</div>`).join('') : '<p class="empty">Chưa có góp ý trong kỳ.</p>'}</div></div>`;
     $('#addBk', el).onclick = () => form(null, draw); bindBk(el, todayBk, draw);
-    $$('[data-n]', el).forEach(x => x.onclick = () => { dashDays = Number(x.dataset.n); stopLive(); tongQuan(el); });
+    $$('[data-n]', el).forEach(x => x.onclick = () => { dashDays = Number(x.dataset.n); stopLive(); tongQuan(el, mySeq, signal); });
   };
-  const swrKey = `swr:kh:${me.user.username}:${localStorage.getItem('nv-branch') || 'all'}:${dashDays}`;
-  try { const old = JSON.parse(localStorage.getItem(swrKey) || 'null'); if (old?.d && old?.todayBk) render(old.d, old.todayBk); } catch {}
-  const draw = async () => {
-    const [d, todayBk] = await Promise.all([api('/api/dashboard?days=' + dashDays), api(`/api/bookings?from=${today()}&to=${today()}`)]);
+  draw = async () => {
+    const [d, todayBk] = await Promise.all([api('/api/dashboard?days=' + dashDays, { signal }), api(`/api/bookings?from=${today()}&to=${today()}`, { signal })]);
+    if (mySeq !== routeSeq) return;
     try { localStorage.setItem(swrKey, JSON.stringify({ d, todayBk })); } catch {}
     render(d, todayBk);
   };
-  await draw(); live(draw);
+  try { const old = JSON.parse(localStorage.getItem(swrKey) || 'null'); if (old?.d && old?.todayBk) render(old.d, old.todayBk); } catch {}
+  await draw(); if (mySeq === routeSeq) live(draw, mySeq);
 }
 
 // ================= BOOKING =================
@@ -91,22 +93,31 @@ const bindBk = (el, all, redraw) => {
 };
 let bkRange = 'homnay', bkFrom = '', bkTo = '', bkStatus = '';
 const bkDates = () => { const t = today(); return { homnay: [t, t], ngaymai: [addDays(t, 1), addDays(t, 1)], tuan: [t, addDays(t, 6)], qua: [addDays(t, -6), t], tuy: [bkFrom || t, bkTo || addDays(t, 6)] }[bkRange]; };
-async function booking(el) {
-  const draw = async () => {
-    const [from, to] = bkDates(), all = await api(`/api/bookings?from=${from}&to=${to}`), list = bkStatus ? all.filter(b => b.status === bkStatus) : all, live_ = all.filter(b => b.status !== 'huy');
+async function booking(el, mySeq = routeSeq, signal) {
+  let cachedAll = [], curFrom = '', curTo = '';
+  let draw;
+  const paintBooking = all => {
+    cachedAll = all;
+    const list = bkStatus ? all.filter(b => b.status === bkStatus) : all, live_ = all.filter(b => b.status !== 'huy');
     const days = [...new Set(list.map(b => b.date))];
     el.innerHTML = `<div class="page-head"><div><h1>Booking</h1><div class="upd">${live_.length} lượt · ${live_.reduce((s, b) => s + b.guests, 0)} khách (không tính đã hủy)</div></div><button class="primary" id="add">${ic('plus')} Thêm booking</button></div>
       <div class="toolbar"><div class="tabs">${[['homnay', 'Hôm nay'], ['ngaymai', 'Ngày mai'], ['tuan', '7 ngày tới'], ['qua', '7 ngày qua'], ['tuy', 'Tùy chọn']].map(([k, l]) => `<button data-r="${k}" class="${bkRange === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      ${bkRange === 'tuy' ? `<input type="date" id="f1" value="${from}"><input type="date" id="f2" value="${to}">` : ''}
+      ${bkRange === 'tuy' ? `<input type="date" id="f1" value="${curFrom}"><input type="date" id="f2" value="${curTo}">` : ''}
       <select id="st" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${bkStatus === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${days.length ? days.map(d => `<div class="bk-day">${dow(d)} ${dmyFull(d)}${d === today() ? ' · Hôm nay' : ''}</div>${list.filter(b => b.date === d).map(b => `${bkRow(b)}`).join('')}`).join('') : '<div class="card empty">Không có booking nào trong khoảng này.</div>'}`;
     $$('[data-r]', el).forEach(x => x.onclick = () => { bkRange = x.dataset.r; draw(); });
     $('#f1', el)?.addEventListener('change', e => { bkFrom = e.target.value; draw(); }); $('#f2', el)?.addEventListener('change', e => { bkTo = e.target.value; draw(); });
-    $('#st', el).onchange = e => { bkStatus = e.target.value; draw(); };
+    $('#st', el).onchange = e => { bkStatus = e.target.value; paintBooking(cachedAll); };
     bindBk(el, all, draw);
     $('#add', el).onclick = () => form(null, draw);
   };
-  await draw(); live(draw);
+  draw = async () => {
+    const [from, to] = bkDates(); curFrom = from; curTo = to;
+    const all = await api(`/api/bookings?from=${from}&to=${to}`, { signal });
+    if (mySeq !== routeSeq) return;
+    paintBooking(all);
+  };
+  await draw(); if (mySeq === routeSeq) live(draw, mySeq);
 }
 function form(b, redraw) {
   const sel = localStorage.getItem('nv-branch'), need = !me.user.branch_id, def = b?.branch_id ?? (sel && sel !== 'all' ? Number(sel) : '');
@@ -124,21 +135,29 @@ function form(b, redraw) {
 // ================= FEEDBACK =================
 let fbTab = 'nv', fbKind = '', fbOnly = '';
 const KIND = { 'Khen': 'badge ok', 'Chê': 'badge bad', 'Đóng góp': 'badge accent' };
-async function feedback(el) {
+async function feedback(el, mySeq = routeSeq, signal) {
   const draw = async () => {
-    const rb = rangeBar(() => feedback(el), el);
+    const rb = rangeBar(() => feedback(el, mySeq, signal), el);
     el.innerHTML = `<div class="page-head"><h1>Feedback khách hàng</h1></div><div class="toolbar"><div class="tabs"><button data-t="nv" class="${fbTab === 'nv' ? 'on' : ''}">Từ nhân viên</button><button data-t="sv" class="${fbTab === 'sv' ? 'on' : ''}">Khảo sát khách (Google Sheet)</button></div>${rb.html}</div><div id="body"><p class="muted">Đang tải…</p></div>`;
-    rb.bind(); $$('[data-t]', el).forEach(x => x.onclick = () => { fbTab = x.dataset.t; feedback(el); });
+    rb.bind(); $$('[data-t]', el).forEach(x => x.onclick = () => { fbTab = x.dataset.t; feedback(el, mySeq, signal); });
     const box = $('#body', el), q = `from=${rb.from}&to=${rb.to}`;
     if (fbTab === 'nv') {
-      const d = await api('/api/feedback?' + q), list = fbKind ? d.list.filter(r => r.kind === fbKind) : d.list, n = k => d.list.filter(r => r.kind === k).length, open = d.list.filter(r => r.kind === 'Chê' && !r.solution).length;
+      const d = await api('/api/feedback?' + q, { signal });
+      if (mySeq !== routeSeq) return;
+      const n = k => d.list.filter(r => r.kind === k).length, open = d.list.filter(r => r.kind === 'Chê' && !r.solution).length;
       box.innerHTML = `${notice([d.error].filter(Boolean))}<div class="kpis"><div class="tile kpi"><div class="kh">${gi('checkc')}<span>Khen</span></div><div class="big">${n('Khen')}</div></div><div class="tile kpi"><div class="kh">${gi('alert')}<span>Chê</span></div><div class="big">${n('Chê')}</div></div>
         <div class="tile kpi"><div class="kh">${gi('send')}<span>Đóng góp</span></div><div class="big">${n('Đóng góp')}</div></div><div class="tile kpi ${open ? 'warn' : ''}"><div class="kh">${gi('bell')}<span>Chê chưa có phương án</span></div><div class="big">${open}</div></div></div>
         <div class="card"><div class="toolbar"><select id="fk"><option value="">Mọi loại</option>${['Khen', 'Chê', 'Đóng góp'].map(k => `<option ${fbKind === k ? 'selected' : ''}>${k}</option>`).join('')}</select><span class="muted">Nhân viên nhập trên Kẻng NV; xử lý và sửa ở QL Nhân Sự. Trang này chỉ xem.</span></div>
-        <div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Chi nhánh</th><th>Nhân viên</th><th>Loại</th><th>Phân loại</th><th>Nội dung</th><th>Phương án</th><th>Cảm ơn</th></tr></thead><tbody>${list.map(r => `<tr><td>${dmy(r.date)}</td><td style="white-space:nowrap">${esc(r.branch)}</td><td style="white-space:nowrap">${esc(r.author) || '—'}</td><td><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span></td><td>${esc(r.category)}</td><td style="white-space:normal;min-width:220px">${esc(r.content)}</td><td style="white-space:normal;min-width:160px">${esc(r.solution) || (r.kind === 'Chê' ? '<span class="badge bad">Chưa có</span>' : '')}</td><td>${r.thanked ? '✓' : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">Không có feedback.</td></tr>`}</tbody></table></div></div>`;
-      $('#fk', box).onchange = e => { fbKind = e.target.value; feedback(el); };
+        <div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Chi nhánh</th><th>Nhân viên</th><th>Loại</th><th>Phân loại</th><th>Nội dung</th><th>Phương án</th><th>Cảm ơn</th></tr></thead><tbody id="fbNvRows"></tbody></table></div></div>`;
+      const paintFbNv = () => {
+        const list = fbKind ? d.list.filter(r => r.kind === fbKind) : d.list;
+        $('#fbNvRows', box).innerHTML = list.map(r => `<tr><td>${dmy(r.date)}</td><td style="white-space:nowrap">${esc(r.branch)}</td><td style="white-space:nowrap">${esc(r.author) || '—'}</td><td><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span></td><td>${esc(r.category)}</td><td style="white-space:normal;min-width:220px">${esc(r.content)}</td><td style="white-space:normal;min-width:160px">${esc(r.solution) || (r.kind === 'Chê' ? '<span class="badge bad">Chưa có</span>' : '')}</td><td>${r.thanked ? '✓' : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">Không có feedback.</td></tr>`;
+      };
+      paintFbNv();
+      $('#fk', box).onchange = e => { fbKind = e.target.value; paintFbNv(); };
     } else {
-      const d = await api('/api/survey?' + q), s = d.summary, list = fbOnly === 'cmt' ? d.list.filter(r => r.comment) : fbOnly === 'low' ? d.list.filter(r => r.overall != null && r.overall <= 3) : d.list;
+      const d = await api('/api/survey?' + q, { signal }), s = d.summary;
+      if (mySeq !== routeSeq) return;
       box.innerHTML = `${notice([d.error].filter(Boolean))}<div class="kpis">
         <div class="tile kpi"><div class="kh">${gi('clipboard')}<span>Số phiếu</span></div><div class="big">${s.n}</div></div>
         <div class="tile kpi"><div class="kh">${gi('star')}<span>Hài lòng tổng thể</span></div><div class="big">${f1(s.overall)}<small>/5</small></div><div class="muted">${s.happy_pct != null ? s.happy_pct + '% chấm từ 4 sao' : ''}</div></div>
@@ -148,10 +167,16 @@ async function feedback(el) {
         ${d.unmatched.length ? `<div class="notice">${ic('alert')} Có phiếu từ chi nhánh chưa nối với chi nhánh nào trong hệ thống: <b>${d.unmatched.map(esc).join(', ')}</b>. Vào <a href="#/cai-dat">Cài đặt</a> để nối.</div>` : ''}
         <div class="grid2"><div class="card"><h2>${gi('star')} Điểm theo tiêu chí</h2>${hbars(s.criteria.filter(c => c.avg != null))}</div>
         <div class="card"><h2>${gi('store')} Theo chi nhánh</h2>${d.by_branch.length ? `<div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th class="num">Phiếu</th><th class="num">Điểm</th><th class="num">≥ 4 sao</th></tr></thead><tbody>${d.by_branch.map(b => `<tr><td><b>${esc(b.name)}</b></td><td class="num">${b.n}</td><td class="num">${scoreChip(b.overall)}</td><td class="num">${b.happy_pct != null ? b.happy_pct + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}</div></div>
-        <div class="card"><h2>${gi('send')} Phiếu khảo sát</h2><div class="toolbar"><select id="fo"><option value="">Tất cả phiếu</option><option value="cmt" ${fbOnly === 'cmt' ? 'selected' : ''}>Có góp ý</option><option value="low" ${fbOnly === 'low' ? 'selected' : ''}>Điểm thấp (≤ 3)</option></select><span class="muted">${list.length} phiếu</span></div>
-        ${list.slice(0, 100).map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${esc([r.who, r.age].filter(Boolean).join(', '))} · tổng thể ${scoreChip(r.overall)} · quay lại ${scoreChip(r.back)}</div>${r.comment ? esc(r.comment) : '<span class="muted">(không có góp ý)</span>'}</div>`).join('') || '<p class="empty">Không có phiếu.</p>'}${list.length > 100 ? '<p class="muted">Chỉ hiện 100 phiếu mới nhất, thu hẹp khoảng ngày để xem thêm.</p>' : ''}</div>`;
-      $('#fo', box).onchange = e => { fbOnly = e.target.value; feedback(el); };
-      live(async () => { if (fbTab === 'sv') await draw(); });
+        <div class="card"><h2>${gi('send')} Phiếu khảo sát</h2><div class="toolbar"><select id="fo"><option value="">Tất cả phiếu</option><option value="cmt" ${fbOnly === 'cmt' ? 'selected' : ''}>Có góp ý</option><option value="low" ${fbOnly === 'low' ? 'selected' : ''}>Điểm thấp (≤ 3)</option></select><span class="muted" id="foCount"></span></div>
+        <div id="fbSvRows"></div></div>`;
+      const paintFbSv = () => {
+        const list = fbOnly === 'cmt' ? d.list.filter(r => r.comment) : fbOnly === 'low' ? d.list.filter(r => r.overall != null && r.overall <= 3) : d.list;
+        $('#foCount', box).textContent = `${list.length} phiếu`;
+        $('#fbSvRows', box).innerHTML = (list.slice(0, 100).map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${esc([r.who, r.age].filter(Boolean).join(', '))} · tổng thể ${scoreChip(r.overall)} · quay lại ${scoreChip(r.back)}</div>${r.comment ? esc(r.comment) : '<span class="muted">(không có góp ý)</span>'}</div>`).join('') || '<p class="empty">Không có phiếu.</p>') + (list.length > 100 ? '<p class="muted">Chỉ hiện 100 phiếu mới nhất, thu hẹp khoảng ngày để xem thêm.</p>' : '');
+      };
+      paintFbSv();
+      $('#fo', box).onchange = e => { fbOnly = e.target.value; paintFbSv(); };
+      live(async () => { if (fbTab === 'sv') await draw(); }, mySeq);
       return;
     }
     stopLive();
@@ -256,13 +281,16 @@ async function boot() {
     try { data = await freshP; } catch { return renderAuth((await api('/api/auth/hint').catch(() => ({}))).hint); }
   } else {
     freshP.then(d => { if (d.user?.id !== data.user?.id || d.user?.role !== data.user?.role) location.reload(); })
-      .catch(() => { try { sessionStorage.removeItem('me:v1'); } catch {} location.reload(); });
+      .catch(e => {
+        if (e?.status === 401) { try { sessionStorage.removeItem('me:v1'); } catch {} clearSwr(); location.reload(); }
+        else toast('Mất kết nối tạm thời, đang giữ phiên hiện tại', true);
+      });
   }
   me.user = data.user; me.chain = data.chain; me.branches = data.branches;
   const items = ITEMS.filter(i => limited() ? ['booking', 'feedback', ...(me.user.role === 'lead' ? ['thong-ke'] : [])].includes(i.id) : (!i.chain || me.chain)), ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), noMore = items.length <= 4;
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.short || i.label)}</span></a>`;
   const brand = `<a class="brand" href="#/"><img src="/logo.png" alt="Logo Kẻng BBQ"><span><b>QL KHÁCH HÀNG</b><small>Kẻng BBQ · ${limited() ? ROLE[me.user.role] : me.chain ? 'Quản lý chuỗi' : 'Quản lý chi nhánh'}</small></span></a>`;
-  const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div><b>${esc(me.user.name)}</b>${ROLE[me.user.role] || 'Quản lý'}</div>`;
+  const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div><b>${esc(me.user.name)}</b><small style="display:block;opacity:.8">${ROLE[me.user.role] || 'Quản lý'}</small></div>`;
   document.body.className = 'has-side' + (limited() ? ' limited' : '');
   document.body.innerHTML = `<aside class="side">${brand}<nav aria-label="Menu chính">${items.map(link).join('')}</nav><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>Đổi mật khẩu</button><button class="sm" data-logout>Đăng xuất</button></div></div></aside>
     <header class="topbar">${brand}<button class="icon-btn" style="margin-left:auto" data-logout aria-label="Đăng xuất">${ic('x')}</button></header><div id="branchBar" class="branch-bar"></div><main id="view" aria-live="polite"></main>
@@ -278,17 +306,21 @@ async function boot() {
     const t = e.target.closest('[data-pw],[data-logout],[data-more],[data-close]'); if (!t) return;
     if (t.hasAttribute('data-more')) return sheet.showModal();
     if (t.hasAttribute('data-close') && t.closest('.sheet')) return sheet.close();
-    if (t.hasAttribute('data-logout')) { try { sessionStorage.removeItem('me:v1'); } catch {} await post('/api/auth/logout'); location.hash = ''; location.reload(); return; }
+    if (t.hasAttribute('data-logout')) { try { sessionStorage.removeItem('me:v1'); } catch {} clearSwr(); await post('/api/auth/logout'); location.hash = ''; location.reload(); return; }
     if (t.hasAttribute('data-pw')) { sheet?.open && sheet.close(); changePassword(); }
   });
   sheet?.addEventListener('click', e => { if (e.target.closest('a')) sheet.close(); });
   async function route() {
     stopLive(); let id = location.hash.replace(/^#\/?/, '').split('?')[0];
     const home = items[0].id; if (!ids.has(id)) { if (id) return (location.hash = '#/' + home); id = home; }
+    const mySeq = ++routeSeq;
+    routeAc?.abort();
+    routeAc = new AbortController();
     $$('[data-id]').forEach(a => a.classList.toggle('on', a.dataset.id === id));
     const view = $('#view'); view.innerHTML = '<p class="muted">Đang tải…</p>';
-    try { await items.find(i => i.id === id).fn(view); } catch (e) { view.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
-    scrollTo(0, 0);
+    try { await items.find(i => i.id === id).fn(view, mySeq, routeAc.signal); }
+    catch (e) { if (e?.name !== 'AbortError' && mySeq === routeSeq) view.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+    if (mySeq === routeSeq) scrollTo(0, 0);
   }
   addEventListener('hashchange', route); route();
 }
@@ -299,6 +331,7 @@ function changePassword() {
 }
 function renderAuth(hint) {
   try { sessionStorage.removeItem('me:v1'); } catch {}
+  clearSwr();
   document.body.className = 'auth';
   document.body.innerHTML = `<section class="auth-hero"><img src="/logo.png" alt="Logo Kẻng BBQ"><div class="name">QL KHÁCH HÀNG</div><div class="sub">Kẻng BBQ · booking, feedback và thống kê khách của cả chuỗi và từng chi nhánh</div>
     <ul><li>${gi('calendar')} Booking đặt bàn theo chi nhánh</li><li>${gi('bell')} Feedback từ nhân viên và khảo sát khách</li><li>${gi('chart')} Tổng quan tình hình khách hàng</li></ul></section>

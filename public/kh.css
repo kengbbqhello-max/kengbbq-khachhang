@@ -14,8 +14,9 @@
 .quote .sub{color:var(--muted);font-size:.8rem;margin-bottom:2px}
 .sc{display:inline-block;min-width:30px;text-align:center;padding:2px 8px;border-radius:99px;color:#fff;font-weight:800;font-size:.8rem}
 .sc.s5,.sc.s4{background:#2f7a3f}.sc.s3{background:#d28a1c}.sc.s2,.sc.s1{background:#c0432b}
-/* Nút thêm booking lớn, cố định góc dưới phải; trên điện thoại nằm trên thanh menu */
-.fab{position:fixed;right:22px;bottom:24px;z-index:30;display:flex;align-items:center;gap:10px;padding:18px 28px;border:0;border-radius:99px;font-size:1.2rem;font-weight:800;color:#fff;background:var(--grad-btn);box-shadow:0 12px 28px -8px rgba(143,74,40,.7),inset 0 1px 0 rgba(255,255,255,.4)}
-.fab svg{width:26px;height:26px}
-@media (max-width:900px){.fab{right:16px;bottom:calc(112px + env(safe-area-inset-bottom));padding:18px 24px}}
+/* Nút thêm booking: nằm gọn trong .page-head trên desktop (>= 901px), nổi góc dưới phải chỉ trên điện thoại (<= 900px) */
+@media (max-width:900px){
+  .fab{position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;padding:18px 24px;border:0;border-radius:99px;font-size:1.15rem;font-weight:800;color:#fff;background:var(--grad-btn);box-shadow:0 12px 28px -8px rgba(143,74,40,.7),inset 0 1px 0 rgba(255,255,255,.4)}
+  .fab svg{width:24px;height:24px}
+}
 body.limited [data-e]{display:none} /* CSKH, Lead: đổi được trạng thái nhưng không sửa (máy chủ cũng chặn) */

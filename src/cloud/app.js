@@ -74,9 +74,21 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   const now = () => new Date(), todayStr = () => dateStr(now());
   const tools = { run, q, q1, hashPw, addDays, get today() { return todayStr(); } };
 
-  // ---------- nguồn dữ liệu ngoài, có nhớ tạm (Edge Cache API + SWR) ----------
+  // ---------- nguồn dữ liệu ngoài, có nhớ tạm (Edge Cache API + SWR, không cache payload lỗi) ----------
   const cache = new Map();
-  const cached = async (key, ttl, load, bypass = false) => { const c = cache.get(key); if (!bypass && c && Date.now() - c.at < ttl) return c.v; if (!bypass && c?.p) return c.p; const p = load().then(v => { cache.set(key, { at: Date.now(), v }); return v; }, e => { cache.delete(key); throw e; }); cache.set(key, { ...(c || { at: 0, v: null }), p }); return p; };
+  const cached = async (key, ttl, load, bypass = false, shouldCache = null) => {
+    const c = cache.get(key);
+    if (!bypass && c && c.at > 0 && Date.now() - c.at < ttl) return c.v;
+    if (!bypass && c?.p) return c.p;
+    const p = load().then(v => {
+      if (!shouldCache || shouldCache(v)) cache.set(key, { at: Date.now(), v });
+      else cache.delete(key);
+      return v;
+    }, e => { cache.delete(key); throw e; });
+    cache.set(key, { ...(c || { at: 0, v: null }), p });
+    return p;
+  };
+  const okPayload = x => !!x && !x.error;
   const nvData = async (from, to, bypass = false) => {
     const st = als.getStore() || {};
     const fetchNv = async () => {
@@ -86,8 +98,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
         return { feedback: d.feedback || [], error: '' };
       } catch (e) { return { feedback: [], error: `Chưa đọc được dữ liệu QL Nhân Sự (${e.message}). Kiểm tra trang QL Nhân Sự đang chạy và cùng khóa SYNC_SECRET.` }; }
     };
-    if (st.request && typeof caches !== 'undefined') return edgeCacheJson(st.request, st.waitUntil, `kh:nv:${from}:${to}`, 30, fetchNv, { bypass });
-    return cached(`nv:${from}:${to}`, 30000, fetchNv, bypass);
+    if (st.request && typeof caches !== 'undefined') return edgeCacheJson(st.request, st.waitUntil, `kh:nv:${from}:${to}`, 30, fetchNv, { bypass, shouldCache: okPayload });
+    return cached(`nv:${from}:${to}`, 30000, fetchNv, bypass, okPayload);
   };
   let sheetState = { rows: [], at: 0, error: '' };
   const fetchSheetOnce = async () => {
@@ -100,9 +112,9 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   const sheet = async (bypass = false) => {
     const st = als.getStore() || {};
     if (!sheetText && st.request && typeof caches !== 'undefined') {
-      return edgeCacheJson(st.request, st.waitUntil, 'kh:sheet:v1', 1800, fetchSheetOnce, { bypass, swrMs: 120_000 });
+      return edgeCacheJson(st.request, st.waitUntil, 'kh:sheet:v1', 1800, fetchSheetOnce, { bypass, swrMs: 120_000, shouldCache: okPayload });
     }
-    return cached('sheet', 30000, fetchSheetOnce, bypass);
+    return cached('sheet', 30000, fetchSheetOnce, bypass, okPayload);
   };
 
   const statsBetween = async (from, to) => (await q('select * from kh_cust_stats where date between ? and ? order by date desc', from, to)).map(x => ({ branch_id: x.branch_id, date: x.date, revenue: x.revenue, tables: x.tables_n, guests: x.guests, gender: x.gender, crowd: x.crowd }));
@@ -338,8 +350,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     if (!syncSecret) throw bad('Chưa cài khóa bí mật SYNC_SECRET cho QL Khách Hàng', 503);
     if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) throw bad('Khóa bí mật không đúng', 403);
   };
-  const readBody = async request => {
-    const text = await request.text(); if (text.length > 100e3) throw bad('Dữ liệu quá lớn', 413);
+  const readBody = async (request, max = 100e3) => {
+    const text = await request.text(); if (text.length > max) throw bad('Dữ liệu quá lớn', 413);
     try { return text ? JSON.parse(text) : {}; } catch { throw bad('Dữ liệu gửi lên không đúng dạng'); }
   };
   async function handle(request, { db, assets, waitUntil }) {
@@ -359,7 +371,10 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
         if (P === '/internal/summary' && M === 'GET') {
           secretOk(request);
           const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 7, 1), 90), branch = Number(url.searchParams.get('branch')) || 0, fresh = url.searchParams.get('fresh') === '1';
-          const out = await edgeCacheJson(request, waitUntil, `kh:sum:${days}:${branch}`, 30, () => khSummary(days, branch, fresh), { bypass: fresh });
+          const out = await edgeCacheJson(request, waitUntil, `kh:sum:${days}:${branch}`, 30, () => khSummary(days, branch, fresh), {
+            bypass: fresh,
+            shouldCache: x => !x?.alerts?.some(a => a.text?.startsWith('Chưa đọc được')),
+          });
           return json(200, out);
         }
         if (P === '/internal/bookings' && M === 'GET') { secretOk(request); // QL Nhân Sự gọi hộ web nhân viên
@@ -375,8 +390,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
         const route = exact ? { r: exact, m: { groups: {} } } : paramRoutes.map(r => r.method === M && { r, m: r.re.exec(P) }).find(x => x && x.m);
         if (!route) throw bad('Không tìm thấy', 404);
         let body = {};
-        if (M === 'POST') { body = await readBody(request); const origin = request.headers.get('origin'); if (origin && new URL(origin).host !== url.host) throw bad('Nguồn gửi không hợp lệ', 403); }
-        const req = { headers: Object.fromEntries(request.headers) }, user = await userFrom(req);
+        if (M === 'POST') { body = await readBody(request, P === '/api/stats/import' ? 1_000_000 : 100e3); const origin = request.headers.get('origin'); if (origin && new URL(origin).host !== url.host) throw bad('Nguồn gửi không hợp lệ', 403); }
+        const req = { headers: Object.fromEntries(request.headers) }, user = route.r.open ? null : await userFrom(req);
         if (!route.r.open && !user) throw bad('Vui lòng đăng nhập', 401);
         const hdr = new Headers(), res = { setHeader: (k, v) => hdr.append(k, v) };
         const out = await route.r.fn({ req, user, body, query: Object.fromEntries(url.searchParams), params: route.m.groups || {} }, res);
