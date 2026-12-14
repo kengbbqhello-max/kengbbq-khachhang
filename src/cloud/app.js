@@ -58,7 +58,7 @@ export function surveyRows(csv) {
   return out;
 }
 
-export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://kengbbq-nhansu.pages.dev', sheetText } = {}) {
+export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://kengbbq-nhansu.pages.dev', sheetText, directPg = false } = {}) {
   const als = new AsyncLocalStorage(), cur = () => als.getStore().db;
   const q = (sql, ...a) => cur().all(sql, ...a), q1 = (sql, ...a) => cur().get(sql, ...a);
   const ID_TABLES = new Set(['kh_users', 'kh_bookings']);
@@ -91,6 +91,21 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   const okPayload = x => !!x && !x.error;
   const nvData = async (from, to, bypass = false) => {
     const st = als.getStore() || {};
+    if (directPg) {
+      try {
+        const rows = await q('select f.id, f.branch_id, f.date, f.kind, f.category, f.content, f.solution, f.thanked, u.name author from nv_cust_feedback f left join nv_users u on u.id = f.created_by where f.date between ? and ? order by f.date desc, f.id desc', from, to);
+        return {
+          feedback: rows.map(f => ({
+            id: f.id, date: f.date, kind: f.kind, category: f.category,
+            content: f.content, solution: f.solution, thanked: !!f.thanked,
+            author: f.author || '', mine: false, branch_id: f.branch_id,
+          })),
+          error: '',
+        };
+      } catch (e) {
+        if (e?.code !== '42P01') return { feedback: [], error: `Chưa đọc được dữ liệu QL Nhân Sự (${e.message || e}).` };
+      }
+    }
     const fetchNv = async () => {
       try {
         const res = await fetch(`${nvUrl.replace(/\/$/, '')}/internal/khach?from=${from}&to=${to}`, { headers: { 'X-Sync-Secret': syncSecret }, signal: AbortSignal.timeout(6000) });
@@ -98,7 +113,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
         return { feedback: d.feedback || [], error: '' };
       } catch (e) { return { feedback: [], error: `Chưa đọc được dữ liệu QL Nhân Sự (${e.message}). Kiểm tra trang QL Nhân Sự đang chạy và cùng khóa SYNC_SECRET.` }; }
     };
-    if (st.request && typeof caches !== 'undefined') return edgeCacheJson(st.request, st.waitUntil, `kh:nv:${from}:${to}`, 30, fetchNv, { bypass, shouldCache: okPayload });
+    if (st.request && typeof caches !== 'undefined') return edgeCacheJson(st.request, st.waitUntil, `kh:nv:${from}:${to}`, 300, fetchNv, { bypass, swrMs: 30_000, shouldCache: okPayload });
     return cached(`nv:${from}:${to}`, 30000, fetchNv, bypass, okPayload);
   };
   let sheetState = { rows: [], at: 0, error: '' };
@@ -361,18 +376,41 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
         if (P === '/sso' && M === 'GET') { // KẺNG BBQ TỔNG: đăng nhập một lần bằng mã 30 giây ký SYNC_SECRET; không có tên tài khoản trong mã thì vào bằng tài khoản quản lý chuỗi
           try {
             const p = await verifySsoWeb(url.searchParams.get('code'), syncSecret, 'khachhang');
-            const u = p.a ? await q1("select * from kh_users where username = ? and active = 1", p.a) : await q1("select * from kh_users where branch_id is null and role = 'quanly' and active = 1 order by (username = 'admin') desc, id limit 1");
+            const token = crypto.randomBytes(24).toString('hex'), createdAt = now().toISOString();
+            const wantsHtml = (request.headers.get('accept') || '').includes('text/html') && typeof assets === 'function';
+            const uSql = p.a
+              ? "with u as (select * from kh_users where username = ? and active = 1 limit 1), ins as (insert into kh_sessions (token, user_id, created_at) select ?, u.id, ? from u returning user_id) select u.* from u join ins on ins.user_id = u.id"
+              : "with u as (select * from kh_users where branch_id is null and role = 'quanly' and active = 1 order by (username = 'admin') desc, id limit 1), ins as (insert into kh_sessions (token, user_id, created_at) select ?, u.id, ? from u returning user_id) select u.* from u join ins on ins.user_id = u.id";
+            const uArgs = p.a ? [p.a, token, createdAt] : [token, createdAt];
+            const [u, assetRes, allBr] = wantsHtml
+              ? await Promise.all([
+                  q1(uSql, ...uArgs),
+                  Promise.resolve().then(() => assets(new Request(new URL('/', request.url)))).catch(() => null),
+                  activeBranches(),
+                ])
+              : [await q1(uSql, ...uArgs), null, null];
             if (!u) throw Object.assign(new Error('Trang này chưa có tài khoản quản lý chuỗi'), { status: 403 });
-            const token = crypto.randomBytes(24).toString('hex'); await run('insert into kh_sessions values (?, ?, ?)', token, u.id, now().toISOString());
-            return new Response(null, { status: 302, headers: { Location: '/', 'Set-Cookie': `sid_kh=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${secure}`, 'Cache-Control': 'no-store' } });
+            const cookie = `sid_kh=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${secure}`;
+            if (wantsHtml && assetRes?.ok && (assetRes.headers.get('content-type') || '').includes('text/html')) {
+              const html = await assetRes.text();
+              if (html.includes('</head>')) {
+                const branches = u.branch_id ? allBr.filter(b => b.id === u.branch_id) : allBr;
+                const mePayload = { user: pub(u), chain: isChain(u), branches, _ssoAt: Date.now() };
+                const safeJson = v => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+                const boot = `<script>history.replaceState(null,"","/");try{sessionStorage.setItem("me:v1",JSON.stringify(${safeJson(mePayload)}));}catch{}</script>`;
+                return new Response(html.replace('</head>', boot + '</head>'), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': cookie, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+              }
+            }
+            return new Response(null, { status: 302, headers: { Location: '/', 'Set-Cookie': cookie, 'Cache-Control': 'no-store' } });
           } catch (e) { return new Response(ssoFail(e.status ? e.message : 'Lỗi máy chủ'), { status: e.status || 500, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }); }
         }
         if (P === '/internal/sync' && M === 'POST') { secretOk(request); return json(200, await sync(await readBody(request))); }
         if (P === '/internal/summary' && M === 'GET') {
           secretOk(request);
           const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 7, 1), 90), branch = Number(url.searchParams.get('branch')) || 0, fresh = url.searchParams.get('fresh') === '1';
-          const out = await edgeCacheJson(request, waitUntil, `kh:sum:${days}:${branch}`, 30, () => khSummary(days, branch, fresh), {
+          const out = await edgeCacheJson(request, waitUntil, `kh:sum:${days}:${branch}`, 300, () => khSummary(days, branch, fresh), {
             bypass: fresh,
+            swrMs: 30_000,
             shouldCache: x => !x?.alerts?.some(a => a.text?.startsWith('Chưa đọc được')),
           });
           return json(200, out);

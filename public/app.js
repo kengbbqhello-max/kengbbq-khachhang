@@ -275,11 +275,17 @@ const ITEMS = [{ id: 'tong-quan', label: 'Tổng quan', icon: 'chart', fn: tongQ
 async function boot() {
   let cachedMe = null;
   try { cachedMe = JSON.parse(sessionStorage.getItem('me:v1') || 'null'); } catch {}
-  const freshP = api('/api/auth/me').then(d => { try { sessionStorage.setItem('me:v1', JSON.stringify(d)); } catch {} return d; });
+  const skipMe = !!(cachedMe?._ssoAt && Date.now() - cachedMe._ssoAt < 5000);
+  if (cachedMe?._ssoAt) {
+    const { _ssoAt, ...cleanMe } = cachedMe;
+    cachedMe = cleanMe;
+    try { sessionStorage.setItem('me:v1', JSON.stringify(cleanMe)); } catch {}
+  }
+  const freshP = skipMe ? null : api('/api/auth/me').then(d => { try { sessionStorage.setItem('me:v1', JSON.stringify(d)); } catch {} return d; });
   let data = cachedMe;
   if (!data) {
     try { data = await freshP; } catch { return renderAuth((await api('/api/auth/hint').catch(() => ({}))).hint); }
-  } else {
+  } else if (freshP) {
     freshP.then(d => { if (d.user?.id !== data.user?.id || d.user?.role !== data.user?.role) location.reload(); })
       .catch(e => {
         if (e?.status === 401) { try { sessionStorage.removeItem('me:v1'); } catch {} clearSwr(); location.reload(); }

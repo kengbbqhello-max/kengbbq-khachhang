@@ -70,11 +70,13 @@ export function readCache(db) {
 }
 
 // Edge Cache API dùng chung toàn POP trên *.pages.dev (bỏ qua nếu không có caches, vd khi chạy test Node/PGlite).
-export async function edgeCacheJson(request, waitUntil, key, ttlSec, loader, { bypass = false, swrMs = 0, shouldCache = null } = {}) {
+const inflightSwr = new Set();
+export async function edgeCacheJson(request, waitUntil, key, ttlSec, loader, { bypass = false, swrMs = 0, swrSec = 0, shouldCache = null } = {}) {
   const hasCache = typeof caches !== 'undefined' && request;
   if (!hasCache) return loader();
   const origin = new URL(request.url).origin;
   const req = new Request(`${origin}/__cache/${encodeURIComponent(key)}`);
+  const swr = swrMs > 0 ? swrMs : (swrSec > 0 ? swrSec * 1000 : 0);
   let cache;
   try { cache = await caches.open('keng-v1'); } catch { return loader(); }
   const put = (data, defer = true) => {
@@ -95,8 +97,9 @@ export async function edgeCacheJson(request, waitUntil, key, ttlSec, loader, { b
         const isWrap = raw && typeof raw === 'object' && !Array.isArray(raw) && '_t' in raw && 'd' in raw;
         const ts = isWrap ? raw._t : raw?._at;
         const data = isWrap ? raw.d : raw;
-        if (swrMs > 0 && typeof ts === 'number' && Date.now() - ts > swrMs && waitUntil) {
-          waitUntil(Promise.resolve().then(loader).then(fresh => put(fresh, false)).catch(() => {}));
+        if (swr > 0 && typeof ts === 'number' && Date.now() - ts > swr && waitUntil && !inflightSwr.has(key)) {
+          inflightSwr.add(key);
+          waitUntil(Promise.resolve().then(loader).then(fresh => put(fresh, false)).catch(() => {}).finally(() => inflightSwr.delete(key)));
         }
         return data;
       } catch {}

@@ -7,8 +7,8 @@ export async function onRequest({ request, env, waitUntil }) {
   const t0 = Date.now();
   const url = env.HYPERDRIVE?.connectionString || env.DATABASE_URL;
   if (!url) return Response.json({ error: 'Chưa cấu hình kết nối database (Hyperdrive hoặc DATABASE_URL)' }, { status: 500 });
-  app ||= createApp({ syncSecret: env.SYNC_SECRET || '', nvUrl: env.NV_URL || 'https://kengbbq-nhansu.pages.dev' });
-  const { db: raw, stats, close } = connectPostgres(url, { ssl: !env.HYPERDRIVE, max: 3 });
+  app ||= createApp({ syncSecret: env.SYNC_SECRET || '', nvUrl: env.NV_URL || 'https://kengbbq-nhansu.pages.dev', directPg: env.DIRECT_PG !== '0' });
+  const { db: raw, stats, close } = connectPostgres(url, { ssl: !env.HYPERDRIVE, max: 4 });
   const db = request.method === 'GET' ? readCache(raw) : raw;
   const bg = [];
   const track = p => { const pr = Promise.resolve(p).catch(() => {}); bg.push(pr); waitUntil(pr); };
@@ -21,5 +21,13 @@ export async function onRequest({ request, env, waitUntil }) {
       console.log(JSON.stringify({ app: 'khachhang', method: request.method, path: new URL(request.url).pathname, status: res.status, total, dbMs: stats.dbMs, queries: stats.queries }));
     }
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
-  } finally { waitUntil(Promise.allSettled(bg).then(() => close())); }
+  } finally {
+    waitUntil((async () => {
+      while (bg.length) {
+        const batch = bg.splice(0);
+        await Promise.allSettled(batch);
+      }
+      await close();
+    })());
+  }
 }
