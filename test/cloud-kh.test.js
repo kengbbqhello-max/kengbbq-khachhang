@@ -45,22 +45,29 @@ test('cần đăng nhập; quản lý chi nhánh chỉ thấy chi nhánh mình',
   close();
 });
 
-test('booking: thêm, sửa, đổi trạng thái; chi nhánh khác không đụng được; CSKH chỉ thêm', async () => {
-  const { client, close } = await boot(), ql1 = client(), ql2 = client(), cskh = client(), admin = client();
-  await login(ql1, 'ql1'); await login(ql2, 'ql2'); await login(cskh, 'cskh'); await login(admin, 'admin');
+test('booking: thêm, sửa, đổi trạng thái, xóa; bỏ validate SĐT; CSKH đủ CRUD, Lead chỉ thêm & đổi trạng thái', async () => {
+  const { client, close } = await boot(), ql1 = client(), ql2 = client(), cskh = client(), lead = client(), admin = client();
+  await login(ql1, 'ql1'); await login(ql2, 'ql2'); await login(cskh, 'cskh'); await login(lead, 'lead'); await login(admin, 'admin');
   const add = await ql1('POST', '/api/bookings', { branch_id: 2, date: today, time: '19:00', name: 'Khách A', phone: '0901234567', guests: 4 }); // branch_id bị bỏ qua, luôn là chi nhánh 1
   assert.equal(add.status, 200); const id = add.data.id;
   assert.equal((await ql1('GET', `/api/bookings?from=${today}&to=${today}`)).data.find(b => b.id === id).branch_id, 1);
   assert.equal((await ql2('POST', `/api/bookings/${id}/status`, { status: 'huy' })).status, 404);
   assert.equal((await ql1('POST', '/api/bookings', { date: today, time: '25:00', name: 'X', phone: '0901234567', guests: 2 })).status, 400);
-  assert.equal((await ql1('POST', '/api/bookings', { date: today, time: '19:00', name: 'X', phone: 'abc', guests: 2 })).status, 400);
+  // Bỏ validate SĐT: cho phép trống hoặc nhập tự do (chữ, số ngắn, Zalo...)
+  assert.equal((await ql1('POST', '/api/bookings', { date: today, time: '19:00', name: 'Khách không SĐT', phone: '', guests: 2 })).status, 200);
+  assert.equal((await ql1('POST', '/api/bookings', { date: today, time: '19:30', name: 'Khách Zalo', phone: 'Zalo Anh Nam', guests: 2 })).status, 200);
   assert.equal((await admin('POST', '/api/bookings', { date: today, time: '19:00', name: 'X', phone: '0901234567', guests: 2 })).status, 400); // chuỗi phải chọn chi nhánh
   const adm = await admin('POST', '/api/bookings', { branch_id: 2, date: today, time: '20:00', name: 'Khách B', phone: '0912345678', guests: 6 }); assert.equal(adm.status, 200);
-  assert.equal((await cskh('POST', '/api/bookings', { branch_id: 1, id, date: today, time: '20:30', name: 'Khách A', phone: '0901234567', guests: 5 })).status, 403); // CSKH chỉ thêm, không sửa
-  assert.equal((await cskh('POST', '/api/bookings', { branch_id: 1, date: today, time: '20:30', name: 'Khách C', phone: '0901234567', guests: 5 })).status, 200);
-  assert.equal((await cskh('POST', `/api/bookings/${id}/status`, { status: 'daden' })).status, 200); // CSKH đổi được trạng thái
+  // Lead chỉ thêm & đổi trạng thái, không sửa / xóa
+  assert.equal((await lead('POST', '/api/bookings', { branch_id: 1, id, date: today, time: '20:30', name: 'Khách A', phone: '', guests: 5 })).status, 403);
+  assert.equal((await lead('POST', `/api/bookings/${id}/delete`)).status, 403);
+  // CSKH có đầy đủ CRUD Booking (thêm, xem, sửa, đổi trạng thái, xóa)
+  const csAdd = await cskh('POST', '/api/bookings', { branch_id: 1, date: today, time: '20:30', name: 'Khách C', phone: '', guests: 5 });
+  assert.equal(csAdd.status, 200);
+  assert.equal((await cskh('POST', '/api/bookings', { branch_id: 1, id, date: today, time: '20:30', name: 'Khách A sửa', phone: 'fb/khacha', guests: 5 })).status, 200);
+  assert.equal((await cskh('POST', `/api/bookings/${id}/status`, { status: 'daden' })).status, 200);
   assert.equal((await ql1('POST', `/api/bookings/${id}/status`, { status: 'xacnhan' })).status, 200);
-  assert.equal((await cskh('POST', `/api/bookings/${id}/delete`)).status, 403);
+  assert.equal((await cskh('POST', `/api/bookings/${csAdd.data.id}/delete`)).status, 200);
   assert.equal((await ql1('POST', `/api/bookings/${id}/delete`)).status, 200);
   close();
 });
@@ -97,7 +104,7 @@ test('đồng bộ từ hub: sai khóa bị chặn, tạo tài khoản CSKH, chi
   close();
 });
 
-test('CSKH và Lead: booking (xem, thêm) và feedback (xem); tổng quan, thống kê, cài đặt bị chặn', async () => {
+test('CSKH và Lead: CSKH đủ CRUD booking + xem feedback; Lead thêm/đổi trạng thái booking + feedback + thống kê; tổng quan, cài đặt bị chặn', async () => {
   const { client, close } = await boot(); const q = `from=${ago(30)}&to=${today}`;
   for (const u of ['cskh', 'lead']) {
     const c = client(); await login(c, u);
@@ -106,9 +113,12 @@ test('CSKH và Lead: booking (xem, thêm) và feedback (xem); tổng quan, thố
     for (const p of [`/api/feedback?${q}`, `/api/survey?${q}`]) assert.equal((await c('GET', p)).status, 200, u + ' ' + p); // được xem feedback khách
     assert.equal((await c('POST', '/api/branch-map', { id: 1, sheet_name: 'x' })).status, 403);
     assert.equal((await c('GET', `/api/bookings?from=${today}&to=${today}`)).status, 200);
-    assert.equal((await c('POST', '/api/bookings', { branch_id: 1, date: today, time: '19:00', name: 'K', phone: '0901234567', guests: 2 })).status, 200);
-    assert.equal((await c('POST', '/api/bookings/1/status', { status: 'xacnhan' })).status, 200);
-    assert.equal((await c('POST', '/api/bookings/1/delete')).status, 403);
+    const created = await c('POST', '/api/bookings', { branch_id: 1, date: today, time: '19:00', name: 'K', phone: '', guests: 2 });
+    assert.equal(created.status, 200);
+    const bid = created.data.id;
+    assert.equal((await c('POST', `/api/bookings/${bid}/status`, { status: 'xacnhan' })).status, 200);
+    assert.equal((await c('POST', '/api/bookings', { id: bid, branch_id: 1, date: today, time: '19:30', name: 'K2', phone: 'zalo', guests: 3 })).status, u === 'cskh' ? 200 : 403);
+    assert.equal((await c('POST', `/api/bookings/${bid}/delete`)).status, u === 'cskh' ? 200 : 403);
   }
   const lead = client(); await login(lead, 'lead'); // Lead gắn chi nhánh 1: chỉ thấy booking chi nhánh 1
   assert.ok((await lead('GET', `/api/bookings?from=${today}&to=${today}`, null, { 'X-Branch': '2' })).data.every(b => b.branch_id === 1));

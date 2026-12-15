@@ -147,8 +147,9 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   };
   const writeBranch = async (user, body) => { const id = user.branch_id || Number(body.branch_id); if (!id || !await q1('select 1 from kh_branches where id = ? and active = 1', id)) throw bad('Hãy chọn chi nhánh'); return id; };
   const isChain = u => !u.branch_id && u.role === 'quanly';
-  // CSKH và Lead: chỉ vào Booking (xem, thêm, đổi trạng thái; không sửa, không xóa) và Feedback khách (xem). Dữ liệu khác (tổng quan, thống kê, cài đặt) bị chặn ở máy chủ.
-  const full = u => { if (u.role !== 'quanly') throw bad('Tài khoản này chỉ xem, thêm và đổi trạng thái booking, xem feedback khách', 403); return u; };
+  // CSKH: đầy đủ CRUD Booking và xem Feedback khách; Lead: xem/thêm/đổi trạng thái Booking, xem Feedback và CRUD Thống kê khách. Dữ liệu khác (tổng quan, cài đặt) chỉ Quản lý.
+  const full = u => { if (u.role !== 'quanly') throw bad('Tài khoản này không có quyền truy cập mục này', 403); return u; };
+  const canEditBooking = u => u.role === 'quanly' || u.role === 'cskh';
   // Thống kê khách: Quản lý và Lead được xem, nhập, sửa, xóa.
   const statUser = u => { if (u.role !== 'quanly' && u.role !== 'lead') throw bad('Tài khoản này không xem được thống kê khách', 403); return u; };
   const keyOf = b => branchKey(b.sheet_name || b.name);
@@ -260,7 +261,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
 
   // booking
   const bookingIn = b => ({ date: date(b.date), time: (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.time)) ? String(b.time) : (() => { throw bad('Giờ không hợp lệ'); })()), name: str(b.name, 'tên khách', 80),
-    phone: (p => { if (!/^[0-9+ .-]{8,16}$/.test(p)) throw bad('Số điện thoại không hợp lệ'); return p; })(str(b.phone, 'số điện thoại', 20)), guests: int(b.guests, 'số khách', { min: 1, max: 500 }), note: str(b.note, 'ghi chú', 500, false) });
+    phone: str(b.phone, 'số điện thoại', 50, false), guests: int(b.guests, 'số khách', { min: 1, max: 500 }), note: str(b.note, 'ghi chú', 500, false) });
   const bookingOut = (b, branches) => ({ id: b.id, branch_id: b.branch_id, branch: branches.find(x => x.id === b.branch_id)?.name || '', date: b.date, time: b.time, name: b.name, phone: b.phone, guests: b.guests, note: b.note, status: b.status });
   const ownBooking = async (user, id) => { const b = await q1('select * from kh_bookings where id = ?', int(id, 'booking', { min: 1 })); if (!b || (user.branch_id && b.branch_id !== user.branch_id)) throw bad('Không tìm thấy booking', 404); return b; };
   R('GET', '/api/bookings', async ({ user, req, query }) => {
@@ -268,13 +269,13 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     return (await q(`select * from kh_bookings where branch_id in (${ids.join(',') || 0}) and date between ? and ? order by date, time, id`, from, to)).map(b => bookingOut(b, br));
   });
   R('POST', '/api/bookings', async ({ user, body }) => {
-    if (body.id && user.role !== 'quanly') throw bad('Tài khoản này chỉ được thêm booking, không sửa', 403);
+    if (body.id && !canEditBooking(user)) throw bad('Tài khoản này chỉ được thêm booking, không sửa', 403);
     const bid = await writeBranch(user, body), f = bookingIn(body), id = Number(body.id) || 0;
     if (id) { await ownBooking(user, id); await run('update kh_bookings set branch_id = ?, date = ?, time = ?, name = ?, phone = ?, guests = ?, note = ? where id = ?', bid, f.date, f.time, f.name, f.phone, f.guests, f.note, id); return { id }; }
     return { id: Number((await run('insert into kh_bookings (branch_id, date, time, name, phone, guests, note, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)', bid, f.date, f.time, f.name, f.phone, f.guests, f.note, 'moi', user.id, now().toISOString())).lastInsertRowid) };
   });
   R('POST', '/api/bookings/:id/status', async ({ user, params, body }) => { const b = await ownBooking(user, params.id); if (!STATUS.includes(body.status)) throw bad('Trạng thái không hợp lệ'); await run('update kh_bookings set status = ? where id = ?', body.status, b.id); return { ok: true }; });
-  R('POST', '/api/bookings/:id/delete', async ({ user, params }) => { full(user); await run('delete from kh_bookings where id = ?', (await ownBooking(user, params.id)).id); return { ok: true }; });
+  R('POST', '/api/bookings/:id/delete', async ({ user, params }) => { if (!canEditBooking(user)) throw bad('Tài khoản này không có quyền xóa booking', 403); await run('delete from kh_bookings where id = ?', (await ownBooking(user, params.id)).id); return { ok: true }; });
 
   // feedback nhân viên, thống kê khách (đọc từ QL Nhân Sự) và khảo sát (Google Sheet)
   const range = query => { const from = date(query.from, 'từ ngày'), to = date(query.to, 'đến ngày'); if (from > to) throw bad('Khoảng ngày không hợp lệ'); return [from, to]; };

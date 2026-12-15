@@ -7,7 +7,8 @@ const me = { user: null, chain: false, branches: [] };
 const f1 = v => v == null ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const tr = v => v >= 1e6 ? (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + 'tr' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(v);
 const hm = ts => new Date(ts).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-const limited = () => me.user.role !== 'quanly'; // CSKH, Lead: Booking (xem, thêm), Feedback khách (xem); Lead thêm Thống kê khách
+const limited = () => me.user.role !== 'quanly'; // CSKH: CRUD Booking + xem Feedback; Lead: xem/thêm Booking + Feedback + Thống kê khách
+const canBkCrud = () => me.user.role === 'quanly' || me.user.role === 'cskh';
 const ROLE = { quanly: 'Quản lý', cskh: 'NV CSKH', lead: 'Lead' };
 const multi = () => me.branches.length > 1 && !me.user.branch_id;
 const scoreChip = v => v == null ? '<span class="muted">—</span>' : `<span class="sc s${Math.round(v)}">${f1(v)}</span>`;
@@ -84,9 +85,9 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 
 // ================= BOOKING =================
 const bkRow = b => `<div class="bk-row ${b.status === 'huy' || b.status === 'khongden' ? 'dim' : ''}"><div class="tm">${esc(b.time)}</div>
-        <div><div class="nm">${esc(b.name)} <span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span> ${multi() ? `<span class="badge">${esc(b.branch)}</span>` : ''}</div><div class="sub"><a href="tel:${esc(b.phone)}">${esc(b.phone)}</a> · ${b.guests} khách${b.note ? ' · ' + esc(b.note) : ''}</div></div>
+        <div><div class="nm">${esc(b.name)} <span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span> ${multi() ? `<span class="badge">${esc(b.branch)}</span>` : ''}</div><div class="sub">${b.phone ? `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a> · ` : ''}${b.guests} khách${b.note ? ' · ' + esc(b.note) : ''}</div></div>
         <div class="bk-act">${b.status === 'moi' ? `<button class="sm primary" data-s="${b.id}:xacnhan">Xác nhận</button>` : ''}${['moi', 'xacnhan'].includes(b.status) ? `<button class="sm" data-s="${b.id}:daden">Đã đến</button><button class="sm" data-s="${b.id}:khongden">Không đến</button><button class="sm danger" data-s="${b.id}:huy">Hủy</button>` : `<button class="sm" data-s="${b.id}:moi">Mở lại</button>`}
-        <button class="sm" data-e="${b.id}">Sửa</button></div></div>`;
+        ${canBkCrud() ? `<button class="sm" data-e="${b.id}">Sửa</button>` : ''}</div></div>`;
 const bindBk = (el, all, redraw) => {
   $$('[data-s]', el).forEach(x => x.onclick = safe(async () => { const [id, status] = x.dataset.s.split(':'); await post(`/api/bookings/${id}/status`, { status }); redraw(); }));
   $$('[data-e]', el).forEach(x => x.onclick = () => form(all.find(b => b.id === Number(x.dataset.e)), redraw));
@@ -125,9 +126,9 @@ function form(b, redraw) {
     ${need ? `<p><label>Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></p>` : `<p class="muted" style="margin-top:0">${gi('store')} ${esc(me.branches[0]?.name || '')}</p>`}
     <div class="grid2" style="gap:10px"><p><label>Ngày</label><input type="date" id="dt" value="${b?.date || today()}" required></p><p><label>Giờ</label><input type="time" id="tm" value="${b?.time || '19:00'}" required></p></div>
     <p><label>Tên khách</label><input id="nm" value="${esc(b?.name || '')}" maxlength="80" required></p>
-    <div class="grid2" style="gap:10px"><p><label>Số điện thoại</label><input id="ph" inputmode="tel" value="${esc(b?.phone || '')}" required></p><p><label>Số khách</label><input id="gs" type="number" min="1" max="500" value="${b?.guests || 2}" required></p></div>
+    <div class="grid2" style="gap:10px"><p><label>Số điện thoại</label><input id="ph" inputmode="tel" value="${esc(b?.phone || '')}" maxlength="50"></p><p><label>Số khách</label><input id="gs" type="number" min="1" max="500" value="${b?.guests || 2}" required></p></div>
     <p><label>Ghi chú (sinh nhật, ghế trẻ em, ...)</label><input id="nt" value="${esc(b?.note || '')}" maxlength="500"></p>
-    <div class="row">${b && me.user.role !== 'cskh' ? '<button type="button" class="danger" id="del">Xóa</button>' : ''}<button type="button" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
+    <div class="row">${b && canBkCrud() ? '<button type="button" class="danger" id="del">Xóa</button>' : ''}<button type="button" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
   $('#f', d).onsubmit = safe(async e => { e.preventDefault(); await post('/api/bookings', { id: b?.id, branch_id: $('#br', d)?.value, date: $('#dt', d).value, time: $('#tm', d).value, name: $('#nm', d).value, phone: $('#ph', d).value, guests: Number($('#gs', d).value), note: $('#nt', d).value }); d.close(); toast('Đã lưu booking'); redraw(); });
   $('#del', d)?.addEventListener('click', safe(async () => { if (await confirmBox('Xóa booking này?')) { await post(`/api/bookings/${b.id}/delete`); d.close(); toast('Đã xóa'); redraw(); } }));
 }
