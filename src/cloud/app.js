@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { verifySsoWeb, ssoFail } from './sso.js';
 import { edgeCacheJson } from './pg.js';
+import { signSession, verifySession, markRevoked, cookieStr } from './session-cookie.js';
 
 const SHEET_ID = '1KeMEageu9iJCAmSPhafEpXieKpsPnEwFmSqTORJThJU'; // Google Sheet khảo sát (để chế độ ai có liên kết đều xem được)
 
@@ -58,7 +59,9 @@ export function surveyRows(csv) {
   return out;
 }
 
-export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://kengbbq-nhansu.pages.dev', sheetText, directPg = false } = {}) {
+export function createApp({ demo = false, syncSecret = '', sessionSecret = '', nvUrl = 'https://kengbbq-nhansu.pages.dev', sheetText, directPg = false } = {}) {
+  const scSecret = sessionSecret || syncSecret;
+  const SC_SCOPE = 'kh';
   const als = new AsyncLocalStorage(), cur = () => als.getStore().db;
   const q = (sql, ...a) => cur().all(sql, ...a), q1 = (sql, ...a) => cur().get(sql, ...a);
   const ID_TABLES = new Set(['kh_users', 'kh_bookings']);
@@ -136,15 +139,35 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
 
   // ---------- phiên đăng nhập, quyền ----------
   const parseCookie = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, v.join('=')]));
-  const userFrom = async req => { const t = parseCookie(req.headers.cookie).sid_kh; return t ? await q1('select u.* from kh_sessions s join kh_users u on u.id = s.user_id where s.token = ? and u.active = 1', t) : null; };
+  const slimUser = u => ({ id: u.id, username: u.username, name: u.name, role: u.role, branch_id: u.branch_id ?? null });
+  const userFrom = async (req, { forceDb = false, hdr = null } = {}) => {
+    const ck = parseCookie(req.headers.cookie), t = ck.sid_kh, sc = ck.sc_kh;
+    if (!t) return null;
+    if (!forceDb && scSecret && sc) {
+      const cached = await verifySession(scSecret, SC_SCOPE, t, sc);
+      if (cached) return cached;
+    }
+    const u = await q1('select u.* from kh_sessions s join kh_users u on u.id = s.user_id where s.token = ? and u.active = 1', t);
+    if (u && scSecret && hdr) {
+      const sv = await signSession(scSecret, SC_SCOPE, t, slimUser(u), 180);
+      if (sv) {
+        hdr.append('Set-Cookie', `sid_kh=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}`);
+        hdr.append('Set-Cookie', cookieStr('sc_kh', sv, { maxAge: 180 }));
+      }
+    } else if (!u && sc && hdr) {
+      hdr.append('Set-Cookie', cookieStr('sc_kh', '', { maxAge: 0 }));
+    }
+    return u;
+  };
   const pub = u => ({ id: u.id, username: u.username, name: u.name, role: u.role, branch_id: u.branch_id ?? null });
   const activeBranches = async () => await q('select id, name, address, sheet_name from kh_branches where active = 1 order by id');
   // Chi nhánh được xem: tài khoản gắn chi nhánh chỉ thấy chi nhánh đó; tài khoản chuỗi chọn một chi nhánh hoặc "all".
-  const scopeIds = async (user, req, query) => {
-    const all = (await activeBranches()).map(b => b.id); if (user.branch_id) return all.includes(user.branch_id) ? [user.branch_id] : [];
+  const scopeFrom = (branches, user, req, query) => {
+    const all = branches.map(b => b.id); if (user.branch_id) return all.includes(user.branch_id) ? [user.branch_id] : [];
     const pick = String(req.headers['x-branch'] || query.branch || 'all'); if (pick === 'all') return all;
     const id = Number(pick); if (!all.includes(id)) throw bad('Chi nhánh không hợp lệ'); return [id];
   };
+  const scopeIds = async (user, req, query) => scopeFrom(await activeBranches(), user, req, query);
   const writeBranch = async (user, body) => { const id = user.branch_id || Number(body.branch_id); if (!id || !await q1('select 1 from kh_branches where id = ? and active = 1', id)) throw bad('Hãy chọn chi nhánh'); return id; };
   const isChain = u => !u.branch_id && u.role === 'quanly';
   // CSKH: đầy đủ CRUD Booking và xem Feedback khách; Lead: xem/thêm/đổi trạng thái Booking, xem Feedback và CRUD Thống kê khách. Dữ liệu khác (tổng quan, cài đặt) chỉ Quản lý.
@@ -213,9 +236,14 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     const u = await q1('select * from kh_users where username = ?', String(body.username ?? '').trim().toLowerCase());
     if (!u || !u.active || !await checkPw(String(body.password ?? ''), u.pass)) throw bad('Sai tên đăng nhập hoặc mật khẩu', 401);
     const token = crypto.randomBytes(24).toString('hex'); await run('insert into kh_sessions values (?, ?, ?)', token, u.id, now().toISOString());
-    res.setHeader('Set-Cookie', `sid_kh=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}`); return { ok: true };
+    res.setHeader('Set-Cookie', `sid_kh=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}`);
+    if (scSecret) {
+      const sv = await signSession(scSecret, SC_SCOPE, token, slimUser(u), 180);
+      if (sv) res.setHeader('Set-Cookie', cookieStr('sc_kh', sv, { maxAge: 180 }));
+    }
+    return { ok: true };
   }, true);
-  R('POST', '/api/auth/logout', async ({ req }, res) => { const t = parseCookie(req.headers.cookie).sid_kh; if (t) await run('delete from kh_sessions where token = ?', t); res.setHeader('Set-Cookie', 'sid_kh=; HttpOnly; Path=/; Max-Age=0'); return { ok: true }; }, true);
+  R('POST', '/api/auth/logout', async ({ req }, res) => { const t = parseCookie(req.headers.cookie).sid_kh; if (t) await run('delete from kh_sessions where token = ?', t); res.setHeader('Set-Cookie', 'sid_kh=; HttpOnly; Path=/; Max-Age=0'); res.setHeader('Set-Cookie', cookieStr('sc_kh', '', { maxAge: 0 })); return { ok: true }; }, true);
   R('GET', '/api/auth/me', async ({ user }) => ({ user: pub(user), chain: isChain(user), branches: user.branch_id ? (await activeBranches()).filter(b => b.id === user.branch_id) : await activeBranches() }));
   R('POST', '/api/auth/password', async ({ user, body }) => {
     if (!await checkPw(String(body.old_password ?? ''), user.pass)) throw bad('Mật khẩu hiện tại không đúng', 403); const n = String(body.new_password ?? ''); if (n.length < 6) throw bad('Mật khẩu mới tối thiểu 6 ký tự');
@@ -265,8 +293,17 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   const bookingOut = (b, branches) => ({ id: b.id, branch_id: b.branch_id, branch: branches.find(x => x.id === b.branch_id)?.name || '', date: b.date, time: b.time, name: b.name, phone: b.phone, guests: b.guests, note: b.note, status: b.status });
   const ownBooking = async (user, id) => { const b = await q1('select * from kh_bookings where id = ?', int(id, 'booking', { min: 1 })); if (!b || (user.branch_id && b.branch_id !== user.branch_id)) throw bad('Không tìm thấy booking', 404); return b; };
   R('GET', '/api/bookings', async ({ user, req, query }) => {
-    const ids = await scopeIds(user, req, query), from = date(query.from, 'từ ngày'), to = date(query.to, 'đến ngày'), br = await activeBranches();
-    return (await q(`select * from kh_bookings where branch_id in (${ids.join(',') || 0}) and date between ? and ? order by date, time, id`, from, to)).map(b => bookingOut(b, br));
+    const from = date(query.from, 'từ ngày'), to = date(query.to, 'đến ngày');
+    const pick = user.branch_id ? String(user.branch_id) : String(req.headers['x-branch'] || query.branch || 'all');
+    const singleId = pick !== 'all' && Number.isInteger(Number(pick)) && Number(pick) > 0 ? Number(pick) : 0;
+    const [br, rows] = await Promise.all([
+      activeBranches(),
+      singleId
+        ? q('select * from kh_bookings where branch_id = ? and date between ? and ? order by date, time, id', singleId, from, to)
+        : q('select * from kh_bookings where date between ? and ? order by date, time, id', from, to),
+    ]);
+    const ids = scopeFrom(br, user, req, query);
+    return rows.filter(b => ids.includes(b.branch_id)).map(b => bookingOut(b, br));
   });
   R('POST', '/api/bookings', async ({ user, body }) => {
     if (body.id && !canEditBooking(user)) throw bad('Tài khoản này chỉ được thêm booking, không sửa', 403);
@@ -280,7 +317,9 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
   // feedback nhân viên, thống kê khách (đọc từ QL Nhân Sự) và khảo sát (Google Sheet)
   const range = query => { const from = date(query.from, 'từ ngày'), to = date(query.to, 'đến ngày'); if (from > to) throw bad('Khoảng ngày không hợp lệ'); return [from, to]; };
   R('GET', '/api/feedback', async ({ user, req, query }) => {
-    const ids = await scopeIds(user, req, query), [from, to] = range(query), nv = await nvData(from, to), br = await activeBranches();
+    const [from, to] = range(query);
+    const [br, nv] = await Promise.all([activeBranches(), nvData(from, to)]);
+    const ids = scopeFrom(br, user, req, query);
     return { error: nv.error, list: nv.feedback.filter(r => ids.includes(r.branch_id)).map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })) };
   });
   const GENDER = ['Nam nhiều hơn nữ', 'Nữ nhiều hơn Nam', 'Nam nữ cân bằng'], CROWD = ['HSSV', 'Nhân viên văn phòng', 'Cặp đôi', 'Gia đình', 'Khác'];
@@ -290,7 +329,9 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     if (f.date > todayStr()) throw bad('Chưa ghi được cho ngày chưa tới'); if (f.revenue === null) throw bad('Thiếu doanh thu'); return f; };
   const csSave = async (bid, f, uid) => await run('insert into kh_cust_stats (branch_id, date, revenue, tables_n, guests, gender, crowd, created_by, created_at) values (?,?,?,?,?,?,?,?,?) on conflict(branch_id, date) do update set revenue = excluded.revenue, tables_n = excluded.tables_n, guests = excluded.guests, gender = excluded.gender, crowd = excluded.crowd, created_by = excluded.created_by, created_at = excluded.created_at', bid, f.date, f.revenue, f.tables, f.guests, f.gender, f.crowd, uid, now().toISOString());
   R('GET', '/api/stats', async ({ user, req, query }) => {
-    statUser(user); const ids = await scopeIds(user, req, query), [from, to] = range(query), br = await activeBranches(), rows = (await statsBetween(from, to)).filter(r => ids.includes(r.branch_id));
+    statUser(user); const [from, to] = range(query);
+    const [br, allRows] = await Promise.all([activeBranches(), statsBetween(from, to)]);
+    const ids = scopeFrom(br, user, req, query), rows = allRows.filter(r => ids.includes(r.branch_id));
     const by = br.filter(b => ids.includes(b.id)).map(b => ({ id: b.id, name: b.name, ...sumStats(rows.filter(r => r.branch_id === b.id)) }));
     return { gender: GENDER, crowd: CROWD, list: rows.map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })), total: sumStats(rows), by_branch: by };
   });
@@ -316,14 +357,16 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
     return { imported, updated, invalid };
   });
   R('GET', '/api/survey', async ({ user, req, query }) => {
-    const ids = await scopeIds(user, req, query), [from, to] = range(query), sh = await sheet(), br = await activeBranches();
+    const [from, to] = range(query);
+    const [br, sh] = await Promise.all([activeBranches(), sheet()]);
+    const ids = scopeFrom(br, user, req, query);
     const rows = surveyFor(sh.rows, br, ids).filter(r => r.date >= from && r.date <= to), known = new Set(br.map(keyOf));
     return { error: sh.error, fetched_at: sh.at, summary: surveySummary(rows), list: rows.slice().reverse().map(r => surveyItem(r, branchName(br, r))),
       by_branch: br.filter(b => ids.includes(b.id)).map(b => { const s = surveySummary(rows.filter(r => branchKey(r.branch) === keyOf(b))); return { id: b.id, name: b.name, n: s.n, overall: s.overall, happy_pct: s.happy_pct }; }),
       unmatched: isChain(user) ? [...new Set(sh.rows.map(r => r.branch).filter(n => n && !known.has(branchKey(n))))] : [] };
   });
   // đặt tên chi nhánh như trong Google Sheet (chỉ tài khoản chuỗi)
-  R('GET', '/api/branch-map', async ({ user }) => { if (!isChain(user)) throw bad('Chỉ quản lý chuỗi', 403); const sh = await sheet(); return { branches: await activeBranches(), sheet_names: [...new Set(sh.rows.map(r => r.branch).filter(Boolean))].sort() }; });
+  R('GET', '/api/branch-map', async ({ user }) => { if (!isChain(user)) throw bad('Chỉ quản lý chuỗi', 403); const [branches, sh] = await Promise.all([activeBranches(), sheet()]); return { branches, sheet_names: [...new Set(sh.rows.map(r => r.branch).filter(Boolean))].sort() }; });
   R('POST', '/api/branch-map', async ({ user, body }) => { if (!isChain(user)) throw bad('Chỉ quản lý chuỗi', 403); const id = int(body.id, 'chi nhánh', { min: 1 }); if (!await q1('select 1 from kh_branches where id = ?', id)) throw bad('Không tìm thấy chi nhánh', 404); await run('update kh_branches set sheet_name = ? where id = ?', str(body.sheet_name, 'tên trong sheet', 80, false), id); return { ok: true }; });
 
   // ---------- nhận chi nhánh + tài khoản từ KẺNG BBQ TỔNG ----------
@@ -350,6 +393,7 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
           await run('update kh_users set name = ?, branch_id = ?, role = ?, active = ? where id = ?', name, bid, role, active, old.id);
           if (pwHash) await run('update kh_users set pass = ? where id = ?', pwHash, old.id);
           if (!active || pwHash) await run('delete from kh_sessions where user_id = ?', old.id);
+          markRevoked(SC_SCOPE, old.id);
         } else {
           if (!pwHash) throw bad('Mật khẩu tối thiểu 6 ký tự');
           await run('insert into kh_users (username, name, role, pass, branch_id, active) values (?,?,?,?,?,?)', username, name, role, pwHash, bid, active);
@@ -392,6 +436,8 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
               : [await q1(uSql, ...uArgs), null, null];
             if (!u) throw Object.assign(new Error('Trang này chưa có tài khoản quản lý chuỗi'), { status: 403 });
             const cookie = `sid_kh=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${secure}`;
+            const scVal = scSecret ? await signSession(scSecret, SC_SCOPE, token, slimUser(u), 180) : '';
+            const ssoCookies = [cookie, ...(scVal ? [cookieStr('sc_kh', scVal, { maxAge: 180, secure: url.protocol === 'https:' })] : [])];
             if (wantsHtml && assetRes?.ok && (assetRes.headers.get('content-type') || '').includes('text/html')) {
               const html = await assetRes.text();
               if (html.includes('</head>')) {
@@ -399,10 +445,14 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
                 const mePayload = { user: pub(u), chain: isChain(u), branches };
                 const safeJson = v => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
                 const boot = `<script>history.replaceState(null,"","/");try{sessionStorage.setItem("me:v1",JSON.stringify(Object.assign(${safeJson(mePayload)},{_ssoAt:Date.now()})));}catch{}</script>`;
-                return new Response(html.replace('</head>', boot + '</head>'), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': cookie, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+                const h = new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+                for (const c of ssoCookies) h.append('Set-Cookie', c);
+                return new Response(html.replace('</head>', boot + '</head>'), { status: 200, headers: h });
               }
             }
-            return new Response(null, { status: 302, headers: { Location: '/', 'Set-Cookie': cookie, 'Cache-Control': 'no-store' } });
+            const rh = new Headers({ Location: '/', 'Cache-Control': 'no-store' });
+            for (const c of ssoCookies) rh.append('Set-Cookie', c);
+            return new Response(null, { status: 302, headers: rh });
           } catch (e) { return new Response(ssoFail(e.status ? e.message : 'Lỗi máy chủ'), { status: e.status || 500, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }); }
         }
         if (P === '/internal/sync' && M === 'POST') { secretOk(request); return json(200, await sync(await readBody(request))); }
@@ -430,9 +480,14 @@ export function createApp({ demo = false, syncSecret = '', nvUrl = 'https://keng
         if (!route) throw bad('Không tìm thấy', 404);
         let body = {};
         if (M === 'POST') { body = await readBody(request, P === '/api/stats/import' ? 1_000_000 : 100e3); const origin = request.headers.get('origin'); if (origin && new URL(origin).host !== url.host) throw bad('Nguồn gửi không hợp lệ', 403); }
-        const req = { headers: Object.fromEntries(request.headers) }, user = route.r.open ? null : await userFrom(req);
-        if (!route.r.open && !user) throw bad('Vui lòng đăng nhập', 401);
         const hdr = new Headers(), res = { setHeader: (k, v) => hdr.append(k, v) };
+        const forceDb = P === '/api/auth/me' || P === '/api/auth/password';
+        const req = { headers: Object.fromEntries(request.headers) }, user = route.r.open ? null : await userFrom(req, { forceDb, hdr });
+        if (!route.r.open && !user) {
+          const eh = new Headers({ 'Cache-Control': 'no-store' });
+          for (const c of hdr.getSetCookie()) eh.append('Set-Cookie', c + secure);
+          return Response.json({ error: 'Vui lòng đăng nhập' }, { status: 401, headers: eh });
+        }
         const out = await route.r.fn({ req, user, body, query: Object.fromEntries(url.searchParams), params: route.m.groups || {} }, res);
         const h = new Headers({ 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' }); for (const c of hdr.getSetCookie()) h.append('Set-Cookie', c + secure);
         return new Response(JSON.stringify(out ?? { ok: true }), { status: 200, headers: h });

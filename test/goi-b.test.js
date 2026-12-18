@@ -9,12 +9,10 @@ import { createCloudApp } from './cloud-env.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-test('P1-3: tongQuan khai báo draw trước khối SWR (không còn TDZ ReferenceError)', () => {
+test('P1-3 & Cụm 3: tongQuan dùng swrGet trên sessionStorage (không còn TDZ hoặc lưu SWR vào localStorage)', () => {
   const src = readFileSync(join(ROOT, 'public/app.js'), 'utf8');
-  const idxDraw = src.indexOf('draw = async () =>');
-  const idxSwr = src.indexOf('localStorage.getItem(swrKey)');
-  assert.ok(idxDraw > 0 && idxSwr > 0);
-  assert.ok(idxDraw < idxSwr, 'draw phải được gán trước khối đọc SWR localStorage');
+  assert.ok(src.includes("swrGet('/api/dashboard?days='"), 'tongQuan phải dùng swrGet');
+  assert.ok(!src.includes('localStorage.getItem(swrKey)'), 'không còn lưu SWR vào localStorage');
 });
 
 test('P1-5: edgeCacheJson & khachhang không cache payload lỗi (cả lạnh và SWR nền)', async () => {
