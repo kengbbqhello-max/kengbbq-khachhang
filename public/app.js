@@ -18,39 +18,15 @@ const notice = errs => errs?.length ? errs.map(e => `<div class="notice">${ic('a
 // ---------- làm mới tự động (30 giây) cho trang đang xem ----------
 let timer = 0, routeSeq = 0, routeAc = null;
 const stopLive = () => clearInterval(timer);
-const isEditingField = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-const live = (fn, seq = routeSeq) => { stopLive(); timer = setInterval(() => { if (seq === routeSeq && !document.querySelector('dialog[open]') && !document.hidden && !isEditingField()) fn().catch(() => {}); }, 30000); };
+const live = (fn, seq = routeSeq) => { stopLive(); timer = setInterval(() => { if (seq === routeSeq && !document.querySelector('dialog[open]') && !document.hidden) fn().catch(() => {}); }, 30000); };
 const clearSwr = () => clearSwrCache();
 
-// ---------- hiệu ứng hoa mai rơi nhẹ (không cản thao tác) ----------
-function initHoaMai() {
-  if (document.querySelector('.keng-mai-layer')) return;
-  const items = [
-    { left: 6, dur: 13.5, delay: 0, size: 15, flower: true },
-    { left: 17, dur: 16.5, delay: 4.2, size: 11, flower: false },
-    { left: 29, dur: 14.5, delay: 2.1, size: 16, flower: true },
-    { left: 42, dur: 18, delay: 7.3, size: 10, flower: false },
-    { left: 55, dur: 15, delay: 1.4, size: 14, flower: true },
-    { left: 68, dur: 14, delay: 5.8, size: 11, flower: false },
-    { left: 80, dur: 17.5, delay: 3.2, size: 16, flower: true },
-    { left: 92, dur: 15.5, delay: 8.4, size: 12, flower: false },
-  ];
-  const layer = document.createElement('div');
-  layer.className = 'keng-mai-layer';
-  layer.setAttribute('aria-hidden', 'true');
-  layer.innerHTML = items.map(it => it.flower
-    ? `<svg class="keng-mai-petal" style="left:${it.left}%;width:${it.size}px;height:${it.size}px;animation-duration:${it.dur}s;animation-delay:-${it.delay}s" viewBox="0 0 24 24"><g fill="#f3c13a" opacity=".82"><circle cx="12" cy="6" r="3.6"/><circle cx="17.7" cy="10.1" r="3.6"/><circle cx="15.5" cy="16.8" r="3.6"/><circle cx="8.5" cy="16.8" r="3.6"/><circle cx="6.3" cy="10.1" r="3.6"/></g><circle cx="12" cy="12" r="2.2" fill="#c97a10"/></svg>`
-    : `<svg class="keng-mai-petal" style="left:${it.left}%;width:${it.size}px;height:${it.size}px;animation-duration:${it.dur}s;animation-delay:-${it.delay}s" viewBox="0 0 20 20"><path d="M10 1 C14 5,16 11,10 19 C4 11,6 5,10 1 Z" fill="#f4c44e" opacity=".72"/></svg>`
-  ).join('');
-  document.body.append(layer);
-}
-
 // ---------- biểu đồ ----------
-function barChart(items, { fmt = tr, color = '#a81922', peakColor = '#d89c2e', h = 170 } = {}) {
+function barChart(items, { fmt = tr, color = '#ef8a3c', h = 170 } = {}) {
   if (!items.length || !items.some(i => i.v)) return '<p class="empty">Chưa có dữ liệu.</p>';
   const W = 600, pad = 22, bw = (W - 10) / items.length, max = Math.max(...items.map(i => i.v)) || 1, every = Math.ceil(items.length / 12), vals = items.length <= 14;
-  return `<svg class="chart" viewBox="0 0 ${W} ${h + 26}" role="img">${items.map((it, i) => { const bh = Math.round(it.v / max * (h - pad)), x = 5 + i * bw, fill = it.color || (it.v === max && items.length > 1 ? peakColor : color);
-    return `<g class="bar"><title>${esc(it.label)}: ${fmt(it.v)}</title><rect x="${x + bw * .15}" y="${h - bh}" width="${bw * .7}" height="${Math.max(bh, it.v ? 2 : 0)}" rx="5" fill="${fill}"/>
+  return `<svg class="chart" viewBox="0 0 ${W} ${h + 26}" role="img">${items.map((it, i) => { const bh = Math.round(it.v / max * (h - pad)), x = 5 + i * bw;
+    return `<g class="bar"><title>${esc(it.label)}: ${fmt(it.v)}</title><rect x="${x + bw * .15}" y="${h - bh}" width="${bw * .7}" height="${Math.max(bh, it.v ? 2 : 0)}" rx="4" fill="${it.color || color}"/>
       ${vals && it.v ? `<text class="val" x="${x + bw / 2}" y="${h - bh - 4}" text-anchor="middle">${fmt(it.v)}</text>` : ''}${i % every === 0 ? `<text x="${x + bw / 2}" y="${h + 16}" text-anchor="middle">${esc(it.label)}</text>` : ''}</g>`; }).join('')}</svg>`;
 }
 const hbars = (list, max = 5) => list.length ? `<div class="hbars crit">${list.map(c => `<div class="hb" title="${esc(c.name)}"><span>${esc(c.name)}</span><div class="track"><i style="width:${(c.avg || 0) / max * 100}%"></i></div><b>${f1(c.avg)}</b></div>`).join('')}</div>` : '<p class="empty">Chưa có dữ liệu.</p>';
@@ -66,7 +42,7 @@ const rangeBar = (redraw, box) => { const [from, to] = rangeOf();
   return { html, from, to, bind: () => { $('#rg', box).onchange = e => { range = e.target.value; redraw(); }; $('#f1', box)?.addEventListener('change', e => { rFrom = e.target.value; redraw(); }); $('#f2', box)?.addEventListener('change', e => { rTo = e.target.value; redraw(); }); } }; };
 
 // ================= TỔNG QUAN =================
-let dashDays = 7, dashBkAll = false;
+let dashDays = 7;
 async function tongQuan(el, mySeq = routeSeq, signal) {
   let draw, lastD = null, lastBk = null;
   const render = (d, todayBk) => {
@@ -74,22 +50,18 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     const s = d.stats, sv = d.survey, b = d.booking, f = d.feedback, cur = s.cur, prev = s.prev;
     const kpi = (icon, label, val, note, cls = '') => `<div class="tile kpi ${cls}"><div class="kh">${gi(icon)}<span>${label}</span></div><div class="big">${val}</div><div class="muted">${note}</div></div>`;
     const weak = [...sv.cur.criteria].filter(c => c.avg != null).sort((x, y) => x.avg - y.avg).slice(0, 3);
-    const branchTitle = me.user.branch_id || !multi() ? esc(me.branches[0]?.name || '') : (localStorage.getItem('nv-branch') && localStorage.getItem('nv-branch') !== 'all' ? esc(me.branches.find(x => String(x.id) === localStorage.getItem('nv-branch'))?.name || 'Cả chuỗi') : 'Cả chuỗi');
-    const activeToday = todayBk.filter(x => x.status !== 'huy');
-    const visibleBk = dashBkAll ? todayBk : todayBk.slice(0, 5);
-    el.innerHTML = `<div class="page-head"><div><h1>Tổng quan khách hàng</h1><div class="upd">${branchTitle} · cập nhật lúc ${hm(Date.now())}, tự làm mới mỗi 30 giây</div></div>
+    el.innerHTML = `<div class="page-head"><div><h1>Tổng quan khách hàng</h1><div class="upd">${me.user.branch_id || !multi() ? esc(me.branches[0]?.name || '') : (localStorage.getItem('nv-branch') && localStorage.getItem('nv-branch') !== 'all' ? esc(me.branches.find(x => String(x.id) === localStorage.getItem('nv-branch'))?.name || 'Cả chuỗi') : 'Cả chuỗi')} · cập nhật lúc ${hm(Date.now())}, tự làm mới mỗi 30 giây</div></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="tabs">${[7, 30, 90].map(n => `<button data-n="${n}" class="${n === dashDays ? 'on' : ''}">${n} ngày</button>`).join('')}</div><button class="primary fab" id="addBk" aria-label="Thêm booking">${ic('plus')} Thêm booking</button></div></div>${notice(d.errors)}
-      <div class="tet-ribbon"><div class="tet-ribbon-left"><div class="tet-ribbon-ic" aria-hidden="true">${ic('flame')}</div><div><div class="tet-ribbon-title">Xuân An Khang · ${branchTitle}</div><div class="tet-ribbon-sub">Hôm nay có <b>${activeToday.length} lượt booking</b> (${activeToday.reduce((a, x) => a + x.guests, 0)} khách) · <b>${b.pending}</b> chờ xác nhận${f.che_open ? ` · <b>${f.che_open}</b> lời chê chưa có phương án` : ''}</div></div></div><a class="tet-ribbon-cta" href="#/booking">Mở lịch Booking →</a></div>
-      <div class="kpis-6">
+      <div class="card"><h2>${gi('calendar')} Booking hôm nay · ${todayBk.filter(x => x.status !== 'huy').length} lượt</h2>${todayBk.length ? todayBk.map(bkRow).join('') : '<p class="empty">Hôm nay chưa có booking.</p>'}<p style="margin-bottom:0"><a href="#/booking">Xem booking các ngày khác</a></p></div>
+      <div class="kpis">
         ${kpi('calendar', 'Booking hôm nay', `${b.today.count} <small>lượt</small>`, `${b.today.guests} khách · mai ${b.tomorrow.count} lượt, ${b.tomorrow.guests} khách`)}
         ${kpi('bell', 'Booking chờ xác nhận', b.pending, `<a href="#/booking">Mở booking</a>${b.no_show_pct != null ? ` · không đến ${b.no_show_pct}%` : ''}`, b.pending ? 'warn' : '')}
         ${kpi('cash', 'Doanh thu', vnd(cur.revenue) + delta(cur.revenue, prev.revenue), `${d.days} ngày qua so với ${d.days} ngày trước`)}
         ${kpi('users', 'Số khách', num(cur.guests) + delta(cur.guests, prev.guests), `${num(cur.tables)} lượt bàn${cur.per_guest_rev ? ' · ' + vnd(cur.per_guest_rev) + '/khách' : ''}`)}
         ${kpi('star', 'Khảo sát hài lòng', `${f1(sv.cur.overall)}<small>/5</small>` + delta(sv.cur.overall, sv.prev_overall), `${sv.cur.n} phiếu${sv.cur.happy_pct != null ? ' · ' + sv.cur.happy_pct + '% từ 4 sao' : ''}`)}
         ${kpi('clipboard', 'Feedback nhân viên', `${f.khen} khen · ${f.che} chê`, f.che_open ? `<b>${f.che_open}</b> lời chê chưa có phương án` : `${f.dong_gop} đóng góp`, f.che_open ? 'warn' : '')}</div>
-      <div class="card"><div class="card-head"><h2>${gi('calendar')} Booking hôm nay <span class="bk-count-pill">${activeToday.length} lượt</span></h2><a href="#/booking" style="font-size:.85rem;font-weight:700">Xem các ngày khác →</a></div>${visibleBk.length ? visibleBk.map(bkRow).join('') : '<p class="empty">Hôm nay chưa có booking.</p>'}${todayBk.length > 5 ? `<div class="bk-more-bar"><span class="muted">Đang hiện ${visibleBk.length} / ${todayBk.length} lượt hôm nay</span><button type="button" class="bk-more-btn" id="toggleBkAll">${dashBkAll ? 'Thu gọn ↑' : `Xem tất cả (${todayBk.length}) ↓`}</button></div>` : ''}</div>
       <div class="grid2"><div class="card"><h2>${gi('cash')} Doanh thu theo ngày</h2>${barChart(s.series.map(x => ({ label: dmy(x.date), v: x.revenue })))}</div>
-        <div class="card"><h2>${gi('calendar')} Lịch booking 7 ngày tới</h2>${barChart(b.upcoming.map(x => ({ label: dow(x.date) + ' ' + dmy(x.date), v: x.count })), { fmt: String, color: '#b84326', peakColor: '#d89c2e' })}<p class="muted" style="margin-bottom:0">${b.upcoming.reduce((a, x) => a + x.guests, 0)} khách đã đặt trong 7 ngày tới.</p></div></div>
+        <div class="card"><h2>${gi('calendar')} Lịch booking 7 ngày tới</h2>${barChart(b.upcoming.map(x => ({ label: dow(x.date) + ' ' + dmy(x.date), v: x.count })), { fmt: String, color: '#f2b06a' })}<p class="muted" style="margin-bottom:0">${b.upcoming.reduce((a, x) => a + x.guests, 0)} khách đã đặt trong 7 ngày tới.</p></div></div>
       ${d.compare.length ? `<div class="card"><h2>${gi('store')} So sánh chi nhánh (${d.days} ngày)</h2><div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th class="num">Doanh thu</th><th class="num">Khách</th><th class="num">DT/khách</th><th class="num">Booking sắp tới</th><th class="num">Khảo sát</th><th class="num">Khen / Chê</th></tr></thead>
         <tbody>${d.compare.map(c => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${vnd(c.revenue)}</td><td class="num">${num(c.guests)}</td><td class="num">${c.per_guest_rev ? vnd(c.per_guest_rev) : '—'}</td><td class="num">${c.upcoming}</td><td class="num">${scoreChip(c.survey_overall)} <span class="muted">(${c.survey_n})</span></td><td class="num">${c.khen} / ${c.che}${c.che_open ? ` <span class="badge bad">${c.che_open} chưa xử lý</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
       <div class="grid2"><div class="card"><h2>${gi('star')} Khảo sát theo nhóm</h2>${hbars(groups(sv.cur.criteria))}
@@ -98,9 +70,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
           <p style="margin-bottom:0"><a href="#/feedback">Xem tất cả feedback</a></p></div></div>
       <div class="grid2"><div class="card"><h2>${gi('bell')} Khảo sát điểm thấp (≤ 3 sao)</h2>${sv.low.length ? sv.low.map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${scoreChip(r.overall)}</div>${esc(r.comment || '(không có góp ý)')}</div>`).join('') : '<p class="empty">Không có phiếu điểm thấp.</p>'}</div>
         <div class="card"><h2>${gi('send')} Góp ý mới từ khách</h2>${sv.comments.length ? sv.comments.map(r => `<div class="quote"><div class="sub">${esc(r.ts)} · ${esc(r.branch)} · ${scoreChip(r.overall)}</div>${esc(r.comment)}</div>`).join('') : '<p class="empty">Chưa có góp ý trong kỳ.</p>'}</div></div>`;
-    $('#addBk', el).onclick = () => form(null, draw);
-    $('#toggleBkAll', el)?.addEventListener('click', () => { dashBkAll = !dashBkAll; render(lastD, lastBk); });
-    bindBk(el, todayBk, draw, () => render(lastD, lastBk));
+    $('#addBk', el).onclick = () => form(null, draw); bindBk(el, todayBk, draw, () => render(lastD, lastBk));
     $$('[data-n]', el).forEach(x => x.onclick = () => { dashDays = Number(x.dataset.n); stopLive(); tongQuan(el, mySeq, signal); });
   };
   draw = async () => {
@@ -113,28 +83,10 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 }
 
 // ================= BOOKING =================
-// Lưu Decor & Đặt cọc gọn trong trường note để tương thích 100% database hiện tại và hiển thị rõ bên Kẻng NV.
-function parseBkNote(raw) {
-  let s = String(raw || '').trim();
-  let hasDecor = false, decorNote = '', hasDeposit = false, depositItem = '';
-  s = s.replace(/\[Decor(?::\s*([^\]]*))?\]/i, (_, d) => { hasDecor = true; decorNote = (d || '').trim(); return ''; });
-  s = s.replace(/\[Cọc:\s*([^\]]+)\]/i, (_, c) => { hasDeposit = true; depositItem = (c || '').trim(); return ''; });
-  return { hasDecor, decorNote, hasDeposit, depositItem, plain: s.replace(/\s+/g, ' ').trim() };
-}
-function encodeBkNote({ hasDecor, decorNote, hasDeposit, depositItem, plain }) {
-  const parts = [];
-  if (hasDecor) parts.push(decorNote ? `[Decor: ${decorNote}]` : '[Decor]');
-  if (hasDeposit && depositItem) parts.push(`[Cọc: ${depositItem}]`);
-  if (plain) parts.push(plain);
-  return parts.join(' ').slice(0, 500);
-}
-const bkRow = b => {
-  const meta = parseBkNote(b.note);
-  return `<div class="bk-row ${b.status === 'huy' || b.status === 'khongden' ? 'dim' : ''}"><div class="tm">${esc(b.time)}<small>${b.guests} khách</small></div>
-        <div><div class="nm">${esc(b.name)} <span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span> ${multi() ? `<span class="badge">${esc(b.branch)}</span>` : ''}${meta.hasDecor ? ` <span class="badge decor">Có decor</span>` : ''}${meta.hasDeposit ? ` <span class="badge dep-ok">Có cọc: ${esc(meta.depositItem)}</span>` : ' <span class="badge dep-no">Không cọc</span>'}</div><div class="sub">${b.phone ? `<a class="bk-phone" href="tel:${esc(b.phone)}">${ic('call')} ${esc(b.phone)}</a>` : ''}${meta.hasDecor && meta.decorNote ? `<span>Decor: ${esc(meta.decorNote)}</span>` : ''}${meta.plain ? `<span>${esc(meta.plain)}</span>` : ''}</div></div>
+const bkRow = b => `<div class="bk-row ${b.status === 'huy' || b.status === 'khongden' ? 'dim' : ''}"><div class="tm">${esc(b.time)}</div>
+        <div><div class="nm">${esc(b.name)} <span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span> ${multi() ? `<span class="badge">${esc(b.branch)}</span>` : ''}</div><div class="sub">${b.phone ? `<a href="tel:${esc(b.phone)}">${esc(b.phone)}</a> · ` : ''}${b.guests} khách${b.note ? ' · ' + esc(b.note) : ''}</div></div>
         <div class="bk-act">${b.status === 'moi' ? `<button class="sm primary" data-s="${b.id}:xacnhan">Xác nhận</button>` : ''}${['moi', 'xacnhan'].includes(b.status) ? `<button class="sm" data-s="${b.id}:daden">Đã đến</button><button class="sm" data-s="${b.id}:khongden">Không đến</button><button class="sm danger" data-s="${b.id}:huy">Hủy</button>` : `<button class="sm" data-s="${b.id}:moi">Mở lại</button>`}
         ${canBkCrud() ? `<button class="sm" data-e="${b.id}">Sửa</button>` : ''}</div></div>`;
-};
 const bindBk = (el, all, redraw, optimisticRepaint = null) => {
   $$('[data-s]', el).forEach(x => x.onclick = safe(async () => {
     const [idStr, status] = x.dataset.s.split(':'), id = Number(idStr);
@@ -178,40 +130,14 @@ async function booking(el, mySeq = routeSeq, signal) {
 }
 function form(b, redraw) {
   const sel = localStorage.getItem('nv-branch'), need = !me.user.branch_id, def = b?.branch_id ?? (sel && sel !== 'all' ? Number(sel) : '');
-  const meta = parseBkNote(b?.note);
   const d = modal(`<h2>${b ? 'Sửa booking' : 'Thêm booking'}</h2><form id="f">
-    ${need ? `<p><label for="br">Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></p>` : `<p class="muted" style="margin-top:0">${gi('store')} ${esc(me.branches[0]?.name || '')}</p>`}
-    <div class="grid2" style="gap:10px"><p><label for="dt">Ngày</label><input type="date" id="dt" value="${b?.date || today()}" required></p><p><label for="tm">Giờ</label><input type="time" id="tm" value="${b?.time || '19:00'}" required></p></div>
-    <p><label for="nm">Tên khách</label><input id="nm" value="${esc(b?.name || '')}" maxlength="80" required></p>
-    <div class="grid2" style="gap:10px"><p><label for="ph">Số điện thoại</label><input id="ph" inputmode="tel" value="${esc(b?.phone || '')}" maxlength="50"></p><p><label for="gs">Số khách</label><input id="gs" type="number" min="1" max="500" value="${b?.guests || 2}" required></p></div>
-    <div class="grid2" style="gap:10px"><p><label for="dc">Decor</label><select id="dc"><option value="no" ${!meta.hasDecor ? 'selected' : ''}>Không decor</option><option value="yes" ${meta.hasDecor ? 'selected' : ''}>Có decor</option></select></p><p id="dcnWrap" ${meta.hasDecor ? '' : 'hidden'}><label for="dcn">Chi tiết decor</label><input id="dcn" value="${esc(meta.decorNote)}" maxlength="120" placeholder="VD: Sinh nhật, bóng bay..."></p></div>
-    <div class="dep-box"><p style="margin:0"><label for="dp">Đặt cọc</label><select id="dp"><option value="no" ${!meta.hasDeposit ? 'selected' : ''}>Không cọc</option><option value="yes" ${meta.hasDeposit ? 'selected' : ''}>Có cọc</option></select></p>
-      <div id="dpiWrap" ${meta.hasDeposit ? '' : 'hidden'} style="margin-top:10px"><label for="dpi">Cọc cái gì?</label><input id="dpi" value="${esc(meta.depositItem)}" maxlength="160" placeholder="VD: Cọc giữ bàn 500k, Cọc món, Cọc decor...">
-      <div class="dep-chips"><button type="button" data-dep="Cọc giữ bàn">Giữ bàn</button><button type="button" data-dep="Cọc món đặt trước">Cọc món</button><button type="button" data-dep="Cọc decor">Cọc decor</button><button type="button" data-dep="Cọc bàn + Decor">Bàn + Decor</button></div></div></div>
-    <p><label for="nt">Ghi chú (sinh nhật, ghế trẻ em, ...)</label><input id="nt" value="${esc(meta.plain)}" maxlength="300"></p>
+    ${need ? `<p><label>Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></p>` : `<p class="muted" style="margin-top:0">${gi('store')} ${esc(me.branches[0]?.name || '')}</p>`}
+    <div class="grid2" style="gap:10px"><p><label>Ngày</label><input type="date" id="dt" value="${b?.date || today()}" required></p><p><label>Giờ</label><input type="time" id="tm" value="${b?.time || '19:00'}" required></p></div>
+    <p><label>Tên khách</label><input id="nm" value="${esc(b?.name || '')}" maxlength="80" required></p>
+    <div class="grid2" style="gap:10px"><p><label>Số điện thoại</label><input id="ph" inputmode="tel" value="${esc(b?.phone || '')}" maxlength="50"></p><p><label>Số khách</label><input id="gs" type="number" min="1" max="500" value="${b?.guests || 2}" required></p></div>
+    <p><label>Ghi chú (sinh nhật, ghế trẻ em, ...)</label><input id="nt" value="${esc(b?.note || '')}" maxlength="500"></p>
     <div class="row">${b && canBkCrud() ? '<button type="button" class="danger" id="del">Xóa</button>' : ''}<button type="button" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
-  const syncExtra = () => {
-    $('#dcnWrap', d).hidden = $('#dc', d).value !== 'yes';
-    const hasDep = $('#dp', d).value === 'yes';
-    $('#dpiWrap', d).hidden = !hasDep;
-    $('#dpi', d).required = hasDep;
-  };
-  syncExtra();
-  $('#dc', d).onchange = syncExtra;
-  $('#dp', d).onchange = syncExtra;
-  $$('[data-dep]', d).forEach(btn => btn.onclick = () => { $('#dpi', d).value = btn.dataset.dep; $('#dpi', d).focus(); });
-  $('#f', d).onsubmit = safe(async e => {
-    e.preventDefault();
-    const note = encodeBkNote({
-      hasDecor: $('#dc', d).value === 'yes',
-      decorNote: $('#dcn', d).value.trim(),
-      hasDeposit: $('#dp', d).value === 'yes',
-      depositItem: $('#dpi', d).value.trim(),
-      plain: $('#nt', d).value.trim(),
-    });
-    await post('/api/bookings', { id: b?.id, branch_id: $('#br', d)?.value, date: $('#dt', d).value, time: $('#tm', d).value, name: $('#nm', d).value, phone: $('#ph', d).value, guests: Number($('#gs', d).value), note });
-    d.close(); toast('Đã lưu booking'); redraw();
-  });
+  $('#f', d).onsubmit = safe(async e => { e.preventDefault(); await post('/api/bookings', { id: b?.id, branch_id: $('#br', d)?.value, date: $('#dt', d).value, time: $('#tm', d).value, name: $('#nm', d).value, phone: $('#ph', d).value, guests: Number($('#gs', d).value), note: $('#nt', d).value }); d.close(); toast('Đã lưu booking'); redraw(); });
   $('#del', d)?.addEventListener('click', safe(async () => { if (await confirmBox('Xóa booking này?')) { await post(`/api/bookings/${b.id}/delete`); d.close(); toast('Đã xóa'); redraw(); } }));
 }
 
@@ -230,11 +156,11 @@ async function feedback(el, mySeq = routeSeq, signal) {
       const n = k => d.list.filter(r => r.kind === k).length, open = d.list.filter(r => r.kind === 'Chê' && !r.solution).length;
       box.innerHTML = `${notice([d.error].filter(Boolean))}<div class="kpis"><div class="tile kpi"><div class="kh">${gi('checkc')}<span>Khen</span></div><div class="big">${n('Khen')}</div></div><div class="tile kpi"><div class="kh">${gi('alert')}<span>Chê</span></div><div class="big">${n('Chê')}</div></div>
         <div class="tile kpi"><div class="kh">${gi('send')}<span>Đóng góp</span></div><div class="big">${n('Đóng góp')}</div></div><div class="tile kpi ${open ? 'warn' : ''}"><div class="kh">${gi('bell')}<span>Chê chưa có phương án</span></div><div class="big">${open}</div></div></div>
-        <div class="card"><div class="toolbar"><select id="fk" aria-label="Lọc loại feedback"><option value="">Mọi loại</option>${['Khen', 'Chê', 'Đóng góp'].map(k => `<option ${fbKind === k ? 'selected' : ''}>${k}</option>`).join('')}</select><span class="muted">Nhân viên nhập trên Kẻng NV; xử lý và sửa ở QL Nhân Sự. Trang này chỉ xem.</span></div>
-        <div class="table-wrap"><table class="fb-table"><thead><tr><th>Ngày</th><th>Chi nhánh</th><th>Nhân viên</th><th>Loại</th><th>Phân loại</th><th>Nội dung</th><th>Phương án</th><th class="col-center">Cảm ơn</th></tr></thead><tbody id="fbNvRows"></tbody></table></div></div>`;
+        <div class="card"><div class="toolbar"><select id="fk"><option value="">Mọi loại</option>${['Khen', 'Chê', 'Đóng góp'].map(k => `<option ${fbKind === k ? 'selected' : ''}>${k}</option>`).join('')}</select><span class="muted">Nhân viên nhập trên Kẻng NV; xử lý và sửa ở QL Nhân Sự. Trang này chỉ xem.</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Chi nhánh</th><th>Nhân viên</th><th>Loại</th><th>Phân loại</th><th>Nội dung</th><th>Phương án</th><th>Cảm ơn</th></tr></thead><tbody id="fbNvRows"></tbody></table></div></div>`;
       const paintFbNv = () => {
         const list = fbKind ? d.list.filter(r => r.kind === fbKind) : d.list;
-        $('#fbNvRows', box).innerHTML = list.map(r => `<tr><td>${dmy(r.date)}</td><td style="white-space:nowrap">${esc(r.branch)}</td><td style="white-space:nowrap">${esc(r.author) || '—'}</td><td><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span></td><td>${esc(r.category)}</td><td class="col-content">${esc(r.content)}</td><td class="col-solution">${esc(r.solution) || (r.kind === 'Chê' ? '<span class="badge bad">Chưa có</span>' : '')}</td><td class="col-center">${r.thanked ? '✓' : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">Không có feedback.</td></tr>`;
+        $('#fbNvRows', box).innerHTML = list.map(r => `<tr><td>${dmy(r.date)}</td><td style="white-space:nowrap">${esc(r.branch)}</td><td style="white-space:nowrap">${esc(r.author) || '—'}</td><td><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span></td><td>${esc(r.category)}</td><td style="white-space:normal;min-width:220px">${esc(r.content)}</td><td style="white-space:normal;min-width:160px">${esc(r.solution) || (r.kind === 'Chê' ? '<span class="badge bad">Chưa có</span>' : '')}</td><td>${r.thanked ? '✓' : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">Không có feedback.</td></tr>`;
       };
       paintFbNv();
       $('#fk', box).onchange = e => { fbKind = e.target.value; paintFbNv(); };
@@ -250,7 +176,7 @@ async function feedback(el, mySeq = routeSeq, signal) {
         ${d.unmatched.length ? `<div class="notice">${ic('alert')} Có phiếu từ chi nhánh chưa nối với chi nhánh nào trong hệ thống: <b>${d.unmatched.map(esc).join(', ')}</b>. Vào <a href="#/cai-dat">Cài đặt</a> để nối.</div>` : ''}
         <div class="grid2"><div class="card"><h2>${gi('star')} Điểm theo tiêu chí</h2>${hbars(s.criteria.filter(c => c.avg != null))}</div>
         <div class="card"><h2>${gi('store')} Theo chi nhánh</h2>${d.by_branch.length ? `<div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th class="num">Phiếu</th><th class="num">Điểm</th><th class="num">≥ 4 sao</th></tr></thead><tbody>${d.by_branch.map(b => `<tr><td><b>${esc(b.name)}</b></td><td class="num">${b.n}</td><td class="num">${scoreChip(b.overall)}</td><td class="num">${b.happy_pct != null ? b.happy_pct + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}</div></div>
-        <div class="card"><h2>${gi('send')} Phiếu khảo sát</h2><div class="toolbar"><select id="fo" aria-label="Lọc phiếu khảo sát"><option value="">Tất cả phiếu</option><option value="cmt" ${fbOnly === 'cmt' ? 'selected' : ''}>Có góp ý</option><option value="low" ${fbOnly === 'low' ? 'selected' : ''}>Điểm thấp (≤ 3)</option></select><span class="muted" id="foCount"></span></div>
+        <div class="card"><h2>${gi('send')} Phiếu khảo sát</h2><div class="toolbar"><select id="fo"><option value="">Tất cả phiếu</option><option value="cmt" ${fbOnly === 'cmt' ? 'selected' : ''}>Có góp ý</option><option value="low" ${fbOnly === 'low' ? 'selected' : ''}>Điểm thấp (≤ 3)</option></select><span class="muted" id="foCount"></span></div>
         <div id="fbSvRows"></div></div>`;
       const paintFbSv = () => {
         const list = fbOnly === 'cmt' ? d.list.filter(r => r.comment) : fbOnly === 'low' ? d.list.filter(r => r.overall != null && r.overall <= 3) : d.list;
@@ -270,14 +196,14 @@ async function feedback(el, mySeq = routeSeq, signal) {
 // ================= THỐNG KÊ KHÁCH (nhập tại đây: Quản lý và Lead; nhập Excel: Quản lý) =================
 // Chi nhánh đang ghi: tài khoản gắn chi nhánh là chi nhánh đó; tài khoản chuỗi dùng chi nhánh chọn trên đầu trang.
 const pickedBranch = () => me.user.branch_id || Number(localStorage.getItem('nv-branch')) || 0;
-const branchField = def => me.user.branch_id ? '' : `<p><label for="br">Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></p>`;
+const branchField = def => me.user.branch_id ? '' : `<p><label>Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></p>`;
 function statForm(s, d0, done) {
   const opts = (list, cur) => `<option value="">Chưa chọn</option>${list.map(x => `<option ${cur === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}`, v = x => x ?? '';
   const d = modal(`<h2>${gi('users')} Thống kê khách ngày</h2><form id="f">${branchField(s.branch_id || pickedBranch())}
-    <p><label for="d">Ngày</label><input id="d" type="date" max="${today()}" value="${s.date}" required></p>
-    <p><label for="rv">Doanh thu (₫)</label><input id="rv" inputmode="numeric" value="${v(s.revenue)}" placeholder="11729150" required></p>
-    <div class="grid2" style="gap:10px"><p><label for="tb">Số lượt bàn</label><input id="tb" inputmode="numeric" value="${v(s.tables)}"></p><p><label for="gu">Số lượng khách</label><input id="gu" inputmode="numeric" value="${v(s.guests)}"></p></div>
-    <p><label for="ge">Tỉ lệ nam/nữ</label><select id="ge">${opts(d0.gender, s.gender)}</select></p><p><label for="cr">Phần đông khách</label><select id="cr">${opts(d0.crowd, s.crowd)}</select></p>
+    <p><label>Ngày</label><input id="d" type="date" max="${today()}" value="${s.date}" required></p>
+    <p><label>Doanh thu (₫)</label><input id="rv" inputmode="numeric" value="${v(s.revenue)}" placeholder="11729150" required></p>
+    <div class="grid2" style="gap:10px"><p><label>Số lượt bàn</label><input id="tb" inputmode="numeric" value="${v(s.tables)}"></p><p><label>Số lượng khách</label><input id="gu" inputmode="numeric" value="${v(s.guests)}"></p></div>
+    <p><label>Tỉ lệ nam/nữ</label><select id="ge">${opts(d0.gender, s.gender)}</select></p><p><label>Phần đông khách</label><select id="cr">${opts(d0.crowd, s.crowd)}</select></p>
     <div class="row"><button type="button" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
   $('#f', d).onsubmit = safe(async e => { e.preventDefault(); await post('/api/stats/save', { branch_id: $('#br', d)?.value, date: $('#d', d).value, revenue: $('#rv', d).value, tables: $('#tb', d).value, guests: $('#gu', d).value, gender: $('#ge', d).value, crowd: $('#cr', d).value }); d.close(); toast('Đã lưu'); done(); });
 }
@@ -316,9 +242,9 @@ async function thongKe(el) {
   const rb = rangeBar(() => thongKe(el), el), d = await api(`/api/stats?from=${rb.from}&to=${rb.to}`), t = d.total, redraw = () => thongKe(el);
   const byDay = Object.values(d.list.reduce((o, r) => { (o[r.date] ||= { label: dmy(r.date), date: r.date, v: 0 }).v += r.revenue || 0; return o; }, {})).sort((a, b) => a.date.localeCompare(b.date));
   const div = (a, b, r = 0) => a != null && b ? (Math.round(a / b * 10 ** r) / 10 ** r) : null;
-  const top = key => Object.entries(d.list.reduce((o, r) => { if (r[key]) o[r[key]] = (o[r[key]] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${esc(n.replace(/nữ$/i, 'Nữ'))} (${c} ngày)`).join(', ') || '—';
+  const top = key => Object.entries(d.list.reduce((o, r) => { if (r[key]) o[r[key]] = (o[r[key]] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${esc(n)} (${c} ngày)`).join(', ') || '—';
   const money = v => v == null ? '—' : vnd(v), rowKey = r => `${r.branch_id}|${r.date}`;
-  el.innerHTML = `<div class="page-head"><h1>Thống kê khách</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm" id="xl">${ic('download')} Xuất Excel</button>${me.user.role === 'quanly' ? `<button class="sm" id="imp">${ic('upload')} Nhập từ Excel</button>` : ''}<button class="primary sm" id="add">${ic('plus')} Nhập một ngày</button></div></div><div class="toolbar">${rb.html}</div>
+  el.innerHTML = `<div class="page-head"><h1>Thống kê khách</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm" id="xl">${ic('upload')} Xuất Excel</button>${me.user.role === 'quanly' ? `<button class="sm" id="imp">${ic('upload')} Nhập từ Excel</button>` : ''}<button class="primary sm" id="add">${ic('plus')} Nhập một ngày</button></div></div><div class="toolbar">${rb.html}</div>
     <div class="kpis"><div class="tile kpi"><div class="kh">${gi('cash')}<span>Doanh thu</span></div><div class="big">${vnd(t.revenue)}</div><div class="muted">${d.list.length} dòng số liệu</div></div>
       <div class="tile kpi"><div class="kh">${gi('users')}<span>Số khách</span></div><div class="big">${num(t.guests)}</div></div>
       <div class="tile kpi"><div class="kh">${gi('table')}<span>Lượt bàn</span></div><div class="big">${num(t.tables)}</div><div class="muted">${div(t.guests, t.tables, 1) ? f1(div(t.guests, t.tables, 1)) + ' khách/bàn' : ''}</div></div>
@@ -345,7 +271,7 @@ async function caiDat(el) {
   const d = await api('/api/branch-map');
   el.innerHTML = `<div class="page-head"><h1>Cài đặt</h1></div><div class="card"><h2>${gi('store')} Nối chi nhánh với tên trong Google Sheet khảo sát</h2>
     <p class="muted" style="margin-top:0">Hệ thống tự nối khi tên giống nhau (bỏ chữ "Kẻng", "BBQ"). Nếu tên khác, chọn tên đúng trong sheet cho từng chi nhánh.</p>
-    <div class="table-wrap"><table class="map-table"><thead><tr><th>Chi nhánh</th><th>Tên trong Google Sheet</th></tr></thead><tbody>${d.branches.map(b => `<tr><td><label for="bm_${b.id}" style="margin:0;color:var(--text);font-size:.92rem"><b>${esc(b.name)}</b></label></td><td><select id="bm_${b.id}" data-b="${b.id}" aria-label="Tên trong Google Sheet cho ${esc(b.name)}"><option value="">Tự nhận theo tên chi nhánh</option>${d.sheet_names.map(n => `<option ${b.sheet_name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th>Tên trong Google Sheet</th></tr></thead><tbody>${d.branches.map(b => `<tr><td><b>${esc(b.name)}</b></td><td><select data-b="${b.id}"><option value="">Tự nhận theo tên chi nhánh</option>${d.sheet_names.map(n => `<option ${b.sheet_name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
     <div class="card"><h2>${gi('gear')} Nguồn dữ liệu</h2><ul class="list"><li><div><b>Booking</b><div class="muted">Lưu riêng ở QL Khách Hàng; quản lý chuỗi, quản lý chi nhánh và NV CSKH nhập tay.</div></div></li>
       <li><div><b>Thống kê khách</b><div class="muted">Nhập và lưu tại QL Khách Hàng.</div></div></li><li><div><b>Feedback nhân viên</b><div class="muted">Đọc từ QL Nhân Sự (chỉ đọc, không sửa dữ liệu bên đó).</div></div></li><li><div><b>Khảo sát khách</b><div class="muted">Đọc trực tiếp từ Google Sheet, làm mới mỗi 30 giây.</div></div></li></ul></div>`;
   $$('[data-b]', el).forEach(s => {
@@ -408,10 +334,9 @@ async function boot() {
   const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div><b>${esc(me.user.name)}</b><small style="display:block;opacity:.8">${ROLE[me.user.role] || 'Quản lý'}</small></div>`;
   document.body.className = 'has-side' + (limited() ? ' limited' : '');
   document.body.innerHTML = `<aside class="side">${brand}<nav aria-label="Menu chính">${items.map(link).join('')}</nav><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>Đổi mật khẩu</button><button class="sm" data-logout>Đăng xuất</button></div></div></aside>
-    <header class="topbar">${brand}<div class="top-act">${noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button>` : ''}<button class="icon-btn" data-logout aria-label="Đăng xuất">${ic('logout')}</button></div></header><div id="branchBar" class="branch-bar"></div><main id="view" aria-live="polite"></main>
+    <header class="topbar">${brand}<div class="top-act">${noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button>` : ''}<button class="icon-btn" data-logout aria-label="Đăng xuất">${ic('x')}</button></div></header><div id="branchBar" class="branch-bar"></div><main id="view" aria-live="polite"></main>
     <nav class="tabbar" aria-label="Menu nhanh">${tabs.map(link).join('')}${noMore ? '' : `<button type="button" data-more><span class="ic">${gi('menu')}</span><span class="lbl">Thêm</span></button>`}</nav>
     ${noMore ? '' : `<dialog class="sheet"><div style="display:flex;gap:12px;align-items:center">${meHtml}</div><nav>${items.map(link).join('')}</nav><div class="row"><button data-pw>${ic('key')} Đổi mật khẩu</button><button data-logout class="danger">Đăng xuất</button></div><p style="margin-bottom:0"><button data-close style="width:100%">Đóng</button></p></dialog>`}`;
-  initHoaMai();
   const sheet = $('.sheet'), bar = $('#branchBar');
   if (multi()) { const cur = localStorage.getItem('nv-branch') || 'all';
     bar.innerHTML = `<label class="bb-label" for="branchSel">${gi('store')} Chi nhánh</label><select id="branchSel" aria-label="Chọn chi nhánh"><option value="all">Cả chuỗi</option>${me.branches.map(b => `<option value="${b.id}" ${String(b.id) === cur ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>`;
@@ -432,13 +357,7 @@ async function boot() {
     const mySeq = ++routeSeq;
     routeAc?.abort();
     routeAc = new AbortController();
-    $$('[data-id]').forEach(a => {
-      const on = a.dataset.id === id;
-      a.classList.toggle('on', on);
-      if (on) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
-    });
-    $('.tabbar [data-more]')?.classList.toggle('on', !$$('.tabbar a').some(a => a.dataset.id === id));
+    $$('[data-id]').forEach(a => a.classList.toggle('on', a.dataset.id === id));
     const view = $('#view'); view.innerHTML = '<p class="muted">Đang tải…</p>';
     try { await items.find(i => i.id === id).fn(view, mySeq, routeAc.signal); }
     catch (e) { if (e?.name !== 'AbortError' && mySeq === routeSeq) view.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
@@ -448,7 +367,7 @@ async function boot() {
 }
 
 function changePassword() {
-  const d = modal(`<h2>Đổi mật khẩu</h2><form id="f"><p><label for="a">Mật khẩu hiện tại</label><input id="a" type="password" autocomplete="current-password" required></p><p><label for="b">Mật khẩu mới (tối thiểu 6 ký tự)</label><input id="b" type="password" autocomplete="new-password" minlength="6" required></p><div class="row"><button type="button" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
+  const d = modal(`<h2>Đổi mật khẩu</h2><form id="f"><p><label>Mật khẩu hiện tại</label><input id="a" type="password" autocomplete="current-password" required></p><p><label>Mật khẩu mới (tối thiểu 6 ký tự)</label><input id="b" type="password" autocomplete="new-password" minlength="6" required></p><div class="row"><button type="button" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
   $('#f', d).onsubmit = safe(async e => { e.preventDefault(); await post('/api/auth/password', { old_password: $('#a', d).value, new_password: $('#b', d).value }); d.close(); toast('Đã đổi mật khẩu'); });
 }
 function renderAuth(hint) {
@@ -459,7 +378,6 @@ function renderAuth(hint) {
     <section class="auth-pane"><div style="width:min(400px,100%)"><form class="card" id="f" style="padding:30px"><h1>Đăng nhập</h1><p class="muted" style="margin-top:0">Dành cho quản lý và nhân viên chăm sóc khách hàng</p>
     <p><label for="u">Tên đăng nhập</label><input id="u" autocomplete="username" required autofocus></p><p><label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required></p>
     <button class="primary" style="width:100%;padding:14px;margin-top:6px">Đăng nhập</button>${hint ? `<p class="demo-hint">${ic('alert')} ${esc(hint)}</p>` : ''}</form></div></section>`;
-  initHoaMai();
   $('#f').onsubmit = safe(async e => { e.preventDefault(); await post('/api/auth/login', { username: $('#u').value, password: $('#p').value }); location.hash = ''; location.reload(); });
 }
 boot();

@@ -1,137 +1,20 @@
 /* QL Khách Hàng: phần riêng thêm vào bộ giao diện chung của Kẻng */
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .toolbar select,.toolbar input{width:auto}
-.delta{font-size:.78rem;font-weight:700;margin-left:6px}.delta.up{color:#16654a}.delta.down{color:#b42318}
-
-/* Banner Tết gọn trên trang Tổng quan */
-.tet-ribbon{
-  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-  padding:14px 18px;border-radius:18px;margin-bottom:18px;
-  background:linear-gradient(95deg,#6c1018 0%,#8d1620 52%,#630d15 100%);
-  border:1px solid rgba(223,177,83,.55);
-  color:#fff8eb;
-  box-shadow:0 8px 22px -12px rgba(74,9,16,.55);
-}
-.tet-ribbon-left{display:flex;align-items:center;gap:12px;min-width:0}
-.tet-ribbon-ic{
-  width:40px;height:40px;border-radius:12px;flex:0 0 auto;display:grid;place-items:center;
-  background:rgba(223,177,83,.2);border:1px solid rgba(223,177,83,.5);color:#fce3a6;
-}
-.tet-ribbon-title{font-weight:800;font-size:.98rem;color:#fce3a6 !important;line-height:1.25}
-.tet-ribbon-sub{font-size:.82rem;color:rgba(255,244,228,.9);margin-top:2px}
-.tet-ribbon-cta{
-  padding:8px 14px;border-radius:12px;background:#f5d07a !important;color:#3a070c !important;
-  font-size:.82rem;font-weight:800;text-decoration:none;border:0;white-space:nowrap;
-  box-shadow:0 4px 12px -4px rgba(0,0,0,.35);
-}
-.tet-ribbon-cta:hover{background:#fce3a6 !important;color:#3a070c !important}
-
-/* Lưới 6 KPI cân đối 3x2 trên desktop (sửa lỗi 4+2 bị 2 ô trống) */
-.kpis-6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
-@media (max-width:1024px){.kpis-6{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
-@media (max-width:560px){.kpis-6{grid-template-columns:1fr;gap:10px}}
-
-/* Header card Booking hôm nay + nút thu gọn */
-.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.card-head h2{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bk-count-pill{
-  display:inline-block;padding:2px 10px;border-radius:99px;font-family:var(--font);
-  font-size:.76rem;font-weight:800;background:#7b141d;color:#fce3a6;font-variant-numeric:tabular-nums;
-}
-.bk-more-bar{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:.85rem;
-}
-.bk-more-btn{
-  padding:6px 12px;border-radius:10px;font-size:.82rem;font-weight:700;color:#9e1b24;
-  border-color:#e6cfa4;background:#fff9ee;
-}
-
-/* Thẻ Booking */
-.bk-day{margin:18px 0 8px;font-weight:800;color:#590d14}
-.bk-row{
-  display:grid;grid-template-columns:72px 1fr auto;gap:12px;align-items:center;
-  padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-bottom:8px;
-  transition:border-color .15s,background .15s;
-}
-.bk-row:hover{border-color:#dfb153;background:#fffbf3}
-.bk-row .tm{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:7px 6px;border-radius:12px;background:#faf0dc;border:1px solid #e8d2a6;
-  font-weight:800;font-size:.98rem;color:#590d14;font-variant-numeric:tabular-nums;line-height:1.15;
-}
-.bk-row .tm small{font-size:.72rem;font-weight:700;color:#8a5a10;margin-top:2px}
-.bk-row .nm{font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.bk-row .sub{color:var(--muted);font-size:.84rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px}
-.bk-phone{
-  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;
-  background:#faf0dc;border:1px solid #e5c68a;color:#8c151e !important;font-weight:700;
-  text-decoration:none;font-variant-numeric:tabular-nums;
-}
-.bk-phone:hover{background:#f3e1bc}
-.bk-row.dim{opacity:.62}
-.bk-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-@media (max-width:760px){
-  .bk-row{grid-template-columns:66px 1fr}
-  .bk-act{grid-column:1/-1;justify-content:flex-start}
-}
-
-/* Nút nhanh chọn hạng mục cọc trong modal Booking */
-.dep-box{
-  padding:12px;border-radius:14px;background:#fff8ec;border:1px solid #ead6b3;margin:10px 0;
-}
-.dep-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.dep-chips button{
-  padding:4px 10px;font-size:.76rem;border-radius:9px;background:#fff;border:1px solid #e2c898;color:#590d14;
-}
-.dep-chips button:hover{background:#fbf0d9;border-color:#c8932c}
-
-/* Bảng Feedback 8 cột gọn gàng không cắt cột "Cảm ơn" trên Desktop 1280px */
-.fb-table th,.fb-table td{padding:10px 8px;font-size:.84rem}
-.fb-table td.col-content{white-space:normal;min-width:170px}
-.fb-table td.col-solution{white-space:normal;min-width:120px}
-.fb-table td.col-center,.fb-table th.col-center{text-align:center;white-space:nowrap}
-
-/* Cài đặt: select không vỡ 2 dòng trên Mobile */
-.map-table select{min-width:210px}
-@media (max-width:640px){
-  .map-table th:first-child,.map-table td:first-child{white-space:normal}
-  .map-table select{min-width:0;width:100%}
-}
-
-.chart text{font-size:12px;fill:var(--muted)}.chart .val{fill:var(--text);font-weight:700}
-.notice{padding:12px 14px;border-radius:14px;margin-bottom:14px;font-size:.9rem}
+.delta{font-size:.78rem;font-weight:700;margin-left:6px}.delta.up{color:#2f7a3f}.delta.down{color:#c0432b}
+.bk-day{margin:18px 0 8px;font-weight:800;color:var(--text)}
+.bk-row{display:grid;grid-template-columns:62px 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-bottom:8px}
+.bk-row .tm{font-weight:800;font-size:1.05rem}.bk-row .nm{font-weight:700}.bk-row .sub{color:var(--muted);font-size:.85rem}
+.bk-row.dim{opacity:.6}.bk-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:700px){.bk-row{grid-template-columns:54px 1fr}.bk-act{grid-column:1/-1;justify-content:flex-start}}
+.chart text{font-size:11px;fill:var(--muted)}.chart .val{fill:var(--text);font-weight:700}
+.notice{padding:12px 14px;border-radius:14px;background:#fff4e8;border:1px solid rgba(224,138,60,.45);margin-bottom:14px;font-size:.9rem}
 .upd{color:var(--muted);font-size:.82rem}
-.quote{padding:10px 12px;border-radius:0 12px 12px 0;margin:8px 0}
+.quote{padding:10px 12px;border-left:3px solid var(--flame);background:rgba(255,255,255,.5);border-radius:0 12px 12px 0;margin:8px 0}
 .quote .sub{color:var(--muted);font-size:.8rem;margin-bottom:2px}
 .sc{display:inline-block;min-width:30px;text-align:center;padding:2px 8px;border-radius:99px;color:#fff;font-weight:800;font-size:.8rem}
-.sc.s5,.sc.s4{background:#16654a}.sc.s3{background:#c27d10}.sc.s2,.sc.s1{background:#b42318}
-
-/* Trạng thái tải ban đầu tránh màn hình trống */
-.boot-load{display:grid;place-items:center;min-height:46vh;color:var(--muted);font-weight:600;font-size:.95rem}
-
-/* Hiệu ứng hoa mai vàng rơi nhẹ (không cản thao tác, tắt khi bật reduce-motion) */
-@keyframes kengMaiFall{
-  0%{transform:translate3d(0,-24px,0) rotate(0deg);opacity:0}
-  10%{opacity:.72}
-  50%{transform:translate3d(24px,50vh,0) rotate(140deg);opacity:.62}
-  88%{opacity:.45}
-  100%{transform:translate3d(-14px,105vh,0) rotate(280deg);opacity:0}
-}
-.keng-mai-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:25}
-.keng-mai-petal{
-  position:absolute;top:-28px;pointer-events:none;
-  animation:kengMaiFall linear infinite;will-change:transform,opacity;
-}
-@media (prefers-reduced-motion:reduce),(max-width:520px){
-  .keng-mai-petal:nth-child(n+5){display:none}
-}
-@media (prefers-reduced-motion:reduce){
-  .keng-mai-layer{display:none}
-}
-
-/* Mobile: đảm bảo nội dung cuối trang không bị thanh tabbar che */
+.sc.s5,.sc.s4{background:#2f7a3f}.sc.s3{background:#d28a1c}.sc.s2,.sc.s1{background:#c0432b}
+/* Nút thêm booking: nằm gọn trong .page-head trên cả desktop và điện thoại (đồng bộ với #/booking, không che thẻ booking) */
 @media (max-width:900px){
   .fab{padding:10px 16px;font-size:.92rem}
-  main{padding-bottom:calc(var(--tabbar) + 42px) !important}
 }
