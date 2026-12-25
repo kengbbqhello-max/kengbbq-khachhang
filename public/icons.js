@@ -28,6 +28,7 @@ const P = {
   check: '<path d="M4 12.5l5 5L20 6.5"/>',
   checkc: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  logout: '<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>',
   torch: '<path d="M8 3h8v5l-2 3v10h-4V11L8 8z"/>',
   printer: '<path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',

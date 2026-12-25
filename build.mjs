@@ -15,7 +15,7 @@ const jsFiles = rootFiles.filter(f => f.endsWith('.js'));
 const cssFiles = rootFiles.filter(f => f.endsWith('.css'));
 const htmlFiles = rootFiles.filter(f => f.endsWith('.html'));
 
-const bundledIn = new Set(['core.js', 'icons.js']);
+const bundledIn = new Set(['core.js', 'icons.js', 'tet-motion.js']);
 const lazyJs = jsFiles.filter(f => f !== 'app.js' && !bundledIn.has(f));
 const externalLazy = lazyJs.map(f => '/' + f);
 
@@ -26,7 +26,7 @@ const bundledRes = await build({
   plugins: [{
     name: 'root-abs',
     setup(b) {
-      b.onResolve({ filter: /^\/(core|icons)\.js$/ }, a => ({ path: resolve('dist', a.path.slice(1)) }));
+      b.onResolve({ filter: /^\/(core|icons|tet-motion|vendor\/gsap-bundle)\.js$/ }, a => ({ path: resolve('dist', a.path.slice(1)) }));
     },
   }],
 });
@@ -112,7 +112,7 @@ const verifyText = (label, text) => {
 for (const f of htmlFiles) {
   const htmlPath = join('dist', f);
   let updated = readFileSync(htmlPath, 'utf8')
-    .replace(/<link\s+rel=["']modulepreload["']\s+href=["']\/(?:core|icons)\.js["']\s*\/?>\s*/gi, '');
+    .replace(/<link\s+rel=["']modulepreload["']\s+href=["']\/(?:core|icons|tet-motion)\.js["']\s*\/?>\s*/gi, '');
   updated = applyMap(bundleCssInHtml(updated, f), finalMap);
   updated = updated.replace(/<\/body>/i, swSnippet + '\n</body>');
   writeFileSync(htmlPath, updated);
@@ -123,7 +123,7 @@ for (const { url, css } of cssBundles.values()) verifyText(url, css);
 for (const f of outJsFiles) verifyText(finalMap.get('/' + f), finalContents.get(f));
 
 const buildHash = hash8([...writtenAssets].sort().join('|'));
-const precache = ['/', '/logo.png', '/fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-wght-normal.woff2', finalMap.get('/app.js'), ...[...cssBundles.values()].map(x => x.url)];
+const precache = ['/', '/logo.png', '/fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-wght-normal.woff2', '/fonts/playfair-display-vietnamese-wght-normal.woff2', '/fonts/playfair-display-latin-wght-normal.woff2', finalMap.get('/app.js'), ...[...cssBundles.values()].map(x => x.url)];
 writeFileSync('dist/sw.js', `const PFX='keng-kh-',C=PFX+'${buildHash}',P=${JSON.stringify(precache)};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(P)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(PFX)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
