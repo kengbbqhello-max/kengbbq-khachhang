@@ -1055,6 +1055,7 @@ body.auth {
 }
 .lien-scroll {
   writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 0.14em;
+  min-height: 360px; display: flex; align-items: center; justify-content: center;
   padding: 20px 10px; font-size: 13px; font-weight: 700; color: var(--gold-hi);
   background: linear-gradient(180deg, #8E131C 0%, #560910 100%);
   border-left: 1.5px solid rgba(232, 190, 103, 0.52);

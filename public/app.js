@@ -1105,7 +1105,7 @@ async function boot() {
   });
 
   const items = ITEMS.filter(i => limited() ? ['booking', 'feedback', ...(me.user.role === 'lead' ? ['thong-ke'] : [])].includes(i.id) : (!i.chain || me.chain));
-  const ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), noMore = items.length <= 4;
+  const ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), tabMid = Math.ceil(tabs.length / 2), noMore = items.length <= 4;
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.short || i.label)}</span></a>`;
   const brand = `<a class="brand" href="#/"><span class="brand-seal">K</span><span><b>KẺNG BBQ</b><small>QL Khách Hàng</small></span></a>`;
   const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div style="min-width:0"><b>${esc(me.user.name)}</b><small>${esc(ROLE[me.user.role] || 'Quản lý')}${me.branches.length > 1 ? ` · ${me.branches.length} chi nhánh` : ''}</small></div>`;
@@ -1118,7 +1118,7 @@ async function boot() {
     <header class="topbar">${brand}<div class="top-act">${noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button>` : ''}<button class="icon-btn" data-logout aria-label="Đăng xuất">${ic('logout')}</button>${!noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button><a class="icon-btn" href="#/cai-dat" data-gear aria-label="Cài đặt">${ic('gear')}</a>` : ''}</div></header>
     <div id="branchBar" class="branch-bar"></div>
     <main id="view" aria-live="polite"></main>
-    <nav class="tabbar" aria-label="Menu nhanh">${tabs.slice(0, 2).map(link).join('')}${fabBtn}${tabs.slice(2, 4).map(link).join('')}</nav>`;
+    <nav class="tabbar" aria-label="Menu nhanh">${tabs.slice(0, tabMid).map(link).join('')}${fabBtn}${tabs.slice(tabMid).map(link).join('')}</nav>`;
 
   initTetAtmosphere();
   bindSidebarLanternSway();
@@ -1145,7 +1145,7 @@ async function boot() {
     const t = e.target.closest('[data-pw],[data-logout],[data-add-bk]');
     if (!t) return;
     if (t.hasAttribute('data-add-bk')) return form(null, () => route());
-    if (t.hasAttribute('data-logout')) { clearAllClientCache(); await post('/api/auth/logout'); location.hash = ''; location.reload(); return; }
+    if (t.hasAttribute('data-logout')) { removeEventListener('hashchange', route); stopLive(); routeAc?.abort(); clearAllClientCache(); await post('/api/auth/logout'); history.replaceState(null, '', '/'); location.reload(); return; }
     if (t.hasAttribute('data-pw')) changePassword();
   });
 
