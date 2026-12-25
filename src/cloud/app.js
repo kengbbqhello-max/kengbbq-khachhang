@@ -231,7 +231,10 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     if (pattern.includes(':')) paramRoutes.push({ ...item, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$') });
     else exactRoutes.set(method + ' ' + pattern, item);
   };
-  R('GET', '/api/auth/hint', () => ({ hint: demo ? 'Tài khoản demo: admin (cả chuỗi), ql1 (Quận 1), ql2 (Quận 3), cskh (NV CSKH, cả chuỗi), lead (Lead Quận 1) · Mật khẩu: demo1234' : '' }), true);
+  const khHint = () => (demo ? 'Tài khoản demo: admin (cả chuỗi), ql1 (Quận 1), ql2 (Quận 3), cskh (NV CSKH, cả chuỗi), lead (Lead Quận 1) · Mật khẩu: demo1234' : '');
+  const khMe = async user => ({ user: pub(user), chain: isChain(user), branches: user.branch_id ? (await activeBranches()).filter(b => b.id === user.branch_id) : await activeBranches() });
+  R('GET', '/api/auth/hint', () => ({ hint: khHint() }), true);
+  R('GET', '/api/auth/session', async ({ user }) => (user ? { authenticated: true, ...(await khMe(user)) } : { authenticated: false, user: null, hint: khHint() }), true);
   R('POST', '/api/auth/login', async ({ body }, res) => {
     const u = await q1('select * from kh_users where username = ?', String(body.username ?? '').trim().toLowerCase());
     if (!u || !u.active || !await checkPw(String(body.password ?? ''), u.pass)) throw bad('Sai tên đăng nhập hoặc mật khẩu', 401);
@@ -244,7 +247,7 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     return { ok: true };
   }, true);
   R('POST', '/api/auth/logout', async ({ req }, res) => { const t = parseCookie(req.headers.cookie).sid_kh; if (t) await run('delete from kh_sessions where token = ?', t); res.setHeader('Set-Cookie', 'sid_kh=; HttpOnly; Path=/; Max-Age=0'); res.setHeader('Set-Cookie', cookieStr('sc_kh', '', { maxAge: 0 })); return { ok: true }; }, true);
-  R('GET', '/api/auth/me', async ({ user }) => ({ user: pub(user), chain: isChain(user), branches: user.branch_id ? (await activeBranches()).filter(b => b.id === user.branch_id) : await activeBranches() }));
+  R('GET', '/api/auth/me', async ({ user }) => khMe(user));
   R('POST', '/api/auth/password', async ({ user, body }) => {
     if (!await checkPw(String(body.old_password ?? ''), user.pass)) throw bad('Mật khẩu hiện tại không đúng', 403); const n = String(body.new_password ?? ''); if (n.length < 6) throw bad('Mật khẩu mới tối thiểu 6 ký tự');
     await run('update kh_users set pass = ? where id = ?', await hashPw(n), user.id); return { ok: true };
@@ -481,8 +484,9 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
         let body = {};
         if (M === 'POST') { body = await readBody(request, P === '/api/stats/import' ? 1_000_000 : 100e3); const origin = request.headers.get('origin'); if (origin && new URL(origin).host !== url.host) throw bad('Nguồn gửi không hợp lệ', 403); }
         const hdr = new Headers(), res = { setHeader: (k, v) => hdr.append(k, v) };
-        const forceDb = P === '/api/auth/me' || P === '/api/auth/password';
-        const req = { headers: Object.fromEntries(request.headers) }, user = route.r.open ? null : await userFrom(req, { forceDb, hdr });
+        const isSession = P === '/api/auth/session' && M === 'GET';
+        const forceDb = P === '/api/auth/me' || isSession || P === '/api/auth/password';
+        const req = { headers: Object.fromEntries(request.headers) }, user = (route.r.open && !isSession) ? null : await userFrom(req, { forceDb, hdr });
         if (!route.r.open && !user) {
           const eh = new Headers({ 'Cache-Control': 'no-store' });
           for (const c of hdr.getSetCookie()) eh.append('Set-Cookie', c + secure);
