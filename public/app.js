@@ -1630,7 +1630,6 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 
 // ================= BOOKING (SILK LANTERN TIMELINE + PRIORITY SPLIT + WAVES + 1-TAP KPI) =================
 let bkRange = 'homnay', bkFrom = addDays(today(), -7), bkTo = addDays(today(), 6), bkStatus = '', bkQuick = 'all', bkSearch = '';
-let bkDensity = (() => { try { return localStorage.getItem('keng-bk-density') === 'compact' ? 'compact' : 'full'; } catch { return 'full'; } })();
 const expandedSettledDays = new Set();
 const bkDates = () => {
   const t = today();
@@ -1725,7 +1724,6 @@ async function booking(el, mySeq = routeSeq, signal) {
 
   const buildListStage = all => {
     const list = filterOf(all), days = [...new Set(list.map(b => b.date))];
-    const compactCls = bkDensity === 'compact' ? 'is-compact' : '';
     const flatMode = !!(bkStatus || bkSearch.trim());
     const emptyBtns = `<div class="flex-row" style="justify-content:center;gap:8px;margin-top:4px">${hasActiveFilter() ? `<button type="button" id="emptyResetBkFilt" class="sm btn-secondary">Đặt lại lọc</button>` : ''}<button type="button" data-add-bk data-magnetic class="sm primary"><span class="mag-inner">${ic('plus')} Thêm booking</span></button></div>`;
     return `${days.length ? days.map((d, idx) => {
@@ -1739,7 +1737,7 @@ async function booking(el, mySeq = routeSeq, signal) {
       const settledOpen = activeRows.length === 0 || expandedSettledDays.has(d);
 
       const activeHtml = activeRows.length
-        ? `<div class="timeline-silk ${compactCls}">${renderTimelineRows(activeRows, d, !flatMode)}</div>`
+        ? `<div class="timeline-silk is-compact">${renderTimelineRows(activeRows, d, !flatMode)}</div>`
         : '';
 
       const settledHtml = settledRows.length ? `
@@ -1754,7 +1752,7 @@ async function booking(el, mySeq = routeSeq, signal) {
           </button>
           <div class="bk-settled-drawer ${settledOpen ? 'is-open' : ''}">
             <div class="accordion-inner">
-              <div class="timeline-silk is-settled-silk ${compactCls}">${renderTimelineRows(settledRows, d, false)}</div>
+              <div class="timeline-silk is-settled-silk is-compact">${renderTimelineRows(settledRows, d, false)}</div>
             </div>
           </div>
         </div>` : '';
@@ -1861,7 +1859,6 @@ async function booking(el, mySeq = routeSeq, signal) {
           <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="bkSearchInput" type="search" value="${esc(bkSearch)}" placeholder="Tìm tên, SĐT..."></div>
           ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
           <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-          <div class="pill-track bk-density-track" data-pill-group="bkDensity" aria-label="Mật độ hiển thị">${[['full', 'Thoáng'], ['compact', 'Gọn']].map(([k, l]) => `<button type="button" data-dens="${k}" data-pill-active="${bkDensity === k}" class="pill-btn ${bkDensity === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
       </div>
 
@@ -1884,16 +1881,6 @@ async function booking(el, mySeq = routeSeq, signal) {
       $$('[data-q]', el).forEach(b => { const on = b.dataset.q === bkQuick; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
       syncAllSlidingPills(el);
       withFlip('.bk-timeline-row', updateInPlace, el);
-    });
-    $$('[data-dens]', el).forEach(x => x.onclick = () => {
-      const next = x.dataset.dens;
-      if (next === bkDensity) return;
-      bkDensity = next;
-      try { localStorage.setItem('keng-bk-density', next); } catch {}
-      $$('[data-dens]', el).forEach(b => { const on = b.dataset.dens === bkDensity; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
-      syncAllSlidingPills(el);
-      $$('.timeline-silk', el).forEach(s => s.classList.toggle('is-compact', bkDensity === 'compact'));
-      revealTimelineSilk(el);
     });
     $('#bkSearchInput', el).oninput = e => { bkSearch = e.target.value; updateInPlace(); };
     wireListAndFilter();

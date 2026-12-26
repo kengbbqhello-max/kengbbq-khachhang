@@ -1921,18 +1921,14 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 }
 .bk-toolbar-top .search-wrap { flex: 1 1 0; min-width: 150px; }
 .bk-toolbar-top .keng-dd-wrap { flex-shrink: 0; }
-.bk-toolbar-top [data-pill-group="bkQuick"],
-.bk-toolbar-top .bk-density-track { flex-shrink: 0; }
-.bk-density-track { background: var(--card-2); padding: 3px; }
-.bk-density-track .pill-btn { padding: 5px 10px; font-size: 12px; }
-@media (max-width: 859px) {
+.bk-toolbar-top [data-pill-group="bkQuick"] { flex-shrink: 0; }
+@media (max-width: 719px) {
   .bk-toolbar-top { flex-wrap: wrap; gap: 9px; }
   .bk-toolbar-top .search-wrap { flex: 1 0 100%; width: 100%; }
   .bk-toolbar-top .keng-dd-wrap { flex: 1 1 130px; }
   .bk-toolbar-top .keng-dd-btn { width: 100%; }
   .bk-toolbar-top [data-pill-group="bkQuick"] { flex: 1 1 auto; display: flex; justify-content: space-between; }
   .bk-toolbar-top [data-pill-group="bkQuick"] .pill-btn { flex: 1; text-align: center; justify-content: center; }
-  .bk-toolbar-top .bk-density-track { display: flex; }
 }
 
 /* Sculpted Royal Tết Day Scroll Header */
@@ -2081,6 +2077,9 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   .bk-wave-hdr, .bk-now-line { padding-left: 68px; }
   .bk-wave-dot { left: 24px; }
   .bk-now-orb { left: 22px; }
+  .timeline-silk.is-compact { gap: 8px; }
+  .timeline-silk.is-compact .bk-card.is-timeline-card { padding: 8px 11px; min-height: 48px; }
+  .timeline-silk.is-compact .bk-actions { margin-top: 4px; padding-top: 5px; gap: 5px; }
 }
 
 /* ---------- Booking Cards, Silk Lantern Timeline, Chop Stamp & Popover ---------- */
