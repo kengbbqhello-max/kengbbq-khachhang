@@ -235,18 +235,18 @@ export function syncMaiPetals(intensity) {
   const pct = Math.max(0, Math.min(100, Number(intensity) || 0));
   if (REDUCED() || pct <= 0) { layer.innerHTML = ''; return; }
   const maxPetals = COARSE() ? 6 : 10;
-  const count = Math.max(2, Math.min(maxPetals, Math.round(pct / 10)));
+  const count = Math.max(4, Math.min(maxPetals, Math.round(pct / 8)));
   const items = [
-    { left: 3, dur: 13.5, delay: 0.4, size: 18, kind: 'mai', sway: '24px', op: 0.78, blur: 0 },
-    { left: 95, dur: 14.5, delay: 3.8, size: 18, kind: 'mai', sway: '-26px', op: 0.78, blur: 0 },
-    { left: 10, dur: 15.8, delay: 7.2, size: 13, kind: 'petal', sway: '30px', op: 0.62, blur: 0 },
-    { left: 89, dur: 16.0, delay: 2.0, size: 14, kind: 'petal', sway: '-24px', op: 0.66, blur: 0 },
-    { left: 26, dur: 18.2, delay: 3.2, size: 14, kind: 'mai', sway: '34px', op: 0.48, blur: 0 },
-    { left: 48, dur: 17.5, delay: 5.5, size: 11, kind: 'dao', sway: '-20px', op: 0.46, blur: 0 },
-    { left: 60, dur: 17.8, delay: 1.6, size: 12, kind: 'petal', sway: '26px', op: 0.44, blur: 0 },
-    { left: 79, dur: 16.8, delay: 9.4, size: 14, kind: 'mai', sway: '-22px', op: 0.52, blur: 0 },
-    { left: 17, dur: 22.0, delay: 6.0, size: 10, kind: 'petal', sway: '18px', op: 0.28, blur: 0.8 },
-    { left: 68, dur: 21.5, delay: 11.2, size: 10, kind: 'petal', sway: '-18px', op: 0.28, blur: 0.8 },
+    { left: 4, dur: 13.5, delay: 0.4, size: 18, kind: 'mai', sway: '24px', op: 0.78, blur: 0 },
+    { left: 94, dur: 14.5, delay: 3.8, size: 18, kind: 'mai', sway: '-26px', op: 0.78, blur: 0 },
+    { left: 24, dur: 15.8, delay: 7.2, size: 14, kind: 'petal', sway: '30px', op: 0.56, blur: 0 },
+    { left: 52, dur: 17.5, delay: 5.5, size: 13, kind: 'dao', sway: '-20px', op: 0.52, blur: 0 },
+    { left: 78, dur: 16.0, delay: 2.0, size: 14, kind: 'petal', sway: '-24px', op: 0.58, blur: 0 },
+    { left: 11, dur: 18.2, delay: 3.2, size: 14, kind: 'mai', sway: '34px', op: 0.48, blur: 0 },
+    { left: 38, dur: 17.8, delay: 1.6, size: 12, kind: 'petal', sway: '26px', op: 0.44, blur: 0 },
+    { left: 66, dur: 16.8, delay: 9.4, size: 14, kind: 'mai', sway: '-22px', op: 0.52, blur: 0 },
+    { left: 88, dur: 22.0, delay: 6.0, size: 10, kind: 'petal', sway: '18px', op: 0.28, blur: 0.8 },
+    { left: 18, dur: 21.5, delay: 11.2, size: 10, kind: 'petal', sway: '-18px', op: 0.28, blur: 0.8 },
   ].slice(0, count);
   layer.innerHTML = items.map(it => {
     const s = `left:${it.left}%;width:${it.size}px;height:${it.size}px;animation-duration:${it.dur}s;animation-delay:-${it.delay}s;--sway:${it.sway};--peak-op:${it.op};${it.blur ? 'filter:blur(' + it.blur + 'px);' : 'filter:drop-shadow(0 0 6px rgba(232,190,103,0.45));'}`;
@@ -303,10 +303,38 @@ function ensureParallaxBg() {
 }
 
 // ---------- Live Atmosphere on Red-Envelope Login Stage ----------
+let loginParallaxBound = false;
 export function initLoginAtmosphere() {
   ensureParallaxBg();
   FW.init();
-  syncMaiPetals(Math.max(40, getTetPrefs().maiIntensity));
+  syncMaiPetals(Math.max(45, getTetPrefs().maiIntensity));
+  if (!REDUCED()) {
+    const env = document.querySelector('.login-envelope');
+    if (env) gsap.from(env, { y: 24, scale: 0.96, opacity: 0, duration: 0.56, ease: 'power3.out', clearProps: 'transform,opacity' });
+    const scrolls = document.querySelectorAll('.lien-scroll-wrap');
+    if (scrolls.length) gsap.from(scrolls, { y: -22, opacity: 0, duration: 0.55, stagger: 0.12, delay: 0.08, ease: 'power3.out', clearProps: 'transform,opacity' });
+  }
+  if (!loginParallaxBound && !COARSE() && !REDUCED()) {
+    loginParallaxBound = true;
+    let tx = 0, ty = 0, cx = 0, cy = 0, pRaf = 0;
+    const step = () => {
+      cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
+      if (document.body.classList.contains('auth')) {
+        document.querySelectorAll('#bgParallaxLayer .px-plane').forEach(p => {
+          const sp = Number(p.dataset.speed || 0.14);
+          p.style.transform = `translate3d(${(cx * sp * 36).toFixed(1)}px, ${(cy * sp * 36).toFixed(1)}px, 0)`;
+        });
+      }
+      if (Math.abs(tx - cx) + Math.abs(ty - cy) > 0.004) pRaf = requestAnimationFrame(step);
+      else pRaf = 0;
+    };
+    document.addEventListener('pointermove', e => {
+      if (!document.body.classList.contains('auth')) return;
+      tx = (e.clientX / window.innerWidth) - 0.5;
+      ty = (e.clientY / window.innerHeight) - 0.5;
+      if (!pRaf) pRaf = requestAnimationFrame(step);
+    }, { passive: true });
+  }
 }
 
 // ---------- #01 Ceremonial Engraved Lacquer Doors ----------
@@ -367,10 +395,43 @@ export function replayOpeningCurtain() {
 }
 
 // ---------- Persistent Global State ----------
-let atmoReady = false, scrollVel = 0, perfTier = 'cinema', ambientTimer = 0;
+let atmoReady = false, scrollVel = 0, perfTier = 'cinema', measuredFps = 0, ambientTimer = 0;
 let activeRouteId = 'tong-quan';
 let heroCleanup = null, hScrollCleanup = null, layeredTiltCleanup = null, marqueeStop = null;
 const pillRectMemory = {};
+
+export function getPerfInfo() { return { fps: measuredFps, tier: perfTier }; }
+
+export function applyShiftEmber() {
+  const h = Number(new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }));
+  const alpha = h < 11 ? '0.18' : h < 17 ? '0.24' : '0.34';
+  document.documentElement.style.setProperty('--ember-alpha', alpha);
+}
+
+export function bindModalSheetDrag(d) {
+  const handle = d?.querySelector?.('.sheet-handle');
+  if (!handle) return;
+  let startY = 0, curDy = 0, dragging = false;
+  handle.addEventListener('touchstart', e => {
+    if (!e.touches.length) return;
+    dragging = true; startY = e.touches[0].clientY; curDy = 0;
+    d.style.transition = 'none';
+  }, { passive: true });
+  handle.addEventListener('touchmove', e => {
+    if (!dragging || !e.touches.length) return;
+    curDy = Math.max(0, e.touches[0].clientY - startY);
+    d.style.transform = `translate3d(0, ${curDy}px, 0)`;
+  }, { passive: true });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    d.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+    if (curDy > 90) { d.style.transform = 'translate3d(0, 100%, 0)'; setTimeout(() => { d.style.transform = ''; d.style.transition = ''; d.close(); }, 180); }
+    else { d.style.transform = ''; setTimeout(() => { d.style.transition = ''; }, 240); }
+  };
+  handle.addEventListener('touchend', end, { passive: true });
+  handle.addEventListener('touchcancel', end, { passive: true });
+}
 
 // ---------- Scroll Chapter Rail ----------
 export function scrollToChapter(id) {
@@ -387,6 +448,7 @@ export function setChapterRailVisible(show, routeId = '') {
 export function initTetAtmosphere() {
   if (atmoReady) return;
   atmoReady = true;
+  applyShiftEmber();
 
   // 1. 5-layer depth parallax backdrop
   ensureParallaxBg();
@@ -532,6 +594,7 @@ export function initTetAtmosphere() {
         frames++;
         if (frames < 90 && now - t0 < 2200) { requestAnimationFrame(probe); return; }
         const fps = Math.round(frames / Math.max(0.1, (now - t0) / 1000));
+        measuredFps = fps;
         if (fps < 35) {
           perfTier = 'lite';
           document.documentElement.classList.add('perf-lite');
@@ -798,23 +861,33 @@ export function shakeField(el) {
 }
 
 export function showTetToast(msg, isError = false) {
-  let t = document.getElementById('toast');
-  if (!t) {
-    t = document.createElement('div');
-    t.id = 'toast';
-    t.setAttribute('role', 'status');
-    document.body.append(t);
+  let box = document.getElementById('toastBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'toastBox';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    document.body.append(box);
   }
+  while (box.children.length >= 2) box.firstElementChild.remove();
   const life = isError ? 4800 : 2800;
-  t.className = isError ? 'err' : '';
-  t.textContent = msg;
+  const el = document.createElement('div');
+  el.className = 'tet-toast' + (isError ? ' err' : '');
+  const mai = '<svg width="16" height="16" viewBox="0 0 24 24" style="flex-shrink:0" aria-hidden="true"><circle cx="12" cy="5.5" r="3.4" fill="#FBE085"/><circle cx="18.2" cy="10" r="3.4" fill="#F5C954"/><circle cx="15.8" cy="17.2" r="3.4" fill="#DF9F26"/><circle cx="8.2" cy="17.2" r="3.4" fill="#F0BC42"/><circle cx="5.8" cy="10" r="3.4" fill="#FFF0B8"/><circle cx="12" cy="12" r="2.2" fill="#9E1620"/></svg>';
+  const span = document.createElement('span');
+  span.textContent = msg;
   const bar = document.createElement('span');
   bar.className = 'toast-bar';
   bar.style.animationDuration = `${life}ms`;
-  t.appendChild(bar);
-  t.style.display = 'block';
-  clearTimeout(t._h);
-  t._h = setTimeout(() => { t.style.display = 'none'; }, life);
+  el.innerHTML = mai;
+  el.append(span, bar);
+  box.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('is-shown'));
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    el.classList.remove('is-shown');
+    setTimeout(() => el.remove(), 240);
+  }, life);
 }
 
 // ---------- Cleanup & Main View GSAP Orchestration ----------
@@ -874,19 +947,35 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
     }
   }
 
-  // 2. Staggered Card Entrance (never applied to booking rows or table rows!)
-  const cards = root.querySelectorAll('.stagger-item');
-  if (cards.length) {
+  // 2. Staggered Card Entrance — keep scroll-scrub="unfold" elements free of GSAP transform overrides!
+  const plainCards = [...root.querySelectorAll('.stagger-item:not([data-scroll-scrub="unfold"])')];
+  const unfoldCards = [...root.querySelectorAll('.stagger-item[data-scroll-scrub="unfold"]')];
+  if (plainCards.length) {
     if (quiet) {
-      gsap.set(cards, { opacity: 1, y: 0 });
+      gsap.set(plainCards, { opacity: 1, y: 0 });
     } else {
-      gsap.set(cards, { opacity: 0, y: 22, scale: 0.98 });
-      ScrollTrigger.batch(cards, {
+      gsap.set(plainCards, { opacity: 0, y: 22, scale: 0.98 });
+      ScrollTrigger.batch(plainCards, {
         start: 'top 96%',
         once: true,
         onEnter: batch => gsap.to(batch, {
           opacity: 1, y: 0, scale: 1, duration: 0.54,
           stagger: 0.055, delay: curtainDelay, ease: 'power3.out', clearProps: 'transform,opacity',
+        }),
+      });
+    }
+  }
+  if (unfoldCards.length) {
+    if (quiet) {
+      gsap.set(unfoldCards, { opacity: 1 });
+    } else {
+      gsap.set(unfoldCards, { opacity: 0 });
+      ScrollTrigger.batch(unfoldCards, {
+        start: 'top 96%',
+        once: true,
+        onEnter: batch => gsap.to(batch, {
+          opacity: 1, duration: 0.52,
+          stagger: 0.055, delay: curtainDelay, ease: 'power2.out', clearProps: 'opacity',
         }),
       });
     }
@@ -905,7 +994,12 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
     ScrollTrigger.create({ trigger: el, start: 'top 96%', once: true, onEnter: fire });
   });
   setTimeout(() => {
-    root.querySelectorAll('.stagger-item').forEach(el => { el.style.opacity = '1'; el.style.transform = 'none'; });
+    plainCards.forEach(el => {
+      const stuck = parseFloat(getComputedStyle(el).opacity) < 0.9;
+      el.style.opacity = '1';
+      if (stuck && !el.matches(':hover')) el.style.transform = '';
+    });
+    unfoldCards.forEach(el => { el.style.opacity = '1'; });
     triggerVisualsNow(root);
   }, Math.round(curtainDelay * 1000) + 560);
 
@@ -939,7 +1033,7 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
   if (!COARSE()) {
     bindInertialHero3D(root);
     bindLayeredTilt3D(root);
-    bindMagnetic(root);
+    bindMagnetic(document);
   }
   bindMarquee(root);
   bindHorizontalScroll3D(root);

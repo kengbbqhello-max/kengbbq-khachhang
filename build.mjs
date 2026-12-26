@@ -129,7 +129,7 @@ self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(PFX)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;const p=u.pathname;if(p.startsWith('/api/')||p.startsWith('/internal/')||p==='/sso'||p==='/sw.js')return;
 if(p.startsWith('/assets/')||p.startsWith('/fonts/')){e.respondWith(caches.match(r).then(c=>c||fetch(r).then(res=>{if(res.ok&&res.type==='basic'){const cp=res.clone();caches.open(C).then(ca=>ca.put(r,cp));}return res;})));return;}
-if(r.mode==='navigate'){e.respondWith(caches.open(C).then(async ca=>{const hit=await ca.match(r),net=fetch(r,{cache:'no-cache'}).then(res=>{if(res.ok&&res.type==='basic'&&!res.redirected)ca.put(r,res.clone());return res;}).catch(()=>hit);return hit||net;}));}});
+if(r.mode==='navigate'){e.respondWith(caches.open(C).then(async ca=>{try{const res=await fetch(r,{cache:'no-cache'});if(res.ok&&res.type==='basic'&&!res.redirected)ca.put(r,res.clone());return res;}catch{return (await ca.match(r))||Response.error();}}));}});
 `);
 
 writeFileSync('dist/robots.txt', 'User-agent: *\nDisallow: /\n');

@@ -5,6 +5,7 @@ import {
   replayOpeningCurtain, strikeHeroGong, triggerVisualsNow, withFlip, animateView, cleanupViewMotion,
   bindSidebarLanternSway, playRouteTransition, syncAllSlidingPills, syncSidebarNavRail, switchSubPanel,
   highlightSavedRow, shakeField, showTetToast, setChapterRailVisible, bindHorizontalScroll3D, bindSurveyWave,
+  applyShiftEmber, getPerfInfo, bindModalSheetDrag,
 } from '/tet-motion.js';
 
 const toast = showTetToast;
@@ -80,16 +81,78 @@ function moonGateEmptyHtml(title, sub = '', btnHtml = '') {
   </div>`;
 }
 
-// ---------- Popover Global Closer ----------
+const dlgHeadHtml = title => `<div class="dlg-lacquer-head"><h2>${MAI_ICON()}<span>${esc(title)}</span></h2><button type="button" class="dlg-close-x" data-close aria-label="Đóng">${ic('x')}</button></div>`;
+
+// ---------- Popover & Custom Lacquer Dropdown Helpers ----------
 function closeAllPopovers() {
   $$('.bk-menu-popover.is-open').forEach(p => {
     p.classList.remove('is-open');
     p.closest('.bk-card')?.classList.remove('z-front');
     p.parentElement?.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', 'false');
   });
+  $$('.keng-dd-wrap.is-open').forEach(w => {
+    w.classList.remove('is-open');
+    w.querySelector('.keng-dd-panel')?.classList.remove('is-open');
+    w.querySelector('.keng-dd-btn')?.setAttribute('aria-expanded', 'false');
+  });
+}
+function customDropdownHtml({ id, value, options, alignRight = false, ariaLabel = 'Chọn mục' }) {
+  const cur = options.find(o => String(o.value) === String(value)) || options[0];
+  return `<div id="dd-${id}" class="keng-dd-wrap">
+    <button type="button" class="keng-dd-btn btn-secondary" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(ariaLabel)}">
+      <span class="dd-cur" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cur?.label ?? '')}</span>
+      <span class="keng-dd-chevron">${CHEV_D()}</span>
+    </button>
+    <div class="keng-dd-panel ${alignRight ? 'align-right' : ''}" role="listbox">
+      ${options.map((o, idx) => `<button type="button" role="option" data-dd-val="${esc(o.value)}" aria-selected="${String(o.value) === String(value)}" style="--mi:${idx}"><span>${esc(o.label)}</span>${String(o.value) === String(value) ? ic('check') : ''}</button>`).join('')}
+    </div>
+  </div>`;
+}
+function bindCustomDropdown(root, id, onChange) {
+  const wrap = root.querySelector('#dd-' + id);
+  if (!wrap) return;
+  const btn = wrap.querySelector('.keng-dd-btn');
+  const panel = wrap.querySelector('.keng-dd-panel');
+  const opts = [...panel.querySelectorAll('[role="option"]')];
+  const toggle = force => {
+    const open = force ?? !wrap.classList.contains('is-open');
+    closeAllPopovers();
+    if (open) { wrap.classList.add('is-open'); panel.classList.add('is-open'); btn.setAttribute('aria-expanded', 'true'); }
+  };
+  btn.onclick = e => { e.stopPropagation(); toggle(); };
+  opts.forEach(opt => {
+    opt.onclick = e => {
+      e.stopPropagation();
+      const val = opt.dataset.ddVal;
+      toggle(false);
+      wrap.querySelector('.dd-cur').textContent = opt.textContent.trim();
+      opts.forEach(o => {
+        const sel = o === opt;
+        o.setAttribute('aria-selected', String(sel));
+        const label = o.querySelector('span')?.textContent || '';
+        o.innerHTML = `<span>${esc(label)}</span>${sel ? ic('check') : ''}`;
+      });
+      onChange(val);
+    };
+  });
+  wrap.onkeydown = e => {
+    const isOpen = wrap.classList.contains('is-open');
+    if (e.key === 'Escape' && isOpen) { e.stopPropagation(); toggle(false); btn.focus(); return; }
+    if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); toggle(true);
+      (opts.find(o => o.getAttribute('aria-selected') === 'true') || opts[0])?.focus();
+      return;
+    }
+    if (!isOpen || !opts.length) return;
+    const i = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); opts[(i + 1) % opts.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
+  };
 }
 document.addEventListener('click', e => {
-  if (!e.target.closest?.('.bk-menu-anchor')) closeAllPopovers();
+  if (!e.target.closest?.('.bk-menu-anchor') && !e.target.closest?.('.keng-dd-wrap')) closeAllPopovers();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeAllPopovers();
@@ -199,7 +262,8 @@ const groups = crit => [...new Set(crit.map(c => c.group))].map(g => ({ name: g,
 // ---------- Illuminated Night Vignette Branch Art (Vector SVG) ----------
 function branchVigSvg(idx = 0, name = '', compact = false) {
   const isFirst = idx % 2 === 0;
-  const sub = name || (isFirst ? 'Chi nhánh 1' : 'Chi nhánh 2');
+  const lc = String(name || '').toLowerCase();
+  const sub = /h[òo]a\s*hưng/.test(lc) ? 'Quận 10' : /x[ôo]\s*viết/.test(lc) ? 'Bình Thạnh' : `Chi nhánh ${idx + 1}`;
   const uid = 'bv' + idx + (compact ? 'c' : 'f');
   const bg = isFirst
     ? 'radial-gradient(circle at 78% 22%, rgba(252,233,184,0.22), transparent 52%), linear-gradient(155deg, #5A0B14 0%, #2A080C 58%, #140809 100%)'
@@ -326,14 +390,15 @@ const rangeOf = () => {
 };
 const rangeBar = (redraw, box) => {
   const [from, to] = rangeOf();
+  const opts = [['7', '7 ngày qua'], ['thang', 'Tháng này'], ['30', '30 ngày qua'], ['90', '90 ngày qua'], ['tuy', 'Tùy chọn']].map(([value, label]) => ({ value, label }));
   const html = `<div class="flex-row">
-    <select id="rg" aria-label="Khoảng ngày" style="width:auto">${[['7', '7 ngày qua'], ['thang', 'Tháng này'], ['30', '30 ngày qua'], ['90', '90 ngày qua'], ['tuy', 'Tùy chọn']].map(([k, l]) => `<option value="${k}" ${range === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${customDropdownHtml({ id: 'rg', value: range, options: opts, alignRight: true, ariaLabel: 'Khoảng ngày' })}
     ${range === 'tuy' ? `<input type="date" id="f1" value="${from}" style="width:auto"><input type="date" id="f2" value="${to}" max="${today()}" style="width:auto">` : `<span class="text-xs ink-muted tabular-nums">${dmyFull(from)} – ${dmyFull(to)}</span>`}
   </div>`;
   return {
     html, from, to,
     bind: () => {
-      $('#rg', box).onchange = e => { range = e.target.value; redraw(); };
+      bindCustomDropdown(box, 'rg', v => { range = v; redraw(); });
       $('#f1', box)?.addEventListener('change', e => { rFrom = e.target.value; redraw(); });
       $('#f2', box)?.addEventListener('change', e => { rTo = e.target.value; redraw(); });
     },
@@ -379,14 +444,13 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
           ${showBranch && b.branch ? `<span class="badge">${esc(b.branch)}</span>` : ''}
         </div>
         <div class="bk-meta-row">
-          ${b.phone ? `<a href="tel:${esc(b.phone)}" class="tabular-nums">${esc(b.phone)}</a>` : ''}
+          ${showBranch && b.branch ? `<span>${esc(b.branch)}</span>` : ''}
           ${meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}Decor</span>` : ''}
           ${meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}Cọc ${esc(fmtShortVnd(meta.depositAmount))}</span>` : ''}
         </div>
       </div>
       <div class="bk-actions">
-        ${b.status === 'moi' ? `<button class="sm primary" data-s="${b.id}:xacnhan">Xác nhận</button>` : ''}
-        ${isActive ? `<button class="sm btn-jade" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary" data-s="${b.id}:moi">Mở lại</button>`}
+        ${b.status === 'moi' ? `<button class="sm primary" data-s="${b.id}:xacnhan">Xác nhận</button>` : isActive ? `<button class="sm btn-jade" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary" data-s="${b.id}:moi">Mở lại</button>`}
         <button class="sm btn-secondary" type="button" data-exp="${b.id}" aria-expanded="${isExp}"><span>Chi tiết</span><span class="exp-chev" style="${isExp ? 'transform:rotate(180deg)' : ''}">${CHEV_D()}</span></button>
         ${(canBkCrud() || isActive) ? `<div class="bk-menu-anchor">
           <button type="button" class="sm btn-secondary bk-menu-btn" data-menu-btn="${b.id}" aria-label="Thao tác khác" aria-expanded="false">${MORE_ICON()}</button>
@@ -402,7 +466,7 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
       <div class="accordion-inner">
         <div class="bk-detail">
           <div><span class="ink-dim">Số lượng:</span> <strong class="ink-main tabular-nums">${b.guests} khách</strong></div>
-          <div><span class="ink-dim">Điện thoại:</span> <strong class="ink-main tabular-nums">${esc(b.phone || '—')}</strong></div>
+          <div><span class="ink-dim">Điện thoại:</span> ${b.phone ? `<a href="tel:${esc(b.phone)}" class="text-gold fw-bold tabular-nums">${esc(b.phone)}</a>` : '<span class="ink-dim">—</span>'}</div>
           ${meta.hasDecor ? `<div style="grid-column:1/-1" class="text-gold">${MAI_ICON()} <strong>Decor:</strong> ${esc(meta.decorNote || 'Có chuẩn bị decor')}</div>` : ''}
           ${meta.hasDeposit ? `<div style="grid-column:1/-1" class="text-jade">${LIXI_ICON()} <strong>Đặt cọc:</strong> ${vnd(meta.depositAmount)}${meta.depositItem ? ' · ' + esc(meta.depositItem) : ''}</div>` : ''}
           ${meta.note ? `<div style="grid-column:1/-1"><strong class="ink-main">Ghi chú:</strong> ${esc(meta.note)}</div>` : ''}
@@ -534,7 +598,10 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
         <div class="hscroll-progress-wrap"><div id="hScrollProgress"></div></div>`;
     }
     const visibleBk = dashShowAll ? filteredBk : filteredBk.slice(0, 4);
-    return `<div class="bk-list">${visibleBk.length ? visibleBk.map(x => renderBkCard(x)).join('') : moonGateEmptyHtml('Bếp than đã sẵn sàng', 'Hôm nay chưa có booking khớp bộ lọc.')}</div>
+    const hasFilter = dashBkChip !== 'all' || dashBkSearch.trim() !== '';
+    const chipLabel = { moi: 'Chờ xác nhận', decor: 'Có decor', deposit: 'Có cọc' };
+    const filterBar = hasFilter ? `<div class="active-filter-bar" style="border-radius:0;border-left:0;border-right:0;border-top:0;margin:0"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${dashBkChip !== 'all' ? `<span class="badge pill-decor">${chipLabel[dashBkChip]}</span>` : ''}${dashBkSearch.trim() ? `<span class="badge pill-decor">"${esc(dashBkSearch.trim())}"</span>` : ''}<span class="ink-muted tabular-nums">· ${filteredBk.length} kết quả</span></div><button type="button" id="resetDashBkFilt" class="sm btn-secondary">${ic('x')} Đặt lại</button></div>` : '';
+    return `${filterBar}<div class="bk-list">${visibleBk.length ? visibleBk.map(x => renderBkCard(x)).join('') : moonGateEmptyHtml('Bếp than đã sẵn sàng', 'Hôm nay chưa có booking khớp bộ lọc.')}</div>
       ${filteredBk.length > 4 ? `<div style="padding:10px;text-align:center;border-top:1px solid var(--line)"><button type="button" id="toggleDashAllBk" class="sm btn-secondary">${dashShowAll ? 'Thu gọn' : `Xem thêm ${filteredBk.length - 4} booking`}</button></div>` : ''}`;
   };
 
@@ -561,6 +628,14 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 
   const wireDashBkStage = stage => {
     bindBk(stage, lastBk, draw, () => { stage.innerHTML = buildDashBkStage(lastBk); wireDashBkStage(stage); bindHorizontalScroll3D(stage); });
+    $('#resetDashBkFilt', stage)?.addEventListener('click', () => {
+      dashBkChip = 'all'; dashBkSearch = '';
+      const inp = $('#dashBkSearch', el); if (inp) inp.value = '';
+      $$('[data-chip]', el).forEach(b => { const on = b.dataset.chip === 'all'; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+      syncAllSlidingPills(el);
+      stage.innerHTML = buildDashBkStage(lastBk);
+      wireDashBkStage(stage);
+    });
     $('#toggleDashAllBk', stage)?.addEventListener('click', () => withFlip('.bk-card', () => {
       dashShowAll = !dashShowAll;
       stage.innerHTML = buildDashBkStage(lastBk);
@@ -571,8 +646,9 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 
   const render = (d, todayBk, force = false) => {
     if (!d || !todayBk) return;
-    // Prevent SWR duplicate cache/fresh identical payloads from wiping active GSAP entrance animations!
-    const sig = JSON.stringify([d, todayBk]);
+    applyShiftEmber();
+    // Ignore volatile fetched_at timestamps so SWR cache+fresh with identical data never wipe GSAP animations!
+    const sig = JSON.stringify([d, todayBk], (k, v) => (k === 'fetched_at' || k === 'ts_fetch' ? undefined : v));
     if (!force && sig === lastSig) return;
     lastSig = sig;
 
@@ -629,10 +705,14 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
                   <span class="tabular-nums">${depToday} bàn đã cọc</span>
                   <span class="tabular-nums">${b.pending} chờ xác nhận</span>
                 </div>
-                ${heroFortune ? `<div style="margin-top:8px;padding:12px 14px;border-radius:12px;background:linear-gradient(90deg,rgba(91,10,18,0.92),rgba(58,8,12,0.92));border:1px solid rgba(232,190,103,0.52);display:flex;justify-content:space-between;gap:10px;align-items:flex-start;font-size:12px;">
-                  <div><div class="text-gold fw-bold" style="display:flex;align-items:center;gap:6px">${MAI_ICON()}<span>${esc(heroFortune.title)}</span></div><div style="margin-top:3px;color:rgba(250,242,230,0.92)">${esc(heroFortune.text)}</div></div>
-                  <button type="button" id="closeFortuneBtn" class="sm btn-secondary">Đóng</button>
-                </div>` : ''}
+                <div id="heroFortuneBox" class="accordion-body ${heroFortune ? 'is-open' : ''}" style="margin-top:8px;">
+                  <div class="accordion-inner">
+                    <div style="padding:12px 14px;border-radius:12px;background:linear-gradient(90deg,rgba(91,10,18,0.92),rgba(58,8,12,0.92));border:1px solid rgba(232,190,103,0.52);display:flex;justify-content:space-between;gap:10px;align-items:flex-start;font-size:12px;">
+                      <div><div class="text-gold fw-bold" style="display:flex;align-items:center;gap:6px">${MAI_ICON()}<span id="heroFortuneTitle">${heroFortune ? esc(heroFortune.title) : ''}</span></div><div id="heroFortuneText" style="margin-top:3px;color:rgba(250,242,230,0.92)">${heroFortune ? esc(heroFortune.text) : ''}</div></div>
+                      <button type="button" id="closeFortuneBtn" class="sm btn-secondary">Đóng</button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -685,13 +765,13 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
                   <button type="button" data-bkview="list" data-pill-active="${dashBkView === 'list'}" class="pill-btn ${dashBkView === 'list' ? 'on' : ''}">Danh sách</button>
                   <button type="button" data-bkview="cards" data-pill-active="${dashBkView === 'cards'}" class="pill-btn ${dashBkView === 'cards' ? 'on' : ''}">Thẻ 3D</button>
                 </div>
-                <a href="#/booking" class="btn-link">Xem tất cả →</a>
+                <a href="#/booking" class="btn-link">Timeline →</a>
               </div>
             </div>
             <div class="flex-row" style="padding:10px 14px;border-bottom:1px solid var(--line);background:#140B0A;">
               <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="dashBkSearch" type="search" value="${esc(dashBkSearch)}" placeholder="Tìm tên, SĐT..."></div>
               <div class="pill-track" data-pill-group="dashBkChip">
-                ${[['all', 'Tất cả'], ['moi', 'Chờ'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-chip="${k}" data-pill-active="${dashBkChip === k}" class="pill-btn ${dashBkChip === k ? 'on' : ''}">${l}</button>`).join('')}
+                ${[['all', 'Tất cả'], ['moi', 'Chờ xác nhận'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-chip="${k}" data-pill-active="${dashBkChip === k}" class="pill-btn ${dashBkChip === k ? 'on' : ''}">${l}</button>`).join('')}
               </div>
             </div>
             <div id="dashBkBody" class="subpanel-stage">${buildDashBkStage(todayBk)}</div>
@@ -802,11 +882,22 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     const onGong = () => {
       heroPeakOpen = true;
       $('#heroPeakRibbon', el)?.classList.add('is-open');
-      strikeHeroGong($('#heroPlaque3D', el), pick => { heroFortune = pick; render(lastD, lastBk, true); toast(`Quẻ ${pick.title} · ${pick.text}`); });
+      strikeHeroGong($('#heroPlaque3D', el), pick => {
+        heroFortune = pick;
+        const tEl = $('#heroFortuneTitle', el), xEl = $('#heroFortuneText', el), box = $('#heroFortuneBox', el), cue = $('#heroGongCueText', el);
+        if (tEl) tEl.textContent = pick.title;
+        if (xEl) xEl.textContent = pick.text;
+        if (cue) cue.textContent = `Đã khai tiệc · ${pick.title}`;
+        box?.classList.add('is-open');
+        toast(`Quẻ ${pick.title} · ${pick.text}`);
+      });
     };
     $('#heroGongBtn', el)?.addEventListener('click', onGong);
     $('#heroCueBtn', el)?.addEventListener('click', onGong);
-    $('#closeFortuneBtn', el)?.addEventListener('click', () => { heroFortune = null; render(lastD, lastBk, true); });
+    $('#closeFortuneBtn', el)?.addEventListener('click', () => {
+      heroFortune = null;
+      $('#heroFortuneBox', el)?.classList.remove('is-open');
+    });
     $$('[data-go-pending]', el).forEach(a => a.addEventListener('click', () => { bkStatus = 'moi'; }));
     $$('[data-go-sv]', el).forEach(a => a.addEventListener('click', () => { fbTab = 'sv'; }));
     $$('[data-go-nv]', el).forEach(a => a.addEventListener('click', () => { fbTab = 'nv'; }));
@@ -921,7 +1012,7 @@ async function booking(el, mySeq = routeSeq, signal) {
       <div class="panel-flat toolbar-tet stagger-item" style="flex-direction:column;align-items:stretch;gap:12px;">
         <div class="flex-row">
           <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="bkSearchInput" type="search" value="${esc(bkSearch)}" placeholder="Tìm tên, SĐT..."></div>
-          <select id="st" aria-label="Lọc trạng thái" style="width:auto"><option value="">Mọi trạng thái</option>${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${bkStatus === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
           <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
         <div class="flex-row" style="padding-top:10px;border-top:1px solid var(--line);gap:14px;">
@@ -938,7 +1029,7 @@ async function booking(el, mySeq = routeSeq, signal) {
     $$('[data-r]', el).forEach(x => x.onclick = () => { bkRange = x.dataset.r; draw(); });
     $('#bkF1', el)?.addEventListener('change', e => { bkFrom = e.target.value; draw(); });
     $('#bkF2', el)?.addEventListener('change', e => { bkTo = e.target.value; draw(); });
-    $('#st', el).onchange = e => { bkStatus = e.target.value; withFlip('.bk-card', updateInPlace, el); };
+    bindCustomDropdown(el, 'bkStatus', val => { bkStatus = val; withFlip('.bk-card', updateInPlace, el); });
     $$('[data-q]', el).forEach(x => x.onclick = () => {
       bkQuick = x.dataset.q;
       $$('[data-q]', el).forEach(b => { const on = b.dataset.q === bkQuick; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
@@ -980,7 +1071,7 @@ function form(b, redraw) {
   const d = modal(`<div class="modal-loading-bar" aria-hidden="true"></div>
     <div class="form-success-overlay" aria-hidden="true"><div class="success-seal-ring">${CHECK_SVG()}</div><div class="font-editorial text-gold" style="font-size:20px;font-weight:700">${b ? 'Đã cập nhật booking' : 'Đã giữ bàn thành công'}</div></div>
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2>${b ? 'Sửa booking' : 'Thêm booking'}</h2>
+    ${dlgHeadHtml(b ? 'Sửa booking' : 'Thêm booking')}
     <form id="f" class="stack-3" novalidate>
       ${need ? `<div><label for="br">Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : `<div class="text-xs ink-muted">${esc(me.branches[0]?.name || '')}</div>`}
       <div class="form-2col">
@@ -1033,9 +1124,10 @@ function form(b, redraw) {
       <div class="row sticky-row">
         ${b && canBkCrud() ? '<button type="button" class="danger" id="del" style="margin-right:auto">Xóa</button>' : ''}
         <button type="button" class="btn-secondary" data-close>Hủy</button>
-        <button class="primary" id="bkSaveBtn">Lưu</button>
+        <button class="primary" data-magnetic id="bkSaveBtn"><span class="mag-inner">Lưu</span></button>
       </div>
     </form>`, 'dlg-sm dlg-bk');
+  bindModalSheetDrag(d);
 
   let hasDecor = meta.hasDecor, hasDeposit = meta.hasDeposit;
   const gs = $('#gs', d), sl = $('#gsSlider', d), bb = $('#gsBubble', d);
@@ -1179,7 +1271,7 @@ async function feedback(el, mySeq = routeSeq, signal) {
             <div>${hbars(grp)}</div>
           </div>
           ${critValid.length > 5 ? `<div style="text-align:center;margin-top:14px"><button type="button" id="togCritBtn" class="sm btn-secondary">${showAllCrit ? 'Thu gọn' : `Xem ${critValid.length} tiêu chí`}</button></div>
-            <div id="critDrawer" class="accordion-body ${showAllCrit ? 'is-open' : ''}"><div class="accordion-inner"><div style="padding-top:14px;margin-top:12px;border-top:1px solid var(--line)">${hbars(critValid)}</div></div></div>` : ''}
+            <div id="critDrawer" class="accordion-body ${showAllCrit ? 'is-open' : ''}"><div class="accordion-inner"><div class="crit-2col" style="padding-top:14px;margin-top:12px;border-top:1px solid var(--line)">${hbars(critValid.slice(0, Math.ceil(critValid.length / 2)))}${hbars(critValid.slice(Math.ceil(critValid.length / 2)))}</div></div></div>` : ''}
         </section>
         <div class="flex-between mb-3">
           <div class="pill-track" data-pill-group="fbOnly">${[['', 'Tất cả phiếu'], ['low', 'Chỉ phiếu ≤ 3★'], ['cmt', 'Có góp ý']].map(([k, l]) => `<button type="button" data-fo="${k}" data-pill-active="${fbOnly === k}" class="pill-btn ${fbOnly === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -1197,7 +1289,25 @@ async function feedback(el, mySeq = routeSeq, signal) {
       paintSv();
       triggerVisualsNow(stage);
       bindSurveyWave(stage);
-      $('#syncSvBtn', stage).onclick = () => loadTab('sv', stage);
+      $('#syncSvBtn', stage).onclick = async e => {
+        const btn = e.currentTarget;
+        if (btn.dataset.busy === '1') return;
+        btn.dataset.busy = '1';
+        btn.innerHTML = `<span class="spin-ico">${ic('undo')}</span><span>Đang đồng bộ...</span>`;
+        try {
+          await loadTab('sv', stage);
+          const nextBtn = $('#syncSvBtn', stage);
+          if (nextBtn) {
+            nextBtn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
+            setTimeout(() => { if (nextBtn.isConnected) nextBtn.innerHTML = `${ic('undo')} Tải lại từ Sheet`; }, 1400);
+          }
+          SoundFX.spark();
+          toast('Đã đồng bộ khảo sát mới nhất');
+        } catch {
+          btn.dataset.busy = '0';
+          btn.innerHTML = `${ic('undo')} Tải lại từ Sheet`;
+        }
+      };
       $('#togCritBtn', stage)?.addEventListener('click', () => {
         showAllCrit = !showAllCrit;
         $('#critDrawer', stage).classList.toggle('is-open', showAllCrit);
@@ -1249,17 +1359,19 @@ function statForm(s, d0, done) {
   const d = modal(`<div class="modal-loading-bar" aria-hidden="true"></div>
     <div class="form-success-overlay" aria-hidden="true"><div class="success-seal-ring">${CHECK_SVG()}</div><div class="font-editorial text-gold" style="font-size:20px;font-weight:700">Đã lưu số liệu ngày</div></div>
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2>Thống kê khách ngày</h2><form id="f" class="stack-3" novalidate>${branchField(s.branch_id || pickedBranch())}
+    ${dlgHeadHtml('Thống kê khách ngày')}<form id="f" class="stack-3" novalidate>${branchField(s.branch_id || pickedBranch())}
     <div><label for="d">Ngày</label><input id="d" type="date" max="${today()}" value="${s.date}" required></div>
     <div><label for="rv">Doanh thu (₫)</label><input id="rv" inputmode="numeric" value="${v(s.revenue)}" placeholder="11729150" required></div>
     <div class="form-2col"><div><label for="tb">Số lượt bàn</label><input id="tb" inputmode="numeric" value="${v(s.tables)}"></div><div><label for="gu">Số lượng khách</label><input id="gu" inputmode="numeric" value="${v(s.guests)}"></div></div>
     <div class="form-2col"><div><label for="ge">Tỉ lệ nam/nữ</label><select id="ge">${opts(d0.gender, s.gender)}</select></div><div><label for="cr">Phần đông khách</label><select id="cr">${opts(d0.crowd, s.crowd)}</select></div></div>
-    <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
+    <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="statSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm');
+  bindModalSheetDrag(d);
   $('#f', d).onsubmit = safe(async e => {
     e.preventDefault();
-    const dtEl = $('#d', d), rvEl = $('#rv', d);
+    const dtEl = $('#d', d), rvEl = $('#rv', d), saveBtn = $('#statSaveBtn', d), origTxt = saveBtn.innerHTML;
     if (!dtEl.value) { shakeField(dtEl); toast('Vui lòng chọn ngày', true); return; }
     if (!String(rvEl.value).trim()) { shakeField(rvEl); toast('Vui lòng nhập doanh thu', true); return; }
+    saveBtn.innerHTML = `<span class="keng-spinner"></span><span>Đang lưu...</span>`;
     d.classList.add('is-submitting');
     try {
       await post('/api/stats/save', { branch_id: $('#br', d)?.value, date: dtEl.value, revenue: rvEl.value, tables: $('#tb', d).value, guests: $('#gu', d).value, gender: $('#ge', d).value, crowd: $('#cr', d).value });
@@ -1268,7 +1380,7 @@ function statForm(s, d0, done) {
       SoundFX.spark();
       await new Promise(r => setTimeout(r, 480));
       d.close(); toast('Đã lưu'); done();
-    } catch (err) { d.classList.remove('is-submitting'); throw err; }
+    } catch (err) { d.classList.remove('is-submitting'); saveBtn.innerHTML = origTxt; throw err; }
   });
 }
 function toIso(v) {
@@ -1332,7 +1444,7 @@ async function thongKe(el) {
       <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item" style="padding:18px"><h2 class="mb-3">Doanh thu theo ngày</h2>${barChart3D(byDay, { fmt: tr, fullFmt: vnd })}</section>
       ${d.by_branch.length > 1 ? `<section data-scroll-scrub="unfold" class="panel-flat stagger-item" style="padding:18px"><h2 class="mb-3">Theo chi nhánh</h2>
         <div class="table-wrap mb-3"><table class="br-summary-table"><thead><tr><th>Chi nhánh</th><th class="num">Doanh thu</th><th class="num">Khách</th><th class="num">DT/khách</th></tr></thead><tbody>${d.by_branch.map(b => `<tr><td title="${esc(b.name)}"><strong>${esc(b.name)}</strong></td><td class="num text-gold fw-bold">${vnd(b.revenue)}</td><td class="num">${num(b.guests)}</td><td class="num">${money(b.per_guest_rev)}</td></tr>`).join('')}</tbody></table></div>
-        <div class="branch-vignette-grid">${d.by_branch.slice(0, 2).map((b, i) => `<button type="button" data-tilt-3d data-stat-br="${b.id}" class="card-interactive" style="padding:8px;border-radius:12px;border:1px solid var(--line);cursor:pointer;text-align:left">${branchVigSvg(i, b.name, true)}</button>`).join('')}</div>
+        <div class="branch-vignette-grid">${d.by_branch.slice(0, 2).map((b, i) => `<button type="button" data-tilt-3d data-stat-br="${b.id}" class="card-interactive" style="padding:8px;border-radius:12px;border:1px solid var(--line);cursor:pointer;text-align:left">${branchVigSvg(i, b.name, true)}<span class="text-xs text-gold fw-bold" style="display:block;margin-top:4px">Xem ${esc(b.name.replace(/^Kẻng\s+/i, ''))}</span></button>`).join('')}</div>
       </section>` : ''}
     </div>
     <section class="panel-flat stagger-item" style="overflow:hidden">
@@ -1366,11 +1478,25 @@ async function thongKe(el) {
 // ================= CÀI ĐẶT =================
 async function caiDat(el) {
   stopLive();
-  const d = await api('/api/branch-map');
+  const [d, sv] = await Promise.all([
+    api('/api/branch-map'),
+    api(`/api/survey?from=${addDays(today(), -29)}&to=${today()}`).catch(() => null),
+  ]);
   const prefs = getTetPrefs();
+  const perf = getPerfInfo();
+  const fpsLbl = perf.fps ? `${perf.fps}fps ${perf.tier === 'cinema' ? 'Cinema' : 'Smooth-Lite'}` : 'Cinema';
   const maiLbl = prefs.maiIntensity === 0 ? 'Tắt' : prefs.maiIntensity <= 30 ? `Nhẹ ${prefs.maiIntensity}%` : prefs.maiIntensity <= 70 ? `${prefs.maiIntensity}%` : `Rực rỡ ${prefs.maiIntensity}%`;
+  const svOk = sv && !sv.error;
   el.innerHTML = `
     <div class="page-head-tet"><h1 class="page-h1">${revealWords('Cài đặt')}</h1></div>
+    <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item mb-4 stack-3" style="padding:20px">
+      <div class="flex-between">
+        <h2 class="mb-0">Khảo sát khách (Google Sheet)</h2>
+        <span class="badge ${svOk ? 'ok' : 'warn'}">${svOk ? 'Đã kết nối' : 'Chưa đồng bộ'}</span>
+      </div>
+      <div class="text-xs ink-muted tabular-nums" id="setSvMeta">Cập nhật: <strong class="ink-main">${sv?.fetched_at ? hm(sv.fetched_at) : '—'}</strong>${sv?.error ? ` · <span class="text-coral">${esc(sv.error)}</span>` : ''}</div>
+      <div><button type="button" id="setSyncSvBtn" class="sm btn-secondary">${ic('undo')} Tải lại dữ liệu khảo sát</button></div>
+    </section>
     <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item mb-4" style="padding:20px">
       <h2 class="mb-3">Ghép tên chi nhánh trong Sheet</h2>
       <div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th>Tên trong Google Sheet</th></tr></thead><tbody>${d.branches.map(b => `<tr><td><strong>${esc(b.name)}</strong></td><td><select data-b="${b.id}"><option value="">Tự nhận theo tên chi nhánh</option>${d.sheet_names.map(n => `<option ${b.sheet_name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
@@ -1378,7 +1504,7 @@ async function caiDat(el) {
     ${maiDivider('Hiệu ứng & Âm thanh')}
     <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item stack-3" style="padding:20px">
       <div class="flex-between">
-        <h2 class="mb-0">Hiệu ứng Tết &amp; Âm thanh</h2>
+        <div class="flex-row"><h2 class="mb-0">Hiệu ứng Tết &amp; Âm thanh</h2><span class="perf-badge tabular-nums">${esc(fpsLbl)}</span></div>
         <button type="button" id="replayBtn" class="sm btn-secondary">${SPARK_ICON()}<span>Xem lại khai màn</span></button>
       </div>
       <div class="dlg-switch-box" style="margin:0">
@@ -1406,6 +1532,19 @@ async function caiDat(el) {
       </div>
     </section>`;
 
+  $('#setSyncSvBtn', el)?.addEventListener('click', safe(async e => {
+    const btn = e.currentTarget, orig = btn.innerHTML;
+    btn.innerHTML = `<span class="spin-ico">${ic('undo')}</span><span>Đang đồng bộ...</span>`;
+    try {
+      const fresh = await api(`/api/survey?from=${addDays(today(), -29)}&to=${today()}`);
+      const meta = $('#setSvMeta', el);
+      if (meta) meta.innerHTML = `Cập nhật: <strong class="ink-main">${fresh?.fetched_at ? hm(fresh.fetched_at) : '—'}</strong>`;
+      btn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
+      SoundFX.spark();
+      toast('Đã tải lại dữ liệu khảo sát');
+      setTimeout(() => { if (btn.isConnected) btn.innerHTML = orig; }, 1400);
+    } catch (err) { btn.innerHTML = orig; throw err; }
+  }));
   $$('[data-b]', el).forEach(s => {
     s.dataset.prev = s.value;
     s.onchange = safe(async () => {
@@ -1505,7 +1644,7 @@ async function boot() {
 
   document.body.className = 'has-side' + (limited() ? ' limited' : '');
   document.body.innerHTML = `
-    <aside class="side">${sideOrn}${sideLantern}${brand}<div class="side-badge">${MAI_ICON()}<span>Đêm Nướng Sum Vầy</span></div><nav aria-label="Menu chính"><span id="sidebarNavRail" aria-hidden="true"></span>${items.map(link).join('')}</nav><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>Đổi MK</button><button class="sm" data-logout>Đăng xuất</button></div></div></aside>
+    <aside class="side">${sideOrn}${sideLantern}<div class="side-head">${brand}<div class="side-badge">${MAI_ICON()}<span>Đêm Nướng Sum Vầy</span></div></div><div class="side-nav-wrap"><nav aria-label="Menu chính"><span id="sidebarNavRail" aria-hidden="true"></span>${items.map(link).join('')}</nav></div><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>Đổi MK</button><button class="sm" data-logout>Đăng xuất</button></div></div></aside>
     <header class="topbar">${brand}<div class="top-act">${noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button>` : ''}<button class="icon-btn" data-logout aria-label="Đăng xuất">${ic('logout')}</button>${!noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button><a class="icon-btn" href="#/cai-dat" data-gear aria-label="Cài đặt">${ic('gear')}</a>` : ''}</div></header>
     <div id="branchBar" class="branch-bar"></div>
     <main id="view" aria-live="polite"></main>
@@ -1581,15 +1720,17 @@ function changePassword() {
   const d = modal(`<div class="modal-loading-bar" aria-hidden="true"></div>
     <div class="form-success-overlay" aria-hidden="true"><div class="success-seal-ring">${CHECK_SVG()}</div><div class="font-editorial text-gold" style="font-size:20px;font-weight:700">Đã cập nhật mật khẩu</div></div>
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2>Đổi mật khẩu</h2><form id="f" class="stack-3" novalidate>
+    ${dlgHeadHtml('Đổi mật khẩu')}<form id="f" class="stack-3" novalidate>
     <div><label for="a">Mật khẩu hiện tại</label><input id="a" type="password" autocomplete="current-password" required></div>
     <div><label for="b">Mật khẩu mới</label><input id="b" type="password" autocomplete="new-password" minlength="6" required></div>
-    <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary">Lưu</button></div></form>`, 'dlg-sm');
+    <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="pwSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm');
+  bindModalSheetDrag(d);
   $('#f', d).onsubmit = safe(async e => {
     e.preventDefault();
-    const aEl = $('#a', d), bEl = $('#b', d);
+    const aEl = $('#a', d), bEl = $('#b', d), saveBtn = $('#pwSaveBtn', d), origTxt = saveBtn.innerHTML;
     if (!aEl.value) { shakeField(aEl); toast('Vui lòng nhập mật khẩu hiện tại', true); return; }
     if (!bEl.value || bEl.value.length < 6) { shakeField(bEl); toast('Mật khẩu mới tối thiểu 6 ký tự', true); return; }
+    saveBtn.innerHTML = `<span class="keng-spinner"></span><span>Đang lưu...</span>`;
     d.classList.add('is-submitting');
     try {
       await post('/api/auth/password', { old_password: aEl.value, new_password: bEl.value });
@@ -1598,7 +1739,7 @@ function changePassword() {
       SoundFX.spark();
       await new Promise(r => setTimeout(r, 480));
       d.close(); toast('Đã đổi mật khẩu');
-    } catch (err) { d.classList.remove('is-submitting'); throw err; }
+    } catch (err) { d.classList.remove('is-submitting'); saveBtn.innerHTML = origTxt; throw err; }
   });
 }
 
@@ -1609,8 +1750,8 @@ function renderAuth(hint) {
     <circle cx="720" cy="430" r="340" fill="none" stroke="#E8BE67" stroke-width="1" stroke-dasharray="6 10"/>
     <circle cx="720" cy="430" r="280" fill="#FCE9B8" fill-opacity="0.06"/>
     <path d="M0 780 Q240 660 480 735 T980 705 Q1220 665 1440 730 L1440 900 L0 900 Z" fill="#280508" stroke="#E8BE67" stroke-opacity="0.35" stroke-width="1.2"/>
-    <g transform="translate(220,0)" class="lantern-swing" style="transform-origin:20px 0px;"><line x1="20" y1="0" x2="20" y2="120" stroke="#E8BE67" stroke-width="1.5"/><rect x="4" y="120" width="32" height="44" rx="10" fill="#A61822" stroke="#FCE9B8" stroke-width="1.2"/><circle cx="20" cy="142" r="10" fill="#FFE89C" opacity="0.55"/></g>
-    <g transform="translate(1180,0)" class="lantern-swing" style="transform-origin:20px 0px;"><line x1="20" y1="0" x2="20" y2="145" stroke="#E8BE67" stroke-width="1.5"/><rect x="4" y="145" width="32" height="44" rx="10" fill="#A61822" stroke="#FCE9B8" stroke-width="1.2"/><circle cx="20" cy="167" r="10" fill="#FFE89C" opacity="0.55"/></g>
+    <g transform="translate(220,0)"><g class="lantern-swing" style="transform-origin:20px 0px;"><line x1="20" y1="0" x2="20" y2="120" stroke="#E8BE67" stroke-width="1.5"/><rect x="4" y="120" width="32" height="44" rx="10" fill="#A61822" stroke="#FCE9B8" stroke-width="1.2"/><circle cx="20" cy="142" r="10" fill="#FFE89C" opacity="0.55"/></g></g>
+    <g transform="translate(1180,0)"><g class="lantern-swing" style="transform-origin:20px 0px;"><line x1="20" y1="0" x2="20" y2="145" stroke="#E8BE67" stroke-width="1.5"/><rect x="4" y="145" width="32" height="44" rx="10" fill="#A61822" stroke="#FCE9B8" stroke-width="1.2"/><circle cx="20" cy="167" r="10" fill="#FFE89C" opacity="0.55"/></g></g>
   </svg>
   <div class="login-stage" id="loginStage">
     <div class="lien-scroll-wrap"><div class="lien-scroll-rod"></div><div class="lien-scroll">XUÂN VƯỢNG · KHÁCH ĐÔNG</div><div class="lien-scroll-rod"></div><div class="lien-scroll-tassel"></div></div>
@@ -1630,6 +1771,7 @@ function renderAuth(hint) {
         <div><label for="u" style="color:var(--gold-hi)">Tài khoản</label><input id="u" autocomplete="username" required autofocus></div>
         <div><label for="p" style="color:var(--gold-hi)">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required></div>
         <button class="login-submit" id="loginSub">Mở phong bao · Đăng nhập</button>
+        <p class="login-foot">Kẻng Hòa Hưng · Kẻng Xô Viết</p>
         ${hint ? `<p class="demo-hint" style="background:rgba(0,0,0,0.35);border-color:rgba(252,233,184,0.3);color:var(--gold-hi);margin:4px 0 0">${ic('alert')} ${esc(String(hint).replace(/NV\s*CSKH/gi, 'Nhân viên'))}</p>` : ''}
       </form>
     </div>
