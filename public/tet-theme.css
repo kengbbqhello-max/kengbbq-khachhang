@@ -1892,10 +1892,10 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65), 0 4px 14px -6px rgba(0, 0, 0, 0.7);
 }
 
-/* Balanced Zero-Void Royal Filter Toolbar */
-.bk-toolbar-royal {
-  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
-  padding: 14px 16px !important; margin-bottom: 18px !important; border-radius: 18px !important;
+/* Balanced Zero-Void Royal Filter Toolbar (1 crisp row >= 720px, 2 balanced rows < 720px) */
+.toolbar-tet.bk-toolbar-royal {
+  display: block;
+  padding: 12px 14px !important; margin-bottom: 18px !important; border-radius: 18px !important;
   background:
     radial-gradient(360px 90px at 0% 0%, rgba(168, 22, 32, 0.2), transparent 72%),
     linear-gradient(180deg, rgba(34, 14, 14, 0.94) 0%, rgba(20, 9, 9, 0.96) 100%) !important;
@@ -1903,9 +1903,19 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   box-shadow: inset 0 1px 0 rgba(255, 248, 214, 0.14), 0 12px 26px -16px rgba(0, 0, 0, 0.9) !important;
 }
 .bk-toolbar-top {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;
 }
-.bk-toolbar-top .search-wrap { flex: 1 1 240px; min-width: 180px; }
+.bk-toolbar-top .search-wrap { flex: 1 1 0; min-width: 150px; }
+.bk-toolbar-top .keng-dd-wrap { flex-shrink: 0; }
+.bk-toolbar-top [data-pill-group="bkQuick"] { flex-shrink: 0; }
+@media (max-width: 719px) {
+  .bk-toolbar-top { flex-wrap: wrap; gap: 9px; }
+  .bk-toolbar-top .search-wrap { flex: 1 0 100%; width: 100%; }
+  .bk-toolbar-top .keng-dd-wrap { flex: 1 1 140px; }
+  .bk-toolbar-top .keng-dd-btn { width: 100%; }
+  .bk-toolbar-top [data-pill-group="bkQuick"] { flex: 1 1 auto; display: flex; justify-content: space-between; }
+  .bk-toolbar-top [data-pill-group="bkQuick"] .pill-btn { flex: 1; text-align: center; justify-content: center; }
+}
 
 /* Sculpted Royal Tết Day Scroll Header */
 .bk-day-header {
@@ -1948,7 +1958,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 /* ---------- Booking Cards, Silk Lantern Timeline, Chop Stamp & Popover ---------- */
 .timeline-silk { position: relative; display: flex; flex-direction: column; gap: 18px; }
 .timeline-silk::before {
-  content: ""; position: absolute; left: 32px; top: 22px; bottom: 22px; width: 3px;
+  content: ""; position: absolute; left: 35.5px; top: 22px; bottom: 22px; width: 3px;
   background: linear-gradient(180deg, #E23B45 0%, #FCE9B8 24%, #F5A623 50%, #2DC997 76%, #C6242E 100%);
   border-radius: 99px; opacity: 0.9; pointer-events: none;
   box-shadow: 0 0 12px rgba(232, 190, 103, 0.36), 0 0 5px rgba(198, 36, 46, 0.45);
@@ -1957,18 +1967,18 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 }
 .timeline-silk.silk-drawn::before { transform: scaleY(1); }
 .timeline-silk::after {
-  content: ""; position: absolute; left: 32px; top: 22px; width: 3px; height: 32%;
+  content: ""; position: absolute; left: 35.5px; top: 22px; width: 3px; height: 32%;
   border-radius: 99px; pointer-events: none; opacity: 0;
   background: linear-gradient(180deg, rgba(255, 250, 224, 0) 0%, rgba(255, 250, 224, 0.96) 50%, rgba(255, 250, 224, 0) 100%);
   will-change: transform, opacity;
 }
 .timeline-silk.silk-drawn::after { animation: silkFlowGpu 4.8s ease-in-out infinite; }
 @media (max-width: 639px) {
-  .timeline-silk::before, .timeline-silk::after { left: 24px; width: 2.5px; }
+  .timeline-silk::before, .timeline-silk::after { left: 27.5px; width: 2.5px; }
 }
 
-.bk-timeline-row { position: relative; padding-left: 80px; }
-@media (max-width: 639px) { .bk-timeline-row { padding-left: 60px; } }
+.bk-timeline-row { position: relative; padding-left: 88px; }
+@media (max-width: 639px) { .bk-timeline-row { padding-left: 68px; } }
 
 /* Sculpted 3D Imperial Tết Palace Lantern Time Node */
 .lantern-time-node {
@@ -1982,7 +1992,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   --ln-tassel-a: #F2C45A;
   --ln-tassel-b: #D92E38;
   position: absolute; left: 0; top: 6px; z-index: 10;
-  width: 67px; display: flex; flex-direction: column; align-items: center;
+  width: 74px; display: flex; flex-direction: column; align-items: center;
   transform-origin: 50% 0%;
   transition: transform 0.38s cubic-bezier(0.34, 1.48, 0.64, 1), filter 0.28s ease;
 }
@@ -2053,14 +2063,9 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 }
 .lantern-time-node .gs {
   position: relative; z-index: 1;
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-  font-size: 12px; font-weight: 700; line-height: 1.05; opacity: 0.94;
+  font-size: 11.5px; font-weight: 700; line-height: 1.08; opacity: 0.94; white-space: nowrap;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-}
-.lantern-time-node .gs-ico {
-  width: 11px; height: 11px; fill: currentColor; opacity: 0.92;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 /* Hanging gold bead + braided silk tassel */
 .lantern-time-node .ln-tassel {
@@ -2076,7 +2081,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 }
 /* Fine golden connector pin toward booking card */
 .lantern-time-node .ln-pin {
-  position: absolute; left: calc(100% + 1px); top: 28px; width: 12px; height: 1.5px; pointer-events: none;
+  position: absolute; left: calc(100% + 1px); top: 28px; width: 13px; height: 1.5px; pointer-events: none;
   background: linear-gradient(90deg, var(--ln-rim), rgba(232, 190, 103, 0.14));
 }
 .lantern-time-node .ln-pin::before {
@@ -2136,16 +2141,15 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
     inset 0 -5px 10px rgba(0, 0, 0, 0.42) !important;
 }
 @media (max-width: 639px) {
-  .lantern-time-node { width: 51px; top: 8px; }
-  .lantern-time-node .ln-cap-top { width: 22px; height: 4px; }
-  .lantern-time-node .ln-cap-bot { width: 20px; height: 4px; }
-  .lantern-time-node .ln-body { padding: 5px 3px 4px; border-radius: 17px / 20px; }
+  .lantern-time-node { width: 58px; top: 8px; }
+  .lantern-time-node .ln-cap-top { width: 24px; height: 4px; }
+  .lantern-time-node .ln-cap-bot { width: 22px; height: 4px; }
+  .lantern-time-node .ln-body { padding: 5px 3px 4px; border-radius: 18px / 21px; }
   .lantern-time-node .tm { font-size: 11.5px; }
-  .lantern-time-node .ln-sep { width: 20px; }
-  .lantern-time-node .gs { font-size: 11px; gap: 2px; }
-  .lantern-time-node .gs-ico { width: 10px; height: 10px; }
+  .lantern-time-node .ln-sep { width: 22px; }
+  .lantern-time-node .gs { font-size: 10.5px; }
   .lantern-time-node .ln-tassel { height: 9px; width: 4px; }
-  .lantern-time-node .ln-pin { width: 8px; top: 24px; }
+  .lantern-time-node .ln-pin { width: 9px; top: 24px; }
 }
 
 /* ---------- Royal Lacquer Today-Booking Register (Booking hôm nay) ---------- */

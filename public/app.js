@@ -1092,7 +1092,7 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
         <span class="ln-ribs" aria-hidden="true"></span>
         <span class="tm">${esc(b.time)}</span>
         <span class="ln-sep" aria-hidden="true"></span>
-        <span class="gs">${b.guests}<svg class="gs-ico" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 20.5c0-4.2 3.4-7.2 7.5-7.2s7.5 3 7.5 7.2a.8.8 0 0 1-.8.8H5.3a.8.8 0 0 1-.8-.8z"/></svg></span>
+        <span class="gs">${b.guests} khách</span>
       </div>
       <span class="ln-cap ln-cap-bot" aria-hidden="true"></span>
       <span class="ln-tassel" aria-hidden="true"></span>
@@ -1115,7 +1115,7 @@ function renderBkHCard(b) {
     <span class="foil-glare" aria-hidden="true"></span>
     <span class="abs-deco card-media-zoom" aria-hidden="true" style="top:-22px;right:-22px;width:88px;height:88px;border-radius:9999px;background:radial-gradient(circle,rgba(232,190,103,0.18),transparent 70%)"></span>
     <div class="flex-between">
-      <div style="display:flex;align-items:baseline;gap:5px"><span class="font-editorial text-gold fw-bold tabular-nums" style="font-size:20px;line-height:1">${esc(b.time)}</span><span class="text-xs ink-muted tabular-nums">· ${b.guests}<svg class="gs-ico" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;margin-left:2px;fill:currentColor"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z"/></svg></span></div>
+      <div style="display:flex;align-items:baseline;gap:5px"><span class="font-editorial text-gold fw-bold tabular-nums" style="font-size:20px;line-height:1">${esc(b.time)}</span><span class="text-xs ink-muted tabular-nums">· ${b.guests} khách</span></div>
       ${b.status === 'daden' ? `<span class="chop-stamp ${slapCls}">ĐÃ ĐÓN</span>` : `<span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span>`}
     </div>
     <div>
