@@ -7,7 +7,7 @@ import { createCloudApp } from './test/cloud-env.js';
 import { seedDemo } from './src/cloud/demo-data.js';
 
 const { app, rawDb } = await createCloudApp({ seed: seedDemo, syncSecret: 'demo-sync-secret', nvUrl: 'http://localhost:3201' });
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const assets = async r => { const p = new URL(r.url).pathname, f = join('public', normalize(p === '/' ? 'index.html' : decodeURIComponent(p)));
   return f.startsWith('public') && existsSync(f) && statSync(f).isFile() ? new Response(readFileSync(f), { headers: { 'content-type': TYPES[extname(f)] || 'application/octet-stream' } }) : new Response('Không tìm thấy', { status: 404 }); };
 http.createServer(async (req, res) => {
