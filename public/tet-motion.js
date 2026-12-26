@@ -813,7 +813,7 @@ function buildCurtainEl() {
             <g fill="#FCE48A"><circle cx="12" cy="6" r="3.4"/><circle cx="17.7" cy="10.1" r="3.4"/><circle cx="15.5" cy="16.9" r="3.4"/><circle cx="8.5" cy="16.9" r="3.4"/><circle cx="6.3" cy="10.1" r="3.4"/></g>
             <circle cx="12" cy="12" r="2.4" fill="#B81D24"/>
           </svg>
-          <span>XUÂN BÍNH NGỌ · 2026</span>
+          <span>XUÂN ĐINH MÙI · 2027</span>
           <span class="curtain-year-line"></span>
         </div>
         <div class="curtain-brand-title font-calligraphy">Kẻng BBQ</div>

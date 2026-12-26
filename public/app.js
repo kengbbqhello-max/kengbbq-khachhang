@@ -804,7 +804,7 @@ function marqueeHtml() {
     ['Kẻng BBQ · Đêm Nướng Sum Vầy', MAI_ICON()],
     ['Đón Khách Vượng Lộc', ic('chat')],
     ['Than Hoa Khai Xuân', MAI_ICON()],
-    ['Bính Ngọ · Phú Quý Bình An', ic('trend')],
+    ['Đinh Mùi · Phú Quý Bình An', ic('trend')],
   ];
   const rowB = [
     ['Tết Đoàn Viên', LIXI_ICON()],
@@ -860,7 +860,7 @@ function heroPureSvgScene() {
         <path d="M10 24 Q42 10 78 19 T144 16 T182 24" stroke="#FFF6D4" stroke-opacity="0.46" stroke-width="2.4" stroke-linecap="round"/>
         <path d="M28 32 Q62 24 98 30 T166 26" stroke="#FDE078" stroke-opacity="0.32" stroke-width="1.5" stroke-linecap="round"/>
       </svg>
-      <span class="hero-year-ribbon"><span class="yr-dia"></span><span>Bính Ngọ · 2026</span><span class="yr-dia"></span></span>
+      <span class="hero-year-ribbon"><span class="yr-dia"></span><span>Đinh Mùi · 2027</span><span class="yr-dia"></span></span>
     </div>
 
     <!-- 3-Tier Traditional Royal Lacquer Pagoda & Silk Water Reflections (shifted cleanly left of 3D Lion!) -->
@@ -3337,7 +3337,7 @@ function renderAuth(hint) {
         <div class="font-calligraphy" style="font-size:30px;color:var(--gold-hi);line-height:1.08;position:relative;z-index:2;text-shadow:0 2px 14px rgba(0,0,0,0.45)">Kẻng BBQ</div>
         <div class="overline-label" style="color:rgba(252,233,184,0.82);margin-top:3px;position:relative;z-index:2">QL Khách Hàng</div>
         <h2 class="font-calligraphy" style="font-size:26px;color:#FFFDF8;margin:6px 0 4px;position:relative;z-index:2">Đêm Xuân Đón Lộc</h2>
-        <div class="text-xs" style="color:rgba(252,233,184,0.78);letter-spacing:0.16em;text-transform:uppercase;position:relative;z-index:2">Bính Ngọ · 2026</div>
+        <div class="text-xs" style="color:rgba(252,233,184,0.78);letter-spacing:0.16em;text-transform:uppercase;position:relative;z-index:2">Đinh Mùi · 2027</div>
         <div class="login-seal seal-3d"><img src="/favicon.svg" alt="Kẻng BBQ" class="seal-logo-img"></div>
       </div>
       <form class="login-form" id="f" novalidate>
