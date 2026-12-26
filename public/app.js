@@ -2603,13 +2603,49 @@ function changePassword() {
 function renderAuth(hint) {
   clearAllClientCache();
   document.body.className = 'auth';
+  const authLantern = (gid) => `<svg class="auth-lantern-svg" viewBox="0 0 60 112" fill="none" aria-hidden="true">
+    <defs>
+      <radialGradient id="${gid}" cx="45%" cy="40%" r="58%"><stop offset="0%" stop-color="#FFF6C4"/><stop offset="32%" stop-color="#F6A23C"/><stop offset="72%" stop-color="#C21C25"/><stop offset="100%" stop-color="#5E080E"/></radialGradient>
+      <linearGradient id="${gid}g" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#9A6616"/><stop offset="50%" stop-color="#FFF2BC"/><stop offset="100%" stop-color="#8C580E"/></linearGradient>
+    </defs>
+    <line x1="30" y1="0" x2="30" y2="18" stroke="#E8BE67" stroke-width="1.4"/>
+    <circle cx="30" cy="17" r="3" fill="#FCE9B8"/>
+    <rect x="20" y="19" width="20" height="5" rx="2" fill="url(#${gid}g)"/>
+    <path d="M17 24 C7 35, 7 61, 17 72 L43 72 C53 61, 53 35, 43 24 Z" fill="url(#${gid})" stroke="#F5D07A" stroke-width="1.3"/>
+    <path d="M23 24 C17 37, 17 59, 23 72 M37 24 C43 37, 43 59, 37 72 M30 24 L30 72" stroke="#FCE9B8" stroke-width="0.8" opacity="0.52"/>
+    <path d="M30 42 L32 46 L36 48 L32 50 L30 54 L28 50 L24 48 L28 46 Z" fill="#FFF3C4" opacity="0.9"/>
+    <rect x="20" y="72" width="20" height="5" rx="2" fill="url(#${gid}g)"/>
+    <circle cx="30" cy="80" r="2.6" fill="#E8BE67"/>
+    <path d="M30 82 L30 107 M27.5 83 L26 104 M32.5 83 L34 104" stroke="#E63946" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M28.8 83 L28.4 105 M31.2 83 L31.6 105" stroke="#F5CA6B" stroke-width="0.85" stroke-linecap="round" opacity="0.85"/>
+  </svg>`;
+  const authMaiL = `<svg class="auth-branch-svg" viewBox="0 0 180 120" fill="none" aria-hidden="true">
+    <path d="M-6 12 C34 18, 66 36, 108 42 C132 46, 152 36, 172 26" stroke="#7E4E24" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M48 26 C66 12, 88 8, 110 14" stroke="#7E4E24" stroke-width="1.8" stroke-linecap="round"/>
+    <g fill="#F8CD5C" stroke="#FFF2B8" stroke-width="0.5">
+      <g transform="translate(38 22) scale(0.95)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#B81D24" stroke="none"/></g>
+      <g transform="translate(96 14) scale(0.78)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#B81D24" stroke="none"/></g>
+      <g transform="translate(104 42) scale(1)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#B81D24" stroke="none"/></g>
+      <g transform="translate(154 30) scale(0.72)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#B81D24" stroke="none"/></g>
+    </g>
+  </svg>`;
+  const authDaoR = `<svg class="auth-branch-svg" viewBox="0 0 180 120" fill="none" aria-hidden="true">
+    <path d="M186 12 C146 18, 114 36, 72 42 C48 46, 28 36, 8 26" stroke="#72422B" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M132 26 C114 12, 92 8, 70 14" stroke="#72422B" stroke-width="1.8" stroke-linecap="round"/>
+    <g fill="#F8A8BC" stroke="#FFE6ED" stroke-width="0.5">
+      <g transform="translate(142 22) scale(0.95)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#F6C84C" stroke="none"/></g>
+      <g transform="translate(84 14) scale(0.78)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#F6C84C" stroke="none"/></g>
+      <g transform="translate(76 42) scale(1)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#F6C84C" stroke="none"/></g>
+      <g transform="translate(26 30) scale(0.72)"><circle cx="0" cy="-6" r="4.4"/><circle cx="5.7" cy="-1.9" r="4.4"/><circle cx="3.5" cy="4.9" r="4.4"/><circle cx="-3.5" cy="4.9" r="4.4"/><circle cx="-5.7" cy="-1.9" r="4.4"/><circle cx="0" cy="0" r="2.5" fill="#F6C84C" stroke="none"/></g>
+    </g>
+  </svg>`;
   document.body.innerHTML = `<svg class="login-backdrop-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <circle cx="720" cy="430" r="340" fill="none" stroke="#E8BE67" stroke-width="1" stroke-dasharray="6 10"/>
     <circle cx="720" cy="430" r="280" fill="#FCE9B8" fill-opacity="0.06"/>
     <path d="M0 780 Q240 660 480 735 T980 705 Q1220 665 1440 730 L1440 900 L0 900 Z" fill="#280508" stroke="#E8BE67" stroke-opacity="0.35" stroke-width="1.2"/>
-    <g transform="translate(220,0)"><g class="lantern-swing" style="transform-origin:20px 0px;"><line x1="20" y1="0" x2="20" y2="120" stroke="#E8BE67" stroke-width="1.5"/><rect x="4" y="120" width="32" height="44" rx="10" fill="#A61822" stroke="#FCE9B8" stroke-width="1.2"/><circle cx="20" cy="142" r="10" fill="#FFE89C" opacity="0.55"/></g></g>
-    <g transform="translate(1180,0)"><g class="lantern-swing" style="transform-origin:20px 0px;"><line x1="20" y1="0" x2="20" y2="145" stroke="#E8BE67" stroke-width="1.5"/><rect x="4" y="145" width="32" height="44" rx="10" fill="#A61822" stroke="#FCE9B8" stroke-width="1.2"/><circle cx="20" cy="167" r="10" fill="#FFE89C" opacity="0.55"/></g></g>
   </svg>
+  <div class="auth-corner auth-corner-l" aria-hidden="true">${authMaiL}<div class="auth-lantern auth-lantern-l">${authLantern('alL')}</div></div>
+  <div class="auth-corner auth-corner-r" aria-hidden="true">${authDaoR}<div class="auth-lantern auth-lantern-r">${authLantern('alR')}</div></div>
   <div class="login-stage" id="loginStage">
     <div class="lien-scroll-wrap"><div class="lien-scroll-rod"></div><div class="lien-scroll">XUÂN VƯỢNG · KHÁCH ĐÔNG</div><div class="lien-scroll-rod"></div><div class="lien-scroll-tassel"></div></div>
     <div class="login-envelope">
