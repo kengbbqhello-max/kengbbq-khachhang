@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { verifySsoWeb, ssoFail } from './sso.js';
 import { edgeCacheJson } from './pg.js';
-import { signSession, verifySession, markRevoked, cookieStr } from './session-cookie.js';
+import { signSession, verifySession, persistRevoke, syncRevocations, cookieStr } from './session-cookie.js';
 
 const SHEET_ID = '1KeMEageu9iJCAmSPhafEpXieKpsPnEwFmSqTORJThJU'; // Google Sheet khảo sát (để chế độ ai có liên kết đều xem được)
 
@@ -144,6 +144,8 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     const ck = parseCookie(req.headers.cookie), t = ck.sid_kh, sc = ck.sc_kh;
     if (!t) return null;
     if (!forceDb && scSecret && sc) {
+      const st = als.getStore();
+      await syncRevocations(cur(), SC_SCOPE, { request: st?.request, waitUntil: st?.waitUntil });
       const cached = await verifySession(scSecret, SC_SCOPE, t, sc);
       if (cached) return cached;
     }
@@ -246,11 +248,28 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     }
     return { ok: true };
   }, true);
-  R('POST', '/api/auth/logout', async ({ req }, res) => { const t = parseCookie(req.headers.cookie).sid_kh; if (t) await run('delete from kh_sessions where token = ?', t); res.setHeader('Set-Cookie', 'sid_kh=; HttpOnly; Path=/; Max-Age=0'); res.setHeader('Set-Cookie', cookieStr('sc_kh', '', { maxAge: 0 })); return { ok: true }; }, true);
+  R('POST', '/api/auth/logout', async ({ req }, res) => {
+    const t = parseCookie(req.headers.cookie).sid_kh;
+    if (t) {
+      const row = await q1('delete from kh_sessions where token = ? returning user_id', t);
+      if (row?.user_id) await persistRevoke(cur(), SC_SCOPE, row.user_id);
+    }
+    res.setHeader('Set-Cookie', 'sid_kh=; HttpOnly; Path=/; Max-Age=0');
+    res.setHeader('Set-Cookie', cookieStr('sc_kh', '', { maxAge: 0 }));
+    return { ok: true };
+  }, true);
   R('GET', '/api/auth/me', async ({ user }) => khMe(user));
-  R('POST', '/api/auth/password', async ({ user, body }) => {
+  R('POST', '/api/auth/password', async ({ req, user, body }, res) => {
     if (!await checkPw(String(body.old_password ?? ''), user.pass)) throw bad('Mật khẩu hiện tại không đúng', 403); const n = String(body.new_password ?? ''); if (n.length < 6) throw bad('Mật khẩu mới tối thiểu 6 ký tự');
-    await run('update kh_users set pass = ? where id = ?', await hashPw(n), user.id); return { ok: true };
+    const curTok = parseCookie(req.headers.cookie).sid_kh;
+    await run('update kh_users set pass = ? where id = ?', await hashPw(n), user.id);
+    if (curTok) await run('delete from kh_sessions where user_id = ? and token <> ?', user.id, curTok);
+    await persistRevoke(cur(), SC_SCOPE, user.id);
+    if (scSecret && curTok) {
+      const sv = await signSession(scSecret, SC_SCOPE, curTok, slimUser(user), 180);
+      if (sv) res.setHeader('Set-Cookie', cookieStr('sc_kh', sv, { maxAge: 180 }));
+    }
+    return { ok: true };
   });
   R('GET', '/api/dashboard', async c => await dashboard(full(c.user), c.req, c.query));
 
@@ -380,6 +399,7 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
       const username = str(a.username, 'tên đăng nhập', 30).toLowerCase(); if (!USERNAME.test(username)) throw bad('Tên đăng nhập 3 đến 30 ký tự, chỉ gồm chữ không dấu, số, . _ -');
       if (a.password) { if (String(a.password).length < 6) throw bad('Mật khẩu tối thiểu 6 ký tự'); pwHash = await hashPw(String(a.password)); }
     }
+    let revokedId = null;
     await tx(async () => {
       if (branches.length) {
         await run(`insert into kh_branches (id, name, address, active)
@@ -396,13 +416,14 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
           await run('update kh_users set name = ?, branch_id = ?, role = ?, active = ? where id = ?', name, bid, role, active, old.id);
           if (pwHash) await run('update kh_users set pass = ? where id = ?', pwHash, old.id);
           if (!active || pwHash) await run('delete from kh_sessions where user_id = ?', old.id);
-          markRevoked(SC_SCOPE, old.id);
+          revokedId = old.id;
         } else {
           if (!pwHash) throw bad('Mật khẩu tối thiểu 6 ký tự');
           await run('insert into kh_users (username, name, role, pass, branch_id, active) values (?,?,?,?,?,?)', username, name, role, pwHash, bid, active);
         }
       }
     });
+    if (revokedId) await persistRevoke(cur(), SC_SCOPE, revokedId);
     return { ok: true };
   }
 
@@ -485,7 +506,7 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
         if (M === 'POST') { body = await readBody(request, P === '/api/stats/import' ? 1_000_000 : 100e3); const origin = request.headers.get('origin'); if (origin && new URL(origin).host !== url.host) throw bad('Nguồn gửi không hợp lệ', 403); }
         const hdr = new Headers(), res = { setHeader: (k, v) => hdr.append(k, v) };
         const isSession = P === '/api/auth/session' && M === 'GET';
-        const forceDb = P === '/api/auth/me' || isSession || P === '/api/auth/password';
+        const forceDb = (M !== 'GET' && M !== 'HEAD') || P === '/api/auth/me' || isSession || P === '/api/auth/password';
         const req = { headers: Object.fromEntries(request.headers) }, user = (route.r.open && !isSession) ? null : await userFrom(req, { forceDb, hdr });
         if (!route.r.open && !user) {
           const eh = new Headers({ 'Cache-Control': 'no-store' });
