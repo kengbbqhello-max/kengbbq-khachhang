@@ -1023,8 +1023,15 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
   const cardInner = `<div class="bk-card row-scroll-item ${timeline ? 'is-timeline-card card-interactive spotlight-card' : ''} ${railCls} ${dim ? 'is-dim' : ''} ${timeline ? (justUpdatedBkId === b.id ? 'just-saved-pulse' : '') : updCls}" data-bk-id="${b.id}" ${flipAttr}>
     <div class="bk-card-top">
       <div class="bk-time-pill ${pillStateCls} ${timeline ? 'hide-sm-up' : ''}">
-        <div class="tm">${esc(b.time)}</div>
-        <div class="gs">${b.guests} khách</div>
+        <span class="ln-cap ln-cap-top" aria-hidden="true"></span>
+        <div class="ln-body">
+          <span class="ln-ribs" aria-hidden="true"></span>
+          <div class="tm">${esc(b.time)}</div>
+          <span class="ln-sep" aria-hidden="true"></span>
+          <div class="gs">${b.guests} khách</div>
+        </div>
+        <span class="ln-cap ln-cap-bot" aria-hidden="true"></span>
+        <span class="ln-tassel" aria-hidden="true"></span>
       </div>
       <div class="bk-body">
         <div class="bk-name-row">
