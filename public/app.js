@@ -1069,7 +1069,7 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
             </div>
             ${canBkCrud() ? `<button class="sm bk-edit-btn" type="button" data-e="${b.id}">${ic('pencil')}<span>Chỉnh sửa thông tin</span></button>` : ''}
           </div>
-          ${meta.note ? `<div class="bk-note-strip"><span class="bk-note-ico">${ic('clipboard')}</span><span><strong class="text-gold">Ghi chú ca trực:</strong> ${esc(meta.note)}</span></div>` : ''}
+          ${meta.note ? `<div class="bk-note-strip"><span class="bk-note-ico">${ic('clipboard')}</span><span>${esc(meta.note)}</span></div>` : ''}
         </div>
       </div>
     </div>
