@@ -1033,9 +1033,11 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
           ${timing === 'late' ? `<span class="badge bad">${ic('alert')}Quá giờ</span>` : timing === 'soon' ? '<span class="badge warn">Sắp lên than</span>' : ''}
         </div>
         <div class="bk-meta-row">
-          ${showBranch && b.branch ? `<span>${esc(b.branch)}</span>` : ''}
+          ${showBranch && b.branch ? `<span class="bk-branch-tag"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(b.branch)}</span>` : ''}
+          ${timeline && b.phone ? `<a href="tel:${esc(b.phone)}" class="bk-phone-tag tabular-nums">${ic('call')}<span>${esc(b.phone)}</span></a>` : ''}
           ${meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}Decor</span>` : ''}
           ${depPill}
+          ${timeline && meta.note ? `<span class="bk-note-peek" title="${esc(meta.note)}">${ic('clipboard')}<span>${esc(meta.note)}</span></span>` : ''}
         </div>
       </div>
       <div class="bk-actions">
@@ -1649,6 +1651,17 @@ async function booking(el, mySeq = routeSeq, signal) {
     return `<div class="active-filter-bar"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${pills.map(p => `<span class="badge pill-decor">${esc(p)}</span>`).join('')}<span class="ink-muted tabular-nums">· ${list.length} kết quả</span></div><button type="button" id="resetBkFilt" class="btn-link-gold">${ic('x')} Xóa tất cả</button></div>`;
   };
 
+  const buildSummaryChips = list => {
+    const live_ = list.filter(b => b.status !== 'huy');
+    const waiting = list.filter(b => b.status === 'moi' || b.status === 'xacnhan').length;
+    const arrived = list.filter(b => b.status === 'daden').length;
+    const guests = live_.reduce((s, b) => s + b.guests, 0);
+    return `<span class="bk-kpi-pill is-gold"><strong>${list.length}</strong> lượt</span>`
+      + `<span class="bk-kpi-pill is-crimson"><strong>${guests}</strong> khách</span>`
+      + (waiting ? `<span class="bk-kpi-pill is-amber"><strong>${waiting}</strong> chờ đón</span>` : '')
+      + (arrived ? `<span class="bk-kpi-pill is-jade"><strong>${arrived}</strong> đã đón</span>` : '');
+  };
+
   const buildListStage = all => {
     const list = filterOf(all), days = [...new Set(list.map(b => b.date))];
     const emptyBtns = `<div class="flex-row" style="justify-content:center;gap:8px;margin-top:4px">${hasActiveFilter() ? `<button type="button" id="emptyResetBkFilt" class="sm btn-secondary">Đặt lại lọc</button>` : ''}<button type="button" data-add-bk data-magnetic class="sm primary"><span class="mag-inner">${ic('plus')} Thêm booking</span></button></div>`;
@@ -1658,9 +1671,13 @@ async function booking(el, mySeq = routeSeq, signal) {
       const tag = d === today() ? 'Hôm nay' : d === addDays(today(), 1) ? 'Ngày mai' : dow(d);
       return `${idx ? maiDivider() : ''}
         <div class="mb-4" data-reveal="up">
-          <div class="flex-between mb-3" style="padding:0 4px;">
-            <div class="flex-row"><span class="badge ${d === today() ? 'pill-decor' : ''}">${tag}</span><strong class="tabular-nums">${dmyFull(d)}</strong></div>
-            <span class="text-xs ink-muted tabular-nums">${act.length} lượt · ${act.reduce((s, x) => s + x.guests, 0)} khách</span>
+          <div class="bk-day-header">
+            <div class="bk-day-left">
+              <span class="bk-day-badge ${d === today() ? 'is-today' : ''}">${tag}</span>
+              <strong class="bk-day-date tabular-nums">${dmyFull(d)}</strong>
+            </div>
+            <span class="bk-day-rule" aria-hidden="true"></span>
+            <span class="bk-day-stat tabular-nums"><strong>${act.length}</strong> lượt · <strong>${act.reduce((s, x) => s + x.guests, 0)}</strong> khách</span>
           </div>
           <div class="timeline-silk">${rows.map(b => renderBkCard(b, multi(), { timeline: true })).join('')}</div>
         </div>`;
@@ -1687,9 +1704,9 @@ async function booking(el, mySeq = routeSeq, signal) {
   };
 
   const updateInPlace = () => {
-    const list = filterOf(cachedAll), live_ = list.filter(b => b.status !== 'huy');
+    const list = filterOf(cachedAll);
     const readout = $('#bkReadout', el);
-    if (readout) readout.innerHTML = `<strong class="text-gold">${list.length} lượt</strong> · ${live_.reduce((s, b) => s + b.guests, 0)} khách`;
+    if (readout) readout.innerHTML = buildSummaryChips(list);
     const st = $('#bkListStage', el);
     if (!st) return;
     st.innerHTML = buildListStage(cachedAll);
@@ -1701,14 +1718,18 @@ async function booking(el, mySeq = routeSeq, signal) {
     if (!force && sig === lastSig) return;
     lastSig = sig;
     cachedAll = all;
-    const list = filterOf(all), live_ = list.filter(b => b.status !== 'huy');
+    const list = filterOf(all);
+    const presetVals = [[1, 'Tất cả'], [4, '4+'], [6, '6+'], [10, '10+']];
     el.innerHTML = `
-      <div class="page-head-tet">
-        <div>
-          <h1 class="page-h1" aria-label="Booking">${revealChars('Booking')}</h1>
-          <div id="bkReadout" class="text-xs ink-muted tabular-nums" style="margin-top:4px">${revealLine(`<strong class="text-gold">${list.length} lượt</strong> · ${live_.reduce((s, b) => s + b.guests, 0)} khách`)}</div>
+      <div class="bk-hero-banner">
+        <div class="bk-hero-left">
+          <div class="bk-hero-crest" aria-hidden="true">${ic('calendar')}</div>
+          <div class="bk-hero-copy">
+            <h1 class="page-h1 bk-hero-h1" aria-label="Booking">${revealChars('Booking')}</h1>
+            <div id="bkReadout" class="bk-kpi-strip tabular-nums">${buildSummaryChips(list)}</div>
+          </div>
         </div>
-        <div class="pill-track" data-pill-group="bkRange">
+        <div class="pill-track bk-range-track" data-pill-group="bkRange">
           ${[['homnay', 'Hôm nay'], ['ngaymai', 'Ngày mai'], ['tuan', '7 ngày tới'], ['tuy', 'Tùy chọn']].map(([k, l]) => `<button type="button" data-r="${k}" data-pill-active="${bkRange === k}" class="pill-btn ${bkRange === k ? 'on' : ''}">${l}</button>`).join('')}
         </div>
       </div>
@@ -1718,17 +1739,22 @@ async function booking(el, mySeq = routeSeq, signal) {
         <div class="flex-row"><label for="bkF2" style="margin:0">Đến ngày</label>${dateWrapHtml(`<input type="date" id="bkF2" value="${curTo}">`, true)}</div>
       </div>` : ''}
 
-      <div class="panel-flat toolbar-tet stagger-item" style="flex-direction:column;align-items:stretch;gap:12px;">
-        <div class="flex-row">
+      <div class="panel-flat toolbar-tet bk-toolbar-royal stagger-item">
+        <div class="bk-toolbar-top">
           <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="bkSearchInput" type="search" value="${esc(bkSearch)}" placeholder="Tìm tên, SĐT..."></div>
           ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
           <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
-        <div class="bk-slider-row">
-          <span class="text-xs fw-bold ink-muted" style="white-space:nowrap">Khách tối thiểu:</span>
-          <div class="keng-slider-wrap" style="--pct:${Math.round(((bkMinGuests - 1) / 14) * 100)}%;">
-            <span id="bkMinBubble" class="slider-bubble">${bkMinGuests <= 1 ? 'Tất cả' : `≥ ${bkMinGuests} khách`}</span>
+        <div class="bk-slider-bar">
+          <div class="bk-slider-meta">
+            <span class="bk-slider-lbl">Khách tối thiểu</span>
+            <span id="bkMinBubble" class="bk-min-val-badge tabular-nums">${bkMinGuests <= 1 ? 'Tất cả' : `≥ ${bkMinGuests} khách`}</span>
+          </div>
+          <div class="bk-slider-track-wrap" style="--pct:${Math.round(((bkMinGuests - 1) / 14) * 100)}%;">
             <input id="bkMinSlider" type="range" min="1" max="15" step="1" value="${bkMinGuests}" class="keng-slider" aria-label="Khách tối thiểu">
+          </div>
+          <div class="bk-guest-presets" role="group" aria-label="Chọn nhanh số khách">
+            ${presetVals.map(([n, l]) => `<button type="button" class="bk-preset-btn ${bkMinGuests === n ? 'on' : ''}" data-gpreset="${n}">${l}</button>`).join('')}
           </div>
         </div>
       </div>
@@ -1755,14 +1781,20 @@ async function booking(el, mySeq = routeSeq, signal) {
     });
     $('#bkSearchInput', el).oninput = e => { bkSearch = e.target.value; updateInPlace(); };
     const sl = $('#bkMinSlider', el), bb = $('#bkMinBubble', el);
-    sl.oninput = () => {
-      bkMinGuests = Number(sl.value);
+    const syncMinGuestsUi = val => {
+      bkMinGuests = Number(val);
+      sl.value = String(bkMinGuests);
       const pct = Math.round(((bkMinGuests - 1) / 14) * 100);
       sl.style.setProperty('--pct', pct + '%');
       sl.parentElement.style.setProperty('--pct', pct + '%');
       bb.textContent = bkMinGuests <= 1 ? 'Tất cả' : `≥ ${bkMinGuests} khách`;
-      updateInPlace();
+      $$('[data-gpreset]', el).forEach(btn => btn.classList.toggle('on', Number(btn.dataset.gpreset) === bkMinGuests));
     };
+    sl.oninput = () => { syncMinGuestsUi(sl.value); updateInPlace(); };
+    $$('[data-gpreset]', el).forEach(btn => btn.onclick = () => {
+      syncMinGuestsUi(btn.dataset.gpreset);
+      withFlip('.bk-timeline-row', updateInPlace, el);
+    });
     wireListAndFilter();
     animateView(el, { quiet: !firstPaint, routeId: 'booking' });
     firstPaint = false;
