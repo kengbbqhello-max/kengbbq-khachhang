@@ -306,7 +306,7 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
 
   const seed = () => {
     lanterns.length = 0; embers.length = 0; petals.length = 0;
-    const isBal = curLevel === 'balanced' || COARSE();
+    const isBal = curLevel === 'balanced';
     const lCount = mode === 'login' ? (isBal ? 5 : 10) : (isBal ? 4 : 8);
     const eCount = mode === 'login' ? (isBal ? 12 : 24) : (isBal ? 10 : 20);
     const pCount = isBal ? 10 : 20;

@@ -27,13 +27,12 @@ export function getTetPrefs() {
       try { localStorage.setItem(PREF_KEY, JSON.stringify(merged)); } catch {}
     }
     if (!merged.fxLevel) {
-      merged.fxLevel = raw && raw.ambientFxEnabled === false ? 'balanced' : (COARSE() ? 'balanced' : 'cinema');
+      merged.fxLevel = raw && raw.ambientFxEnabled === false ? 'balanced' : 'cinema';
     }
     merged.ambientFxEnabled = merged.fxLevel === 'cinema';
     return merged;
   } catch {
-    const lvl = COARSE() ? 'balanced' : 'cinema';
-    return { ...DEFAULT_PREFS, fxLevel: lvl, ambientFxEnabled: lvl === 'cinema' };
+    return { ...DEFAULT_PREFS, fxLevel: 'cinema', ambientFxEnabled: true };
   }
 }
 
@@ -439,7 +438,7 @@ export function syncMaiPetals(intensity) {
     return;
   }
   const isSmall = COARSE() || window.innerWidth < 768;
-  const maxP = isSmall ? 20 : 46;
+  const maxP = isSmall ? 34 : 46;
   const count = Math.max(10, Math.min(maxP, Math.round(maxP * (0.24 + 0.76 * (pct / 100)))));
   const out = [];
   for (let i = 0; i < count; i++) {

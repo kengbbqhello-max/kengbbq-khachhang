@@ -843,7 +843,7 @@ function heroPureSvgScene() {
 
   return `<div class="hero-scene" aria-hidden="true">
     <!-- Harvest Full Moon + Dong Son Halo + Clouds + Imperial Year Ribbon -->
-    <div class="papercut-layer" data-depth="0.55" style="position:absolute;top:18px;right:78px;width:232px;height:232px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+    <div class="papercut-layer hero-moon-layer" data-depth="0.55" style="position:absolute;top:18px;right:78px;width:232px;height:232px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
       <span style="position:absolute;width:214px;height:214px;border-radius:9999px;background:radial-gradient(circle,rgba(255,248,214,0.72) 0%,rgba(242,190,82,0.28) 44%,transparent 74%);"></span>
       <svg class="dongson-spin-med" style="position:absolute;width:232px;height:232px;opacity:0.82;" viewBox="0 0 200 200" fill="none">
         <circle cx="100" cy="100" r="95" stroke="#FCE9B8" stroke-opacity="0.7" stroke-width="0.9" stroke-dasharray="3 5"/>
@@ -860,7 +860,7 @@ function heroPureSvgScene() {
     </div>
 
     <!-- 3-Tier Traditional Royal Lacquer Pagoda & Silk Water Reflections (shifted cleanly left of 3D Lion!) -->
-    <svg class="papercut-layer card-media-zoom" data-depth="0.75" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:172px;" viewBox="0 0 500 172" preserveAspectRatio="none">
+    <svg class="papercut-layer hero-pagoda-layer card-media-zoom" data-depth="0.75" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:172px;" viewBox="0 0 500 172" preserveAspectRatio="none">
       <defs>
         <radialGradient id="tetPagG" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#FFF0A8" stop-opacity="0.95"/><stop offset="55%" stop-color="#F5A623" stop-opacity="0.58"/><stop offset="100%" stop-color="#F5A623" stop-opacity="0"/></radialGradient>
         <linearGradient id="tetRoofG" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#9A1722"/><stop offset="100%" stop-color="#3E060B"/></linearGradient>
@@ -894,7 +894,7 @@ function heroPureSvgScene() {
     </svg>
 
     <!-- Lush Sweeping Golden Hoa Mai & Hoa Dao Spring Branch -->
-    <div class="papercut-layer card-media-zoom" data-depth="1.1" style="position:absolute;top:-4px;right:0;">
+    <div class="papercut-layer hero-branch-layer card-media-zoom" data-depth="1.1" style="position:absolute;top:-4px;right:0;">
       <svg width="310" height="176" viewBox="0 0 310 176" style="overflow:visible">
         <defs><radialGradient id="hMaiG" cx="34%" cy="28%" r="72%"><stop offset="0%" stop-color="#FFFCE6"/><stop offset="44%" stop-color="#FDE078"/><stop offset="100%" stop-color="#D18E1E"/></radialGradient></defs>
         <g class="branch-sway">
@@ -913,7 +913,7 @@ function heroPureSvgScene() {
     </div>
 
     <!-- Primary Verlet-Physics 3D Ribbed Hoi An Silk Lantern (y=34..94 bodyH=60 exact) -->
-    <div class="papercut-layer" data-depth="1.95" style="position:absolute;top:0;right:14px;">
+    <div class="papercut-layer hero-lantern-main" data-depth="1.95" style="position:absolute;top:0;right:14px;">
       <svg width="112" height="162" viewBox="0 0 112 162" style="overflow:visible">
         <defs>
           <radialGradient id="tetLanC" cx="44%" cy="38%" r="60%"><stop offset="0%" stop-color="#FFFFF2"/><stop offset="28%" stop-color="#FFE174"/><stop offset="68%" stop-color="#DF282D"/><stop offset="100%" stop-color="#6B0710"/></radialGradient>
@@ -937,7 +937,7 @@ function heroPureSvgScene() {
     </div>
 
     <!-- Secondary Swaying 3D Silk Lantern -->
-    <div class="papercut-layer" data-depth="1.45" style="position:absolute;top:0;right:218px;opacity:0.92;">
+    <div class="papercut-layer hero-lantern-sub" data-depth="1.45" style="position:absolute;top:0;right:218px;opacity:0.92;">
       <svg width="64" height="96" viewBox="0 0 64 96" style="overflow:visible">
         <g class="lantern-swing" style="transform-origin:32px 0px;">
           <circle cx="32" cy="40" r="28" fill="url(#tetLanH)" class="lantern-glow"/>
@@ -2483,12 +2483,13 @@ async function boot() {
     <path d="M16 218 Q84 202 152 216 T238 206" stroke="#FDE078" stroke-opacity="0.24" stroke-width="1.1"/>
   </svg>`;
   const sideLantern = `<div id="sidebarLanternWrap" class="side-lantern" aria-hidden="true"><svg width="42" height="72" viewBox="0 0 44 74" style="overflow:visible"><defs><radialGradient id="sbLG" cx="44%" cy="38%" r="60%"><stop offset="0%" stop-color="#FFFFF2"/><stop offset="30%" stop-color="#FFE174"/><stop offset="68%" stop-color="#DF2A2E"/><stop offset="100%" stop-color="#6B0710"/></radialGradient><radialGradient id="sbLH" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFDA78" stop-opacity="0.68"/><stop offset="100%" stop-color="#FFDA78" stop-opacity="0"/></radialGradient><linearGradient id="sbCap" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#A66712"/><stop offset="50%" stop-color="#FFF5C4"/><stop offset="100%" stop-color="#8A520A"/></linearGradient></defs><g id="sidebarLanternGroup" style="transform-origin:22px 0px;"><path id="sidebarVerletCord" d="M 22 0 L 22 14" fill="none" stroke="#FDE078" stroke-width="1.5" stroke-linecap="round"/><g id="sidebarVerletLantern"><circle cx="22" cy="29" r="24" fill="url(#sbLH)" class="lantern-glow"/><rect x="15" y="13" width="14" height="3.2" rx="1.2" fill="url(#sbCap)"/><ellipse cx="22" cy="29" rx="10.5" ry="13.2" fill="url(#sbLG)" stroke="#FFF3BE" stroke-opacity="0.78" stroke-width="0.9"/><path d="M17.5 16.5c-3 7.5-3 17.5 0 25M26.5 16.5c3 7.5 3 17.5 0 25M22 16v26" fill="none" stroke="#FFF6CC" stroke-opacity="0.45" stroke-width="0.8"/><ellipse cx="18.2" cy="24" rx="2.8" ry="4.5" transform="rotate(-14 18.2 24)" fill="#FFFFFF" opacity="0.28"/><rect x="16" y="41.5" width="12" height="3" rx="1.1" fill="url(#sbCap)"/><circle cx="22" cy="46.2" r="2" fill="url(#sbCap)"/></g><path id="sidebarVerletTassel" d="M 22 44 L 22 62" fill="none" stroke="#E02D35" stroke-width="2.1" stroke-linecap="round"/></g></svg></div>`;
+  const topbarLantern = `<span class="topbar-lantern" aria-hidden="true"><svg width="26" height="44" viewBox="0 0 44 74" style="overflow:visible"><defs><radialGradient id="tbLG" cx="44%" cy="38%" r="60%"><stop offset="0%" stop-color="#FFFFF2"/><stop offset="32%" stop-color="#FFE174"/><stop offset="70%" stop-color="#DF2A2E"/><stop offset="100%" stop-color="#6B0710"/></radialGradient><linearGradient id="tbCap" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#A66712"/><stop offset="50%" stop-color="#FFF5C4"/><stop offset="100%" stop-color="#8A520A"/></linearGradient></defs><line x1="22" y1="0" x2="22" y2="14" stroke="#FDE078" stroke-width="1.8"/><rect x="15" y="13" width="14" height="3.2" rx="1.2" fill="url(#tbCap)"/><ellipse cx="22" cy="29" rx="10.5" ry="13.2" fill="url(#tbLG)" stroke="#FFF3BE" stroke-opacity="0.82" stroke-width="1"/><path d="M17.5 16.5c-3 7.5-3 17.5 0 25M26.5 16.5c3 7.5 3 17.5 0 25M22 16v26" fill="none" stroke="#FFF6CC" stroke-opacity="0.48" stroke-width="0.9"/><rect x="16" y="41.5" width="12" height="3" rx="1.1" fill="url(#tbCap)"/><circle cx="22" cy="46.2" r="2" fill="url(#tbCap)"/><line x1="22" y1="48" x2="22" y2="64" stroke="#E02D35" stroke-width="2.2" stroke-linecap="round"/></svg></span>`;
   const fabBtn = `<button type="button" class="fab-3d-add" data-add-bk aria-label="Thêm booking">${ic('plus')}</button>`;
 
   document.body.className = 'has-side' + (limited() ? ' limited' : '');
   document.body.innerHTML = `
     <aside class="side">${sideOrn}${sideLantern}<div class="side-head">${brand}<div class="side-badge">${MAI_ICON()}<span>Đêm Nướng Sum Vầy</span></div></div><div class="side-nav-wrap"><nav aria-label="Điều hướng chính"><span id="sidebarNavRail" aria-hidden="true"></span>${items.map(sideLink).join('')}</nav></div><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>${ic('key')}<span>Đổi MK</span></button><button class="sm" data-logout>${ic('logout')}<span>Đăng xuất</span></button></div></div></aside>
-    <header class="topbar">${brand}<div class="top-act">${noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button>` : ''}<button class="icon-btn" data-logout aria-label="Đăng xuất">${ic('logout')}</button>${!noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button><a class="icon-btn" href="#/cai-dat" data-gear aria-label="Cài đặt">${ic('gear')}</a>` : ''}</div></header>
+    <header class="topbar">${brand}${topbarLantern}<div class="top-act">${noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button>` : ''}<button class="icon-btn" data-logout aria-label="Đăng xuất">${ic('logout')}</button>${!noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button><a class="icon-btn" href="#/cai-dat" data-gear aria-label="Cài đặt">${ic('gear')}</a>` : ''}</div></header>
     <div id="branchBar" class="branch-bar"></div>
     <main id="view" aria-live="polite"></main>
     <nav class="tabbar" aria-label="Menu nhanh">${tabs.slice(0, tabMid).map(tabLink).join('')}${fabBtn}${tabs.slice(tabMid).map(tabLink).join('')}</nav>`;
