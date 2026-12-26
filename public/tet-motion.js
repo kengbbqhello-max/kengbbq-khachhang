@@ -622,34 +622,167 @@ let curtainTimerOpen = 0, curtainTimerDone = 0, curtainActiveUntil = 0;
 function buildCurtainEl() {
   let c = document.getElementById('openingCurtain');
   if (c) return c;
+  const cornerSvg = `<svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="M2 42V10C2 5.6 5.6 2 10 2H42" stroke="currentColor" stroke-width="1.6"/><path d="M8 38V14C8 10.7 10.7 8 14 8H38" stroke="currentColor" stroke-width="1" opacity="0.65"/><path d="M14 22V14H22" stroke="currentColor" stroke-width="1.2" opacity="0.85"/><circle cx="14" cy="14" r="2.2" fill="currentColor"/></svg>`;
+  const lanternSvg = (gradId) => `
+    <svg class="curtain-lantern-svg" viewBox="0 0 64 118" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="${gradId}" cx="45%" cy="42%" r="58%">
+          <stop offset="0%" stop-color="#FFF4BE"/>
+          <stop offset="32%" stop-color="#F6A23C"/>
+          <stop offset="72%" stop-color="#C21C25"/>
+          <stop offset="100%" stop-color="#5E080E"/>
+        </radialGradient>
+        <linearGradient id="${gradId}g" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#A8741E"/>
+          <stop offset="50%" stop-color="#FFF0B8"/>
+          <stop offset="100%" stop-color="#9A6616"/>
+        </linearGradient>
+      </defs>
+      <line x1="32" y1="0" x2="32" y2="20" stroke="#E8BE67" stroke-width="1.4"/>
+      <circle cx="32" cy="18" r="3.2" fill="#FCE9B8" stroke="#9A6616" stroke-width="0.8"/>
+      <rect x="21" y="21" width="22" height="5.5" rx="2.2" fill="url(#${gradId}g)"/>
+      <path d="M18 26.5 C8 38, 8 66, 18 77.5 L46 77.5 C56 66, 56 38, 46 26.5 Z" fill="url(#${gradId})" stroke="#F5D07A" stroke-width="1.3"/>
+      <path d="M24 26.5 C18 40, 18 64, 24 77.5 M40 26.5 C46 40, 46 64, 40 77.5 M32 26.5 L32 77.5" stroke="#FCE9B8" stroke-width="0.85" opacity="0.55"/>
+      <circle cx="32" cy="52" r="9.5" fill="rgba(255,244,190,0.16)" stroke="#FCE9B8" stroke-width="0.9" opacity="0.8"/>
+      <path d="M32 45.5 L34.2 50 L39 52 L34.2 54 L32 58.5 L29.8 54 L25 52 L29.8 50 Z" fill="#FFF3C4" opacity="0.92"/>
+      <rect x="21" y="77.5" width="22" height="5.5" rx="2.2" fill="url(#${gradId}g)"/>
+      <circle cx="32" cy="86" r="2.8" fill="#E8BE67"/>
+      <path d="M32 88.5 L32 114 M29 89 L27.5 111 M35 89 L36.5 111" stroke="#E63946" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M30.5 89 L30 112 M33.5 89 L34 112" stroke="#F5CA6B" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/>
+    </svg>`;
+  const maiBranchSvg = `
+    <svg class="curtain-branch-svg" viewBox="0 0 220 150" fill="none" aria-hidden="true">
+      <path d="M-8 14 C36 22, 74 44, 118 52 C148 58, 174 46, 206 34" stroke="#7A4C24" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M56 32 C76 16, 102 10, 128 16" stroke="#7A4C24" stroke-width="2" stroke-linecap="round"/>
+      <path d="M96 48 C114 68, 134 84, 162 88" stroke="#7A4C24" stroke-width="1.8" stroke-linecap="round"/>
+      <g fill="#F8CD5C" stroke="#FFF2B8" stroke-width="0.6">
+        <g transform="translate(46 28) scale(1.05)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#B81D24" stroke="none"/></g>
+        <g transform="translate(114 16) scale(0.85)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#B81D24" stroke="none"/></g>
+        <g transform="translate(118 53) scale(1.15)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#B81D24" stroke="none"/></g>
+        <g transform="translate(158 86) scale(0.9)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#B81D24" stroke="none"/></g>
+        <g transform="translate(196 37) scale(0.75)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#B81D24" stroke="none"/></g>
+      </g>
+      <circle cx="80" cy="24" r="3.4" fill="#FCE588"/><circle cx="144" cy="48" r="3" fill="#FCE588"/><circle cx="132" cy="76" r="2.8" fill="#F29F3D"/>
+    </svg>`;
+  const daoBranchSvg = `
+    <svg class="curtain-branch-svg" viewBox="0 0 220 150" fill="none" aria-hidden="true">
+      <path d="M228 14 C184 22, 146 44, 102 52 C72 58, 46 46, 14 34" stroke="#6E3F28" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M164 32 C144 16, 118 10, 92 16" stroke="#6E3F28" stroke-width="2" stroke-linecap="round"/>
+      <path d="M124 48 C106 68, 86 84, 58 88" stroke="#6E3F28" stroke-width="1.8" stroke-linecap="round"/>
+      <g fill="#F8A8BC" stroke="#FFE6ED" stroke-width="0.6">
+        <g transform="translate(174 28) scale(1.05)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#F6C84C" stroke="none"/></g>
+        <g transform="translate(106 16) scale(0.85)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#F6C84C" stroke="none"/></g>
+        <g transform="translate(102 53) scale(1.15)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#F6C84C" stroke="none"/></g>
+        <g transform="translate(62 86) scale(0.9)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#F6C84C" stroke="none"/></g>
+        <g transform="translate(24 37) scale(0.75)"><circle cx="0" cy="-7" r="5"/><circle cx="6.6" cy="-2.2" r="5"/><circle cx="4.1" cy="5.7" r="5"/><circle cx="-4.1" cy="5.7" r="5"/><circle cx="-6.6" cy="-2.2" r="5"/><circle cx="0" cy="0" r="3" fill="#F6C84C" stroke="none"/></g>
+      </g>
+      <circle cx="140" cy="24" r="3.4" fill="#FFD1DC"/><circle cx="76" cy="48" r="3" fill="#FFD1DC"/><circle cx="88" cy="76" r="2.8" fill="#F288A4"/>
+    </svg>`;
   c = document.createElement('div');
   c.id = 'openingCurtain';
   c.innerHTML = `
-    <div class="curtain-door curtain-left"></div>
-    <div class="curtain-door curtain-right"></div>
+    <div class="curtain-door curtain-left">
+      <div class="curtain-frame">
+        <span class="curtain-corner tl">${cornerSvg}</span>
+        <span class="curtain-corner tr">${cornerSvg}</span>
+        <span class="curtain-corner bl">${cornerSvg}</span>
+        <span class="curtain-corner br">${cornerSvg}</span>
+      </div>
+      <div class="curtain-branch curtain-branch-l" aria-hidden="true">${maiBranchSvg}</div>
+      <div class="curtain-lantern curtain-lantern-l" aria-hidden="true">${lanternSvg('clL')}</div>
+      <div class="curtain-couplet curtain-couplet-l font-calligraphy" aria-hidden="true">
+        <span class="curtain-couplet-cap"></span>
+        <span class="curtain-couplet-text"><span>Khai</span><span>Xuân</span><span>Đắc</span><span>Lộc</span></span>
+        <span class="curtain-couplet-cap"></span>
+      </div>
+      <div class="curtain-knocker curtain-knocker-l" aria-hidden="true"></div>
+    </div>
+    <div class="curtain-door curtain-right">
+      <div class="curtain-frame">
+        <span class="curtain-corner tl">${cornerSvg}</span>
+        <span class="curtain-corner tr">${cornerSvg}</span>
+        <span class="curtain-corner bl">${cornerSvg}</span>
+        <span class="curtain-corner br">${cornerSvg}</span>
+      </div>
+      <div class="curtain-branch curtain-branch-r" aria-hidden="true">${daoBranchSvg}</div>
+      <div class="curtain-lantern curtain-lantern-r" aria-hidden="true">${lanternSvg('clR')}</div>
+      <div class="curtain-couplet curtain-couplet-r font-calligraphy" aria-hidden="true">
+        <span class="curtain-couplet-cap"></span>
+        <span class="curtain-couplet-text"><span>Sum</span><span>Vầy</span><span>Phát</span><span>Tài</span></span>
+        <span class="curtain-couplet-cap"></span>
+      </div>
+      <div class="curtain-knocker curtain-knocker-r" aria-hidden="true"></div>
+    </div>
     <div class="curtain-seam-glow"></div>
     <div class="curtain-center">
-      <div class="curtain-gong">
-        <span class="curtain-ring"></span>
-        <span class="curtain-ring ring-2"></span>
-        <svg class="dongson-spin-slow" width="92" height="92" viewBox="0 0 100 100" fill="none" style="position:absolute;opacity:0.45;">
-          <circle cx="50" cy="50" r="46" stroke="#380509" stroke-width="1" stroke-dasharray="3 4"/>
-          <circle cx="50" cy="50" r="39" stroke="#5B0A12" stroke-width="0.9"/>
-          <path d="M50 4 L52 10 L50 14 L48 10 Z M50 96 L52 90 L50 86 L48 90 Z M4 50 L10 52 L14 50 L10 48 Z M96 50 L90 52 L86 50 L90 48 Z" fill="#5B0A12"/>
+      <div class="curtain-spotlight" aria-hidden="true"></div>
+      <div class="curtain-crest-wrap">
+        <svg class="curtain-astrolabe dongson-spin-slow" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+          <circle cx="90" cy="90" r="84" stroke="rgba(232,190,103,0.34)" stroke-width="1" stroke-dasharray="2 5"/>
+          <circle cx="90" cy="90" r="76" stroke="rgba(252,233,184,0.48)" stroke-width="1"/>
+          <circle cx="90" cy="90" r="68" stroke="rgba(232,190,103,0.22)" stroke-width="0.9" stroke-dasharray="6 4"/>
+          <g fill="#FCE9B8" opacity="0.88">
+            <path d="M90 2 L93 12 L90 16 L87 12 Z"/>
+            <path d="M90 178 L93 168 L90 164 L87 168 Z"/>
+            <path d="M2 90 L12 93 L16 90 L12 87 Z"/>
+            <path d="M178 90 L168 93 L164 90 L168 87 Z"/>
+          </g>
+          <g fill="#E8BE67" opacity="0.58">
+            <circle cx="31" cy="31" r="2.2"/><circle cx="149" cy="31" r="2.2"/>
+            <circle cx="31" cy="149" r="2.2"/><circle cx="149" cy="149" r="2.2"/>
+          </g>
         </svg>
-        <img src="/favicon.svg" alt="Kẻng BBQ" class="curtain-logo-img">
+        <div class="curtain-gong">
+          <span class="curtain-ring"></span>
+          <span class="curtain-ring ring-2"></span>
+          <svg class="dongson-spin-slow" width="98" height="98" viewBox="0 0 100 100" fill="none" style="position:absolute;opacity:0.42;" aria-hidden="true">
+            <circle cx="50" cy="50" r="46" stroke="#380509" stroke-width="1" stroke-dasharray="3 4"/>
+            <circle cx="50" cy="50" r="39" stroke="#5B0A12" stroke-width="0.9"/>
+          </svg>
+          <img src="/favicon.svg" alt="Kẻng BBQ" class="curtain-logo-img">
+        </div>
       </div>
-      <div>
-        <div class="font-calligraphy" style="font-size:38px;font-weight:700;color:#FCE9B8;letter-spacing:0.04em;line-height:1.12;text-shadow:0 4px 18px rgba(0,0,0,0.65);">Kẻng BBQ</div>
-        <div class="font-calligraphy" style="font-size:15px;color:rgba(252,233,184,0.92);letter-spacing:0.04em;margin-top:6px;">Đêm Nướng Sum Vầy · Xuân Bính Ngọ</div>
+      <div class="curtain-title-block">
+        <div class="curtain-year-pill">
+          <span class="curtain-year-line"></span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <g fill="#FCE48A"><circle cx="12" cy="6" r="3.4"/><circle cx="17.7" cy="10.1" r="3.4"/><circle cx="15.5" cy="16.9" r="3.4"/><circle cx="8.5" cy="16.9" r="3.4"/><circle cx="6.3" cy="10.1" r="3.4"/></g>
+            <circle cx="12" cy="12" r="2.4" fill="#B81D24"/>
+          </svg>
+          <span>XUÂN BÍNH NGỌ · 2026</span>
+          <span class="curtain-year-line"></span>
+        </div>
+        <div class="curtain-brand-title font-calligraphy">Kẻng BBQ</div>
+        <div class="curtain-brand-sub font-calligraphy">
+          <span class="curtain-sub-gem">◆</span>
+          <span>Đêm Nướng Sum Vầy</span>
+          <span class="curtain-sub-gem">◆</span>
+        </div>
       </div>
-      <button type="button" class="curtain-skip" id="curtainSkipBtn">Vào trang</button>
+      <div class="curtain-cta-wrap">
+        <button type="button" class="curtain-skip curtain-enter-btn" id="curtainSkipBtn">
+          <span class="curtain-btn-sheen" aria-hidden="true"></span>
+          <span class="curtain-btn-ornament" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2.5 L14.4 9.6 L21.5 12 L14.4 14.4 L12 21.5 L9.6 14.4 L2.5 12 L9.6 9.6 Z" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="curtain-btn-label font-calligraphy">Vào trang</span>
+          <span class="curtain-btn-arrow" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+            </svg>
+          </span>
+        </button>
+        <div class="curtain-await-hint font-calligraphy" aria-hidden="true">Chạm để khai xuân · Bùng tiếng pháo hoa</div>
+      </div>
     </div>`;
   document.body.appendChild(c);
   c.querySelector('#curtainSkipBtn').onclick = () => dismissCurtain();
   return c;
 }
 let curtainAwaitCleanup = null;
+let curtainAwaitAbort = null;
 function dismissCurtain() {
   const c = document.getElementById('openingCurtain');
   if (!c) return;
@@ -666,6 +799,7 @@ function dismissCurtain() {
 // Bare F5: browser blocks audio until a gesture. Hold the grand show on the closed doors
 // (silent teaser sparks + pulsing "Vào trang"), then fire sound + show together on first tap.
 function awaitCurtainGesture(c) {
+  if (curtainAwaitAbort) curtainAwaitAbort();
   c.classList.add('curtain-await');
   curtainActiveUntil = Date.now() + 60000;
   SoundFX.warm();
@@ -677,23 +811,29 @@ function awaitCurtainGesture(c) {
     if (Math.random() < 0.5) FW.rocket(x, y, { silent: true }); else FW.burst(x, y, 0.55);
   }, 1500);
   let done = false;
-  const go = () => {
-    if (done) return; done = true;
+  const detach = () => {
     clearInterval(teaser);
     c.removeEventListener('pointerdown', go, true);
     window.removeEventListener('keydown', go, true);
     curtainAwaitCleanup = null;
+    curtainAwaitAbort = null;
     c.classList.remove('curtain-await');
+  };
+  const go = () => {
+    if (done) return; done = true;
+    detach();
     c.dataset.gestureAt = String(Date.now());
     runCurtainShow(c, true);
   };
   curtainAwaitCleanup = go;
+  curtainAwaitAbort = () => { if (done) return; done = true; detach(); };
   c.addEventListener('pointerdown', go, true);
   window.addEventListener('keydown', go, true);
 }
 export function replayOpeningCurtain(fromLoad = false) {
   if (REDUCED()) return;
   const c = buildCurtainEl();
+  if (curtainAwaitAbort) curtainAwaitAbort();
   clearTimeout(curtainTimerOpen);
   clearTimeout(curtainTimerDone);
   c.classList.remove('curtain-done', 'is-opening');

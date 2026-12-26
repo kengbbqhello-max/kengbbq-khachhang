@@ -348,84 +348,327 @@ body.auth #maiLayer { z-index: 98; }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23FAA9BF' stop-opacity='.34'/%3E%3Cstop offset='1' stop-color='%23FAA9BF' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='14' cy='14' r='13' fill='url(%23g)'/%3E%3Cpath d='M14 5C15.8 3.5 20.2 7.8 20 14.2 19.8 18.8 16.4 22.1 14 23.4 11.6 22.1 8.2 18.8 8 14.2 7.8 7.8 12.2 3.5 14 5Z' fill='%23FAA9BF'/%3E%3Cpath d='M14 7.6C16.3 10.4 16.7 15.2 14 19.6 11.3 15.2 11.7 10.4 14 7.6Z' fill='%23FFE3EC' opacity='0.7'/%3E%3C/svg%3E");
 }
 
-/* ---------- #01 Ceremonial Engraved Lacquer Doors ---------- */
+/* ---------- #01 Ceremonial Engraved Lacquer Doors (Sơn Mài Hoàng Kim) ---------- */
 #openingCurtain {
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
   overflow: hidden; background: transparent; pointer-events: auto;
 }
 #openingCurtain.curtain-done { display: none; pointer-events: none; }
 .curtain-door {
-  position: absolute; top: 0; bottom: 0; width: 50.2%; will-change: transform;
+  position: absolute; top: 0; bottom: 0; width: 50.25%; will-change: transform;
+  overflow: hidden;
   background:
-    radial-gradient(520px 380px at 50% 50%, rgba(168, 22, 32, 0.42), transparent 72%),
-    linear-gradient(180deg, #240B0D 0%, #140607 52%, #0A0304 100%);
-  transition: transform 0.88s cubic-bezier(0.76, 0, 0.24, 1);
+    radial-gradient(620px 440px at 50% 48%, rgba(176, 22, 32, 0.48), transparent 72%),
+    radial-gradient(380px 320px at 50% 18%, rgba(232, 190, 103, 0.12), transparent 70%),
+    linear-gradient(180deg, #2B090C 0%, #170507 52%, #0B0203 100%);
+  transition: transform 0.92s cubic-bezier(0.76, 0, 0.24, 1);
 }
-.curtain-door::before {
-  content: ""; position: absolute; inset: 18px; pointer-events: none;
-  border: 1px solid rgba(232, 190, 103, 0.28); border-radius: 8px;
-  box-shadow: inset 0 0 0 5px rgba(232, 190, 103, 0.05);
+/* Imperial carved brocade lattice texture (baked data-URI, 0 JS) */
+.curtain-door::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.16;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23E8BE67' stroke-width='0.7'%3E%3Ccircle cx='32' cy='32' r='22'/%3E%3Ccircle cx='0' cy='0' r='22'/%3E%3Ccircle cx='64' cy='0' r='22'/%3E%3Ccircle cx='0' cy='64' r='22'/%3E%3Ccircle cx='64' cy='64' r='22'/%3E%3Cpath d='M32 6 L36 32 L32 58 L28 32 Z M6 32 L32 36 L58 32 L32 28 Z' opacity='0.45'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
 }
-.curtain-left { left: 0; border-right: 1.5px solid rgba(232, 190, 103, 0.86); box-shadow: 16px 0 48px rgba(0, 0, 0, 0.9); }
-.curtain-right { right: 0; border-left: 1.5px solid rgba(232, 190, 103, 0.86); box-shadow: -16px 0 48px rgba(0, 0, 0, 0.9); }
-#openingCurtain.is-opening .curtain-left { transform: translate3d(-102%, 0, 0); }
-#openingCurtain.is-opening .curtain-right { transform: translate3d(102%, 0, 0); }
+.curtain-left {
+  left: 0; border-right: 1.5px solid rgba(232, 190, 103, 0.9);
+  box-shadow: inset -18px 0 42px rgba(0, 0, 0, 0.55), 16px 0 48px rgba(0, 0, 0, 0.92);
+}
+.curtain-right {
+  right: 0; border-left: 1.5px solid rgba(232, 190, 103, 0.9);
+  box-shadow: inset 18px 0 42px rgba(0, 0, 0, 0.55), -16px 0 48px rgba(0, 0, 0, 0.92);
+}
+#openingCurtain.is-opening .curtain-left { transform: translate3d(-103%, 0, 0); }
+#openingCurtain.is-opening .curtain-right { transform: translate3d(103%, 0, 0); }
 #openingCurtain.is-opening { pointer-events: none; }
+
+/* Ornate double-molded gold frame + 4 traditional cloud-scroll corners */
+.curtain-frame {
+  position: absolute; inset: 18px; pointer-events: none; z-index: 1;
+  border: 1px solid rgba(232, 190, 103, 0.34); border-radius: 10px;
+  box-shadow: inset 0 0 0 6px rgba(232, 190, 103, 0.045), inset 0 0 0 7px rgba(232, 190, 103, 0.16);
+}
+.curtain-corner {
+  position: absolute; width: 42px; height: 42px; color: rgba(246, 212, 134, 0.72);
+}
+.curtain-corner svg { width: 100%; height: 100%; display: block; }
+.curtain-corner.tl { top: 8px; left: 8px; }
+.curtain-corner.tr { top: 8px; right: 8px; transform: scaleX(-1); }
+.curtain-corner.bl { bottom: 8px; left: 8px; transform: scaleY(-1); }
+.curtain-corner.br { bottom: 8px; right: 8px; transform: scale(-1); }
+
+/* Blossoming Hoa Mai (left) & Hoa Đào (right) boughs */
+.curtain-branch {
+  position: absolute; top: 8px; width: clamp(150px, 22vw, 250px);
+  pointer-events: none; z-index: 2; opacity: 0.9;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+.curtain-branch-l { left: 8px; }
+.curtain-branch-r { right: 8px; }
+.curtain-branch-svg { width: 100%; height: auto; display: block; }
+
+/* Ceremonial Hanging Palace Lanterns (100% GPU rotate sway) */
+.curtain-lantern {
+  position: absolute; top: 14px; width: clamp(48px, 6vw, 72px);
+  pointer-events: none; z-index: 3; transform-origin: 50% 0%;
+  filter: drop-shadow(0 10px 22px rgba(236, 138, 48, 0.42));
+}
+.curtain-lantern-l { left: clamp(22px, 8vw, 118px); animation: curtainLanternSway 4.8s ease-in-out infinite; }
+.curtain-lantern-r { right: clamp(22px, 8vw, 118px); animation: curtainLanternSway 5.2s ease-in-out infinite reverse; }
+.curtain-lantern-svg { width: 100%; height: auto; display: block; }
+
+/* Royal Vertical Couplet Scrolls (desktop only) */
+.curtain-couplet {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  min-width: 66px; padding: 14px 12px; border-radius: 10px; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(122, 16, 24, 0.78) 0%, rgba(66, 6, 12, 0.88) 50%, rgba(122, 16, 24, 0.78) 100%);
+  border: 1px solid rgba(232, 190, 103, 0.52);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.58), inset 0 0 0 3px rgba(232, 190, 103, 0.1);
+}
+.curtain-couplet::before {
+  content: ""; position: absolute; bottom: 100%; left: 50%; width: 1.5px; height: 64px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, rgba(232, 190, 103, 0.72));
+}
+.curtain-couplet::after {
+  content: ""; position: absolute; top: 100%; left: 50%; width: 3px; height: 28px;
+  transform: translateX(-50%); border-radius: 0 0 99px 99px;
+  background: linear-gradient(180deg, #F5CA6B 0%, #D92632 32%, rgba(217, 38, 50, 0.18) 100%);
+}
+.curtain-couplet-l { right: clamp(215px, 21vw, 310px); }
+.curtain-couplet-r { left: clamp(215px, 21vw, 310px); }
+.curtain-couplet-cap {
+  width: 26px; height: 4px; border-radius: 99px;
+  background: linear-gradient(90deg, #9E6816, #FFF1B8, #9E6816);
+}
+.curtain-couplet-text {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 20px; font-weight: 700; line-height: 1.15; letter-spacing: 0.02em;
+  color: #FCE6A6; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+/* Engraved Half-Knocker Brass Plates along the center seam */
+.curtain-knocker {
+  position: absolute; top: 50%; width: 18px; height: 112px; transform: translateY(-50%);
+  z-index: 2; pointer-events: none;
+  border: 1.5px solid rgba(246, 212, 134, 0.58);
+  background: linear-gradient(180deg, rgba(232, 190, 103, 0.16), rgba(140, 22, 28, 0.35), rgba(232, 190, 103, 0.16));
+}
+.curtain-knocker-l { right: -1px; border-radius: 99px 0 0 99px; border-right: none; }
+.curtain-knocker-r { left: -1px; border-radius: 0 99px 99px 0; border-left: none; }
+
+/* Golden ember seam light */
 .curtain-seam-glow {
-  position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; transform: translateX(-50%); z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, rgba(252, 233, 184, 0.9) 48%, rgba(232, 190, 103, 0.95) 52%, transparent 100%);
-  box-shadow: 0 0 28px 8px rgba(232, 190, 103, 0.52);
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; transform: translateX(-50%); z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(252, 233, 184, 0.88) 46%, rgba(255, 248, 214, 1) 50%, rgba(232, 190, 103, 0.92) 54%, transparent 100%);
+  box-shadow: 0 0 32px 10px rgba(232, 190, 103, 0.48);
   transition: opacity 0.45s ease;
 }
 #openingCurtain.is-opening .curtain-seam-glow { opacity: 0; }
+
+/* Center Imperial Crest, Calligraphy Lockup & Royal CTA */
 .curtain-center {
-  position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 16px;
-  text-align: center; transition: opacity 0.34s ease, transform 0.48s cubic-bezier(0.34, 1.5, 0.64, 1);
+  position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 18px;
+  padding: 20px 24px; text-align: center;
+  transition: opacity 0.36s ease, transform 0.52s cubic-bezier(0.34, 1.45, 0.64, 1);
 }
-#openingCurtain.is-opening .curtain-center { opacity: 0; transform: scale(1.24); }
-.curtain-gong {
-  width: 112px; height: 112px; border-radius: 9999px; position: relative;
+#openingCurtain.is-opening .curtain-center { opacity: 0; transform: scale(1.22); }
+.curtain-spotlight {
+  position: absolute; width: 460px; height: 460px; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  border-radius: 9999px; pointer-events: none; z-index: -1;
+  background: radial-gradient(circle, rgba(164, 20, 30, 0.56) 0%, rgba(44, 6, 10, 0.42) 48%, transparent 74%);
+}
+.curtain-crest-wrap {
+  position: relative; width: 174px; height: 174px;
   display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 36% 30%, #FFF7D6 0%, #E8BE67 48%, #986210 100%);
+}
+.curtain-astrolabe {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.curtain-gong {
+  width: 118px; height: 118px; border-radius: 9999px; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 34% 28%, #FFF9E0 0%, #F0C66A 46%, #9A6312 100%);
   border: 2px solid #FFF7DA;
-  box-shadow: 0 0 0 10px rgba(232, 190, 103, 0.14), 0 0 58px rgba(232, 190, 103, 0.65);
+  box-shadow: 0 0 0 8px rgba(232, 190, 103, 0.16), 0 0 0 16px rgba(176, 24, 34, 0.18), 0 12px 44px rgba(0, 0, 0, 0.65), 0 0 60px rgba(232, 190, 103, 0.52);
   animation: curtainGongHit 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 .curtain-logo-img {
-  width: 78px; height: 78px; border-radius: 20px; display: block; object-fit: cover;
+  width: 82px; height: 82px; border-radius: 21px; display: block; object-fit: cover;
   position: relative; z-index: 2;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65), 0 0 0 1.5px rgba(255, 246, 208, 0.72);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.68), 0 0 0 1.5px rgba(255, 246, 208, 0.8);
 }
 .curtain-ring { position: absolute; inset: -10px; border-radius: 9999px; border: 2px solid rgba(252, 233, 184, 0.78); animation: shockwaveExpand 0.95s ease-out forwards; }
 .curtain-ring.ring-2 { animation-delay: 0.16s; }
-.curtain-skip {
-  margin-top: 6px; padding: 6px 16px; border-radius: 999px;
-  background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(232, 190, 103, 0.45);
-  color: var(--gold-hi); font-size: 12px; font-weight: 600; cursor: pointer;
+
+/* Sculpted Title Lockup */
+.curtain-title-block { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.curtain-year-pill {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: rgba(252, 233, 184, 0.92);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
 }
-/* Bare F5: doors wait for a tap so firework sound + show start together */
+.curtain-year-line {
+  width: 28px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(232, 190, 103, 0.85), transparent);
+}
+.curtain-brand-title {
+  font-size: clamp(40px, 5.4vw, 56px); font-weight: 700; line-height: 1.24; letter-spacing: 0.03em;
+  padding: 4px 12px;
+  background: linear-gradient(180deg, #FFFDF2 0%, #FCE6A2 48%, #D99B34 86%, #FCEAB9 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 5px 16px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 22px rgba(232, 190, 103, 0.26));
+}
+.curtain-brand-sub {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: clamp(16px, 2vw, 20px); color: rgba(255, 242, 208, 0.92); letter-spacing: 0.04em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.72);
+}
+.curtain-sub-gem { font-size: 9px; color: #E8BE67; opacity: 0.82; }
+
+/* Royal "Vào trang" Gate Seal CTA Button (Khánh Vàng Khai Môn) */
+.curtain-cta-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 4px; }
+.curtain-skip.curtain-enter-btn {
+  position: relative; overflow: visible; isolation: isolate;
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-width: 186px; padding: 12px 30px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(150, 20, 30, 0.92) 0%, rgba(86, 10, 16, 0.96) 100%);
+  border: 1.5px solid rgba(250, 222, 152, 0.85);
+  color: #FFF4D2; cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.45),
+    inset 0 -3px 8px rgba(34, 2, 5, 0.65),
+    0 12px 28px rgba(0, 0, 0, 0.65),
+    0 0 24px rgba(232, 190, 103, 0.28);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s ease, filter 0.25s ease;
+}
+/* Inner double-bevel hair-line */
+.curtain-skip.curtain-enter-btn::after {
+  content: ""; position: absolute; inset: 3px; border-radius: 999px; pointer-events: none;
+  border: 1px solid rgba(252, 233, 184, 0.34);
+}
+/* 100% GPU expanding gold halo (no box-shadow repaint!) */
+.curtain-skip.curtain-enter-btn::before {
+  content: ""; position: absolute; inset: -3px; border-radius: 999px; pointer-events: none; z-index: -1;
+  border: 2px solid rgba(252, 233, 184, 0.78);
+  opacity: 0; will-change: transform, opacity;
+}
+.curtain-btn-sheen {
+  position: absolute; inset: 0; border-radius: 999px; overflow: hidden; pointer-events: none;
+}
+.curtain-btn-sheen::before {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 42%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 252, 232, 0.52) 50%, transparent 100%);
+  transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  animation: curtainSheenGlide 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+.curtain-btn-ornament, .curtain-btn-arrow {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  color: #FCE49A; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.curtain-btn-label {
+  font-size: 20px; font-weight: 700; letter-spacing: 0.04em; line-height: 1;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.curtain-skip.curtain-enter-btn:hover {
+  transform: translate3d(0, -2px, 0) scale(1.04);
+  border-color: #FFF7D6; filter: brightness(1.08);
+}
+.curtain-skip.curtain-enter-btn:hover .curtain-btn-arrow { transform: translate3d(4px, 0, 0); }
+.curtain-skip.curtain-enter-btn:hover .curtain-btn-ornament { transform: rotate(45deg) scale(1.1); }
+.curtain-skip.curtain-enter-btn:active { transform: translate3d(0, 1px, 0) scale(0.96); }
+
+/* Bare F5 await-gesture state: Gleaming 24K Imperial Gold Plaque + GPU Halo */
 #openingCurtain.curtain-await { cursor: pointer; }
-#openingCurtain.curtain-await .curtain-skip {
-  padding: 9px 26px; font-size: 15px; color: #2D0408;
-  background: linear-gradient(180deg, #FFF3C8 0%, #E8BE67 55%, #B98322 100%);
-  border-color: #FFF3C8;
-  animation: curtainSkipPulse 1.6s ease-in-out infinite;
+#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn {
+  min-width: 214px; padding: 14px 34px;
+  color: #36050A;
+  background: linear-gradient(180deg, #FFF9E2 0%, #F7D47A 44%, #D49326 86%, #E8B84E 100%);
+  border-color: #FFF9E2;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 245, 0.9),
+    inset 0 -3px 7px rgba(124, 64, 8, 0.45),
+    0 14px 36px rgba(0, 0, 0, 0.72),
+    0 0 34px rgba(246, 200, 92, 0.48);
+  animation: curtainBtnFloat 2.4s ease-in-out infinite;
+}
+#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn:hover,
+#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn:active {
+  animation: none;
+}
+#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn::after {
+  border-color: rgba(112, 22, 16, 0.34);
+}
+#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn::before {
+  animation: curtainHaloPulseGpu 2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+#openingCurtain.curtain-await .curtain-btn-ornament,
+#openingCurtain.curtain-await .curtain-btn-arrow { color: #7E1018; }
+#openingCurtain.curtain-await .curtain-btn-label {
+  font-size: 22px; text-shadow: 0 1px 0 rgba(255, 250, 225, 0.72);
 }
 #openingCurtain.curtain-await .curtain-gong::after {
   content: ""; position: absolute; inset: -14px; border-radius: 9999px; pointer-events: none;
-  border: 2px solid rgba(252, 233, 184, 0.7);
-  animation: curtainGongBreath 2s ease-out infinite;
+  border: 2px solid rgba(252, 233, 184, 0.72);
+  animation: curtainGongBreath 2.2s ease-out infinite;
+  will-change: transform, opacity;
 }
-@keyframes curtainSkipPulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 190, 103, 0.55); }
-  50% { transform: scale(1.06); box-shadow: 0 0 0 12px rgba(232, 190, 103, 0); }
+.curtain-await-hint {
+  display: none; font-size: 15px; letter-spacing: 0.03em; color: rgba(252, 233, 184, 0.82);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+#openingCurtain.curtain-await .curtain-await-hint {
+  display: block; animation: curtainHintBreath 2.4s ease-in-out infinite; will-change: opacity;
+}
+
+@keyframes curtainLanternSway {
+  0%, 100% { transform: rotate(-3.2deg); }
+  50% { transform: rotate(3.2deg); }
+}
+@keyframes curtainBtnFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -3px, 0) scale(1.03); }
+}
+@keyframes curtainHaloPulseGpu {
+  0% { transform: scale(0.98); opacity: 0.85; }
+  100% { transform: scale(1.18, 1.48); opacity: 0; }
+}
+@keyframes curtainSheenGlide {
+  0%, 58% { transform: translate3d(-120%, 0, 0) skewX(-18deg); }
+  100% { transform: translate3d(420%, 0, 0) skewX(-18deg); }
 }
 @keyframes curtainGongBreath {
-  0% { transform: scale(0.92); opacity: 0.9; }
-  100% { transform: scale(1.35); opacity: 0; }
+  0% { transform: scale(0.94); opacity: 0.88; }
+  100% { transform: scale(1.36); opacity: 0; }
+}
+@keyframes curtainHintBreath {
+  0%, 100% { opacity: 0.58; }
+  50% { opacity: 0.96; }
+}
+@media (max-width: 1023px) {
+  .curtain-couplet { display: none; }
+}
+@media (max-width: 640px) {
+  .curtain-frame { inset: 10px; }
+  .curtain-corner { width: 30px; height: 30px; }
+  .curtain-branch { width: 136px; opacity: 0.78; }
+  .curtain-lantern { width: 44px; top: 10px; }
+  .curtain-lantern-l { left: 16px; }
+  .curtain-lantern-r { right: 16px; }
+  .curtain-crest-wrap { width: 148px; height: 148px; }
+  .curtain-gong { width: 102px; height: 102px; }
+  .curtain-logo-img { width: 70px; height: 70px; border-radius: 18px; }
+  .curtain-center { gap: 14px; padding: 16px; }
+  .curtain-skip.curtain-enter-btn { min-width: 174px; padding: 11px 24px; }
+  #openingCurtain.curtain-await .curtain-skip.curtain-enter-btn { min-width: 196px; padding: 12px 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #openingCurtain.curtain-await .curtain-skip, #openingCurtain.curtain-await .curtain-gong::after { animation: none; }
+  .curtain-lantern, .curtain-btn-sheen::before,
+  #openingCurtain.curtain-await .curtain-skip.curtain-enter-btn,
+  #openingCurtain.curtain-await .curtain-skip.curtain-enter-btn::before,
+  #openingCurtain.curtain-await .curtain-gong::after,
+  #openingCurtain.curtain-await .curtain-await-hint { animation: none !important; }
 }
 
 /* ---------- #19 Custom Contextual Gold Cursor Ring ---------- */
