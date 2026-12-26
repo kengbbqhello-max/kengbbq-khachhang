@@ -1625,6 +1625,11 @@ export function showTetToast(msg, isError = false, opts = null) {
     undoBtn.onclick = () => { dismiss(); opts.onUndo(); };
     el.append(undoBtn);
   }
+  el.title = 'Nhấn để đóng';
+  el.addEventListener('click', e => {
+    if (e.target.closest?.('.tet-toast-undo')) return;
+    dismiss();
+  });
   el.append(bar);
   box.appendChild(el);
   requestAnimationFrame(() => el.classList.add('is-shown'));
@@ -1776,7 +1781,7 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
         batch.forEach((el, idx) => {
           el.dataset.entered = '1';
           el.style.opacity = '';
-          waapi(el, [{ opacity: 0, transform: 'translate3d(0, 22px, 0) scale(0.98)' }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], { duration: 540, delay: curtainDelayMs + idx * 55, easing: EASE_P3 });
+          waapi(el, [{ opacity: 0, transform: 'translate3d(0, 20px, 0) scale(0.98)' }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], { duration: 420, delay: curtainDelayMs + idx * 38, easing: EASE_P3 });
         });
       }, { rootMargin: '0px 0px -4% 0px' });
     }
@@ -1790,7 +1795,7 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
         batch.forEach((el, idx) => {
           el.dataset.entered = '1';
           el.style.opacity = '';
-          waapi(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 520, delay: curtainDelayMs + idx * 55, easing: EASE_P2 });
+          waapi(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: curtainDelayMs + idx * 38, easing: EASE_P2 });
         });
       }, { rootMargin: '0px 0px -4% 0px' });
     }

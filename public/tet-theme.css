@@ -2949,9 +2949,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   background: radial-gradient(220px 150px at 90% 10%, rgba(232, 190, 103, 0.3), transparent 72%), linear-gradient(162deg, #2E1B14 0%, #140908 100%);
   border-color: rgba(252, 233, 184, 0.62); color: inherit;
 }
+.fb-kpi-grid .kpi-card.kpi-tone-crimson {
+  background: radial-gradient(220px 150px at 90% 10%, rgba(218, 42, 52, 0.42), transparent 72%), linear-gradient(162deg, #341517 0%, #1A0A0B 100%);
+  border-color: rgba(246, 206, 120, 0.36);
+}
 .fb-kpi-grid button.kpi-card.kpi-tone-crimson:hover {
-  background: radial-gradient(220px 150px at 90% 10%, rgba(198, 36, 46, 0.38), transparent 72%), linear-gradient(162deg, #331416 0%, #160909 100%);
-  border-color: rgba(252, 233, 184, 0.58); color: inherit;
+  background: radial-gradient(220px 150px at 90% 10%, rgba(226, 48, 58, 0.48), transparent 72%), linear-gradient(162deg, #3B1719 0%, #1C0B0C 100%);
+  border-color: rgba(252, 233, 184, 0.62); color: inherit;
 }
 .fb-kpi-grid .kpi-card.is-selected {
   border-color: #FFF4CC !important;
@@ -2966,7 +2970,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .fb-meter-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-size: 12.5px; }
 .fb-meter-track {
   width: 100%; height: 6px; border-radius: 999px; overflow: hidden;
-  background: rgba(12, 5, 6, 0.72); border: 1px solid rgba(240, 203, 123, 0.18);
+  background: rgba(16, 6, 8, 0.78); border: 1px solid rgba(240, 203, 123, 0.28);
 }
 .fb-meter-fill {
   display: block; height: 100%; border-radius: 999px;
@@ -3836,25 +3840,26 @@ dialog.is-submitting .modal-loading-bar::after { animation: shimmerBarGpu 1s lin
 
 /* ---------- Toast Stack with Top-Layer Popover & Shrinking Gold Progress Bar ---------- */
 #toastBox, #toastBox[popover] {
-  position: fixed; inset: auto 20px 24px auto; z-index: 120;
+  position: fixed; inset: auto auto 22px 50%; transform: translateX(-50%); z-index: 120;
   margin: 0; padding: 0; border: 0; background: transparent; overflow: visible;
-  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
-  max-width: min(380px, calc(100vw - 28px));
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+  width: max-content; max-width: min(400px, calc(100vw - 28px));
 }
 body.auth #toastBox, body.auth #toastBox[popover] {
-  inset: 20px 20px auto auto;
+  inset: 18px auto auto 50%; transform: translateX(-50%);
 }
 #toastBox[popover]:not(:popover-open) { display: none; }
 .tet-toast {
-  pointer-events: auto; position: relative; overflow: hidden;
+  pointer-events: auto; position: relative; overflow: hidden; cursor: pointer; max-width: 100%;
   padding: 10px 15px 12px; border-radius: 12px;
   background: #261413; color: var(--ink-main);
   border: 1px solid rgba(232, 190, 103, 0.48);
   box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.92);
   font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;
-  opacity: 0; transform: translate3d(24px, 0, 0) scale(0.95);
+  opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96);
   transition: transform 0.34s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.22s ease;
 }
+body.auth .tet-toast:not(.is-shown) { transform: translate3d(0, -14px, 0) scale(0.96); }
 .tet-toast.is-shown { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 .tet-toast.err { background: #3D1210; color: #FFBEB4; border-color: rgba(255, 107, 87, 0.58); }
 .tet-toast-undo {
@@ -3864,8 +3869,8 @@ body.auth #toastBox, body.auth #toastBox[popover] {
 }
 .tet-toast-undo:hover { background: rgba(232, 190, 103, 0.28); border-color: var(--gold-hi); }
 #toast {
-  position: fixed; right: 20px; bottom: 24px; left: auto; transform: none;
-  max-width: min(360px, calc(100vw - 32px));
+  position: fixed; left: 50%; right: auto; bottom: 22px; transform: translateX(-50%);
+  width: max-content; max-width: min(380px, calc(100vw - 28px));
   background: #261413; color: var(--ink-main);
   border: 1px solid rgba(232, 190, 103, 0.48); border-radius: 12px;
   padding: 11px 16px 13px; overflow: hidden;
@@ -3879,8 +3884,9 @@ body.auth #toastBox, body.auth #toastBox[popover] {
   transform-origin: left center; animation: toastShrink linear forwards;
 }
 @media (max-width: 1023px) {
-  #toast { right: 14px; left: 14px; bottom: calc(var(--tabbar) + 18px); }
-  #toastBox { right: 14px; left: 14px; bottom: calc(var(--tabbar) + 18px); max-width: none; }
+  #toast { bottom: calc(var(--tabbar) + 16px); max-width: calc(100vw - 28px); }
+  #toastBox, #toastBox[popover] { inset: auto auto calc(var(--tabbar) + 16px) 50%; transform: translateX(-50%); max-width: calc(100vw - 28px); }
+  body.auth #toastBox, body.auth #toastBox[popover] { inset: 14px auto auto 50%; transform: translateX(-50%); }
 }
 
 /* ---------- Royal Lacquer Branch Vignette Cards (Theo chi nhánh) ---------- */

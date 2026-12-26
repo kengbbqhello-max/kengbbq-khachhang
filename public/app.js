@@ -322,12 +322,13 @@ function encodeBookingMeta({ note = '', hasDecor = false, decorNote = '', hasDep
 }
 
 // ---------- Live Auto-Refresh ----------
-let timer = 0, routeSeq = 0, routeAc = null, prevRouteIdx = 0;
+let timer = 0, routeSeq = 0, routeAc = null, prevRouteIdx = 0, loggingOut = false, logoutArmAt = 0;
 const stopLive = () => clearInterval(timer);
 const live = (fn, seq = routeSeq) => {
   stopLive();
+  if (loggingOut) return;
   timer = setInterval(() => {
-    if (seq === routeSeq && !document.querySelector('dialog[open]') && !document.hidden) fn().catch(() => {});
+    if (!loggingOut && seq === routeSeq && !document.querySelector('dialog[open]') && !document.hidden) fn().catch(() => {});
   }, 30000);
 };
 const clearSwr = () => clearSwrCache();
@@ -1020,9 +1021,11 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
     : b.status === 'daden' ? 'is-arrived'
     : 'is-done';
 
-  const depLabel = [meta.depositItem, meta.depositAmount > 0 ? fmtShortVnd(meta.depositAmount) : ''].filter(Boolean).join(' · ');
+  const cleanDepItem = String(meta.depositItem || '').replace(/^(?:đặt\s+)?cọc\s*[:\-–·]?\s*/i, '').trim();
+  const depLabel = [cleanDepItem, meta.depositAmount > 0 ? fmtShortVnd(meta.depositAmount) : ''].filter(Boolean).join(' · ');
   const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${depLabel ? 'Cọc ' + esc(depLabel) : 'Cọc'}</span>` : '';
-  const decPill = meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}${meta.decorNote ? 'Decor · ' + esc(meta.decorNote) : 'Decor'}</span>` : '';
+  const cleanDecorNote = String(meta.decorNote || '').replace(/^decor\s*[:\-–·]?\s*/i, '').trim();
+  const decPill = meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}${cleanDecorNote ? 'Decor · ' + esc(cleanDecorNote) : 'Decor'}</span>` : '';
   const flipAttr = timeline ? '' : `data-flip-id="bk-${b.id}"`;
   const timingBadge = timing === 'late'
     ? `<span class="badge bad">${ic('alert')}Quá giờ${tInfo.diff > 0 && tInfo.diff <= 180 ? ` · Trễ ${tInfo.diff}p` : ''}</span>`
@@ -3113,16 +3116,22 @@ async function boot() {
     } catch { return renderAuth((await api('/api/auth/hint').catch(() => ({}))).hint); }
   } else if (freshP) {
     freshP.then(d => {
+      if (loggingOut) return;
       if (!d?.user) { try { sessionStorage.removeItem('me:v1'); } catch {} clearSwr(); location.reload(); return; }
       if (d.user?.id !== data.user?.id || d.user?.role !== data.user?.role) location.reload();
     }).catch(e => {
+      if (loggingOut) return;
       if (e?.status === 401) { try { sessionStorage.removeItem('me:v1'); } catch {} clearSwr(); location.reload(); }
       else toast('Mất kết nối tạm thời, đang giữ phiên hiện tại', true);
     });
   }
   me.user = data.user; me.chain = data.chain; me.branches = data.branches;
   setSwrUser(me.user?.id);
+  document.addEventListener('pointerdown', e => {
+    if (e.target?.closest?.('[data-logout]')) logoutArmAt = Date.now();
+  }, true);
   bindNavPrefetch(a => {
+    if (loggingOut || Date.now() - logoutArmAt < 800) return null;
     const id = a.dataset.id, t = today(), [f, to] = rangeOf();
     if (id === 'tong-quan') return { apis: ['/api/dashboard?days=' + dashDays, `/api/bookings?from=${t}&to=${t}`] };
     if (id === 'booking') { const [bf, bt] = bkDates(); return { apis: [`/api/bookings?from=${bf}&to=${bt}`] }; }
@@ -3199,6 +3208,8 @@ async function boot() {
     if (!t) return;
     if (t.hasAttribute('data-add-bk')) return form(null, () => activeRedraw ? activeRedraw() : route());
     if (t.hasAttribute('data-logout')) {
+      loggingOut = true;
+      ++routeSeq;
       removeEventListener('hashchange', route);
       stopLive(); routeAc?.abort(); clearAllClientCache();
       try { sessionStorage.removeItem('keng_tet_curtain'); } catch {}
@@ -3212,6 +3223,7 @@ async function boot() {
 
   let routeFirst = true;
   async function route() {
+    if (loggingOut) return;
     stopLive(); cleanupViewMotion(); activeRedraw = null;
     let id = location.hash.replace(/^#\/?/, '').split('?')[0];
     const home = items[0].id; if (!ids.has(id)) { if (id) return (location.hash = '#/' + home); id = home; }
