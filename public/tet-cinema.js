@@ -274,6 +274,35 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     return c;
   };
   const sprLantern = { crimson: makeLanternSprite('crimson'), gold: makeLanternSprite('gold') };
+  const makePetalSprite = kind => {
+    const s = 48, c = document.createElement('canvas');
+    c.width = s; c.height = s;
+    const g = c.getContext('2d'), r = 18;
+    g.translate(s / 2, s / 2);
+    g.fillStyle = kind === 'mai' ? '#F8CF5C' : '#F9A6BC';
+    g.beginPath();
+    g.moveTo(0, -r);
+    g.bezierCurveTo(r * 0.72, -r * 0.58, r * 0.68, r * 0.48, 0, r);
+    g.bezierCurveTo(-r * 0.68, r * 0.48, -r * 0.72, -r * 0.58, 0, -r);
+    g.fill();
+    g.fillStyle = kind === 'mai' ? 'rgba(255,246,204,0.58)' : 'rgba(255,232,240,0.6)';
+    g.beginPath();
+    g.ellipse(0, -r * 0.12, r * 0.28, r * 0.45, 0, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  };
+  const sprPetal = { mai: makePetalSprite('mai'), dao: makePetalSprite('dao') };
+  const makeEmberSprite = color => {
+    const s = 24, c = document.createElement('canvas');
+    c.width = s; c.height = s;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(12, 12, 1, 12, 12, 11);
+    gr.addColorStop(0, '#FFFFFF');
+    gr.addColorStop(0.38, color);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    return c;
+  };
+  const sprEmber = { '#FCE9B8': makeEmberSprite('#FCE9B8'), '#FF8642': makeEmberSprite('#FF8642') };
   const sprHearth = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128;
     const g = c.getContext('2d');
@@ -413,7 +442,7 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
       ctx.restore();
     }
 
-    // 2. Rising BBQ Embers
+    // 2. Rising BBQ Embers (pre-baked soft glow sprites — zero path tessellation!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const e of embers) {
@@ -422,11 +451,9 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
       e.y += (e.vy + windVy * 0.25) * step;
       if (e.y < -h * 0.62) { e.y = h * 0.58; e.x = (Math.random() - 0.5) * w * 1.1; }
       const p = project(e.x, e.y, e.z);
-      ctx.globalAlpha = Math.max(0.12, (0.45 + 0.45 * Math.sin(e.life * 6)) * p.scale);
-      ctx.fillStyle = e.color;
-      ctx.beginPath();
-      ctx.arc(p.sx, p.sy, Math.max(1, e.size * p.scale), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = Math.max(0.14, (0.5 + 0.48 * Math.sin(e.life * 6)) * p.scale);
+      const sz = Math.max(4, e.size * p.scale * 3.2);
+      ctx.drawImage(sprEmber[e.color] || sprEmber['#FCE9B8'], p.sx - sz * 0.5, p.sy - sz * 0.5, sz, sz);
     }
 
     // 3. Click launch rings
@@ -442,29 +469,20 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     }
     ctx.restore();
 
-    // 4. 3D Euler-Tumbling Petals inside 3D Hero/Login Stage
+    // 4. 3D Euler-Tumbling Petals (pre-baked Retina sprites — zero Bezier path tessellation!)
     for (const pt of petals) {
       pt.rx += pt.vrx * step; pt.ry += pt.vry * step;
       pt.x += (pt.vx + Math.sin(pt.rx) * 0.35 + windVx * 1.25) * step;
       pt.y += pt.vy * step;
       if (pt.y > h * 0.66) { pt.y = -h * 0.62; pt.x = (Math.random() - 0.5) * w * 1.15; }
       const p = project(pt.x, pt.y, pt.z);
+      const sz = pt.size * p.scale * 2.55;
       ctx.save();
       ctx.translate(p.sx, p.sy);
       ctx.rotate(pt.ry);
       ctx.scale(Math.max(0.24, Math.abs(Math.cos(pt.rx))), 1);
       ctx.globalAlpha = Math.max(0.28, Math.min(0.88, p.scale * 0.96));
-      ctx.fillStyle = pt.kind === 'mai' ? '#F8CF5C' : '#F9A6BC';
-      const s = pt.size * p.scale;
-      ctx.beginPath();
-      ctx.moveTo(0, -s);
-      ctx.bezierCurveTo(s * 0.72, -s * 0.58, s * 0.68, s * 0.48, 0, s);
-      ctx.bezierCurveTo(-s * 0.68, s * 0.48, -s * 0.72, -s * 0.58, 0, -s);
-      ctx.fill();
-      ctx.fillStyle = pt.kind === 'mai' ? 'rgba(255,246,204,0.55)' : 'rgba(255,232,240,0.58)';
-      ctx.beginPath();
-      ctx.ellipse(0, -s * 0.12, s * 0.28, s * 0.45, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(sprPetal[pt.kind], -sz * 0.5, -sz * 0.5, sz, sz);
       ctx.restore();
     }
     ctx.globalAlpha = 1;

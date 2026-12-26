@@ -637,6 +637,7 @@ function buildCurtainEl() {
           <stop offset="100%" stop-color="#9A6616"/>
         </linearGradient>
       </defs>
+      <circle cx="32" cy="52" r="26" fill="url(#${gradId})" opacity="0.34"/>
       <line x1="32" y1="0" x2="32" y2="20" stroke="#E8BE67" stroke-width="1.4"/>
       <circle cx="32" cy="18" r="3.2" fill="#FCE9B8" stroke="#9A6616" stroke-width="0.8"/>
       <rect x="21" y="21" width="22" height="5.5" rx="2.2" fill="url(#${gradId}g)"/>
@@ -1113,8 +1114,29 @@ function bindScrollEngine() {
   const topbar = document.getElementById('branchBar');
   const rail = document.getElementById('chapterRail');
   const railBtns = rail ? [1, 2, 3].map(n => rail.querySelector(`.ch-btn[data-ch="${n}"]`)) : [];
-  let chEls = [], heroEl = null, spinEls = [], unfoldEls = [], unfoldSettled = [], lanternNodes = [];
+  let chEls = [], chMetrics = [null, null, null], heroEl = null, spinEls = [], unfoldEls = [], unfoldDocTops = [], unfoldSettled = [];
+  let lanternNodes = [], lanternDocCenters = [], lastLitNode = null;
+  let cachedVh = window.innerHeight, cachedVw = window.innerWidth, cachedDocH = 1;
   let targetY = window.scrollY || 0, currentY = targetY, lastY = targetY, raf = 0, prevT = 0, lastTopScrolled = false;
+  let geoTimer = 0;
+
+  const measureScrollGeo = () => {
+    const sy = window.scrollY || 0;
+    cachedVh = window.innerHeight;
+    cachedVw = window.innerWidth;
+    cachedDocH = Math.max(1, document.documentElement.scrollHeight - cachedVh);
+    chMetrics = chEls.map(chEl => {
+      if (!chEl || !chEl.isConnected) return null;
+      const r = chEl.getBoundingClientRect();
+      return { top: r.top + sy, h: Math.max(180, r.height) };
+    });
+    unfoldDocTops = unfoldEls.map(el => (el && el.isConnected) ? (el.getBoundingClientRect().top + sy) : -999999);
+    lanternDocCenters = lanternNodes.map(n => {
+      if (!n || !n.isConnected) return -999999;
+      const r = n.getBoundingClientRect();
+      return r.top + sy + r.height * 0.5;
+    });
+  };
 
   scrollRefreshTargets = () => {
     chEls = [1, 2, 3].map(n => document.getElementById('chapter' + n));
@@ -1123,15 +1145,26 @@ function bindScrollEngine() {
     unfoldEls = [...document.querySelectorAll('[data-scroll-scrub="unfold"]')];
     unfoldSettled = unfoldEls.map(() => false);
     lanternNodes = [...document.querySelectorAll('.lantern-time-node')];
+    lastLitNode = null;
+    measureScrollGeo();
   };
   scrollRefreshTargets();
 
+  // Keep cached doc-Y offsets fresh whenever view height changes (accordion expand, filter, resize)
+  const scheduleGeoMeasure = () => {
+    if (geoTimer) return;
+    geoTimer = requestAnimationFrame(() => { geoTimer = 0; measureScrollGeo(); apply(); });
+  };
+  const viewEl = document.getElementById('view');
+  if ('ResizeObserver' in window && viewEl) {
+    new ResizeObserver(scheduleGeoMeasure).observe(viewEl);
+  }
+
   function apply() {
-    // PHASE 1: FastDOM BATCHED LAYOUT READS (zero interleaved style writes!)
-    const vh = window.innerHeight;
-    const vw = window.innerWidth;
-    const docH = Math.max(1, document.documentElement.scrollHeight - vh);
-    const pct = Math.max(0, Math.min(1, currentY / docH));
+    // ZERO DOM layout reads per frame! Pure arithmetic against cached doc-Y metrics.
+    const vh = cachedVh;
+    const vw = cachedVw;
+    const pct = Math.max(0, Math.min(1, currentY / cachedDocH));
     const isReduced = REDUCED();
 
     let activeCh = '1';
@@ -1139,28 +1172,26 @@ function bindScrollEngine() {
     if (rail && activeRouteId === 'tong-quan' && vw >= 1280) {
       const mid = vh * 0.36;
       for (let i = 0; i < 3; i++) {
-        const chEl = chEls[i];
-        if (!chEl || !chEl.isConnected) continue;
-        const r = chEl.getBoundingClientRect();
-        if (r.top <= mid) activeCh = String(i + 1);
-        chProgs[i] = Math.max(0, Math.min(1, (mid - r.top) / Math.max(180, r.height)));
+        const m = chMetrics[i];
+        if (!m) continue;
+        const top = m.top - targetY;
+        if (top <= mid) activeCh = String(i + 1);
+        chProgs[i] = Math.max(0, Math.min(1, (mid - top) / m.h));
       }
     }
 
-    const unfoldTops = (!isReduced && unfoldEls.length) ? unfoldEls.map(el => el.isConnected ? el.getBoundingClientRect().top : -9999) : null;
     let bestNode = null, bestD = Infinity;
     if (!isReduced && lanternNodes.length) {
       const mid = vh * 0.45;
       for (let i = 0; i < lanternNodes.length; i++) {
-        const n = lanternNodes[i];
-        if (!n.isConnected) continue;
-        const r = n.getBoundingClientRect();
-        const d = Math.abs(r.top + r.height / 2 - mid);
-        if (d < bestD) { bestD = d; bestNode = n; }
+        const cy = lanternDocCenters[i];
+        if (cy === -999999) continue;
+        const d = Math.abs((cy - targetY) - mid);
+        if (d < bestD) { bestD = d; bestNode = lanternNodes[i]; }
       }
     }
 
-    // PHASE 2: FastDOM BATCHED GPU WRITES (100% full scroll choreography, 0 :root invalidation!)
+    // Batched GPU compositor writes (0 :root invalidation, 0 layout reflow!)
     if (bar) bar.style.transform = `scaleX(${pct.toFixed(4)})`;
     if (head) {
       head.style.transform = `translate3d(${(pct * vw - 3.5).toFixed(1)}px, -2px, 0)`;
@@ -1195,11 +1226,13 @@ function bindScrollEngine() {
     for (let i = 0; i < spinEls.length; i++) {
       if (spinEls[i].isConnected) spinEls[i].style.transform = `rotate(${(currentY * 0.45).toFixed(1)}deg)`;
     }
-    if (unfoldTops) {
+    if (unfoldEls.length) {
       const span = vh * 0.58;
       for (let i = 0; i < unfoldEls.length; i++) {
-        const top = unfoldTops[i];
-        if (top === -9999 || top > vh + 120) continue;
+        const docTop = unfoldDocTops[i];
+        if (docTop === -999999) continue;
+        const top = docTop - targetY;
+        if (top > vh + 120) continue;
         const enter = Math.max(0, Math.min(1, (vh - top) / span));
         const inv = 1 - enter;
         if (inv <= 0.004) {
@@ -1214,9 +1247,11 @@ function bindScrollEngine() {
       }
     }
     if (lanternNodes.length) {
-      const litThresh = vh * 0.28;
-      for (let i = 0; i < lanternNodes.length; i++) {
-        lanternNodes[i].classList.toggle('lantern-center-lit', lanternNodes[i] === bestNode && bestD < litThresh);
+      const nextLit = (bestNode && bestD < vh * 0.28) ? bestNode : null;
+      if (nextLit !== lastLitNode) {
+        if (lastLitNode && lastLitNode.isConnected) lastLitNode.classList.remove('lantern-center-lit');
+        if (nextLit && nextLit.isConnected) nextLit.classList.add('lantern-center-lit');
+        lastLitNode = nextLit;
       }
     }
   }
@@ -1233,7 +1268,7 @@ function bindScrollEngine() {
     else { currentY = targetY; scrollVel = 0; apply(); raf = 0; prevT = 0; }
   }
   window.addEventListener('scroll', () => { targetY = window.scrollY || 0; if (!raf) { prevT = 0; raf = requestAnimationFrame(tick); } }, { passive: true });
-  window.addEventListener('resize', () => { targetY = window.scrollY || 0; apply(); }, { passive: true });
+  window.addEventListener('resize', () => { targetY = window.scrollY || 0; scheduleGeoMeasure(); }, { passive: true });
   apply();
 }
 
@@ -1399,6 +1434,7 @@ export function triggerVisualsNow(container = document) {
 }
 
 export function revealTimelineSilk(container = document) {
+  scrollRefreshTargets?.();
   const els = [...container.querySelectorAll('.timeline-silk:not(.silk-drawn), .mai-divider:not(.is-in)')];
   if (!els.length) return;
   if (REDUCED()) {
@@ -1809,42 +1845,69 @@ function bindMarquee(root) {
   };
 }
 
-// ---------- #32 3D Coverflow Horizontal Scroll with Momentum & Progress ----------
+// ---------- #32 3D Coverflow Horizontal Scroll with Zero-Reflow Cache & 120Hz Momentum ----------
 export function bindHorizontalScroll3D(root = document) {
   if (hScrollCleanup) { hScrollCleanup(); hScrollCleanup = null; }
   const track = root.querySelector('#hScrollTrack') || document.getElementById('hScrollTrack');
   const prog = root.querySelector('#hScrollProgress') || document.getElementById('hScrollProgress');
   if (!track) return;
   const cards = [...track.querySelectorAll('.hscroll-card')];
+  let cardCenters = [], trackW = 1, scrollW = 1, maxS = 1, progRatio = 1, progTravel = 0;
+  let lastClosest = null, scrollRaf = 0;
+  if (prog) { prog.style.width = '100%'; prog.style.transformOrigin = 'left center'; }
+
+  const measure = () => {
+    trackW = Math.max(1, track.clientWidth);
+    scrollW = Math.max(trackW, track.scrollWidth);
+    maxS = Math.max(1, scrollW - trackW);
+    progRatio = scrollW <= trackW ? 1 : Math.max(0.2, Math.min(1, trackW / scrollW));
+    progTravel = (1 - progRatio) * 100;
+    cardCenters = cards.map(c => c.offsetLeft + c.offsetWidth * 0.5);
+  };
+  measure();
+
   const update3D = () => {
-    const tRect = track.getBoundingClientRect(), center = tRect.left + tRect.width / 2;
+    scrollRaf = 0;
+    const sl = track.scrollLeft;
+    const viewCenter = sl + trackW * 0.5;
+    const denom = Math.max(170, trackW * 0.48);
+    const reduced = REDUCED();
     let closest = null, best = Infinity;
-    cards.forEach(c => {
-      const r = c.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - center);
-      if (d < best) { best = d; closest = c; }
-      if (!REDUCED()) {
-        const norm = Math.max(-1.4, Math.min(1.4, (r.left + r.width / 2 - center) / Math.max(170, tRect.width * 0.48)));
-        c.style.transform = `translateZ(${(18 - Math.min(34, Math.abs(norm) * 28)).toFixed(1)}px) rotateY(${(-norm * 22).toFixed(2)}deg) scale(${(1.04 - Math.min(0.16, Math.abs(norm) * 0.12)).toFixed(3)})`;
-        c.style.opacity = (1 - Math.min(0.36, Math.abs(norm) * 0.25)).toFixed(2);
+    for (let i = 0; i < cards.length; i++) {
+      const delta = cardCenters[i] - viewCenter;
+      const d = Math.abs(delta);
+      if (d < best) { best = d; closest = cards[i]; }
+      if (!reduced) {
+        const norm = Math.max(-1.4, Math.min(1.4, delta / denom));
+        const absN = Math.abs(norm);
+        cards[i].style.transform = `translateZ(${(18 - Math.min(34, absN * 28)).toFixed(1)}px) rotateY(${(-norm * 22).toFixed(2)}deg) scale(${(1.04 - Math.min(0.16, absN * 0.12)).toFixed(3)})`;
+        cards[i].style.opacity = (1 - Math.min(0.36, absN * 0.25)).toFixed(2);
       }
-    });
-    cards.forEach(c => c.classList.toggle('hcard-focused', c === closest));
+    }
+    if (closest !== lastClosest) {
+      if (lastClosest) lastClosest.classList.remove('hcard-focused');
+      if (closest) closest.classList.add('hcard-focused');
+      lastClosest = closest;
+    }
     if (prog) {
-      const maxS = Math.max(1, track.scrollWidth - track.clientWidth);
-      const ratio = track.scrollWidth <= track.clientWidth ? 1 : Math.max(0.2, Math.min(1, track.clientWidth / track.scrollWidth));
-      const p = track.scrollWidth <= track.clientWidth ? 0 : track.scrollLeft / maxS;
-      prog.style.width = `${(ratio * 100).toFixed(1)}%`;
-      prog.style.transform = `translateX(${(p * ((1 / ratio) - 1) * 100).toFixed(1)}%)`;
+      const p = scrollW <= trackW ? 0 : Math.max(0, Math.min(1, sl / maxS));
+      prog.style.transform = `translate3d(${(p * progTravel).toFixed(2)}%, 0, 0) scaleX(${progRatio.toFixed(4)})`;
     }
   };
-  let down = false, startX = 0, startLeft = 0, lastX = 0, vel = 0, momRaf = 0, dragged = false;
-  const momStep = () => {
-    if (Math.abs(vel) < 0.35) { momRaf = 0; return; }
-    track.scrollLeft -= vel; vel *= 0.92; momRaf = requestAnimationFrame(momStep);
+  const onScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(update3D); };
+
+  let down = false, startX = 0, startLeft = 0, lastX = 0, vel = 0, momRaf = 0, momPrevT = 0, dragged = false;
+  const momStep = (now = performance.now()) => {
+    const step = momPrevT ? Math.min(2.4, Math.max(0.1, (now - momPrevT) / 16.667)) : 1;
+    momPrevT = now;
+    if (Math.abs(vel) < 0.35) { momRaf = 0; momPrevT = 0; return; }
+    track.scrollLeft -= vel * step;
+    vel *= Math.pow(0.92, step);
+    momRaf = requestAnimationFrame(momStep);
   };
   const onDown = e => {
     if (e.target.closest('button, a')) return;
-    if (momRaf) { cancelAnimationFrame(momRaf); momRaf = 0; }
+    if (momRaf) { cancelAnimationFrame(momRaf); momRaf = 0; momPrevT = 0; }
     down = true; dragged = false; startX = e.pageX; lastX = e.pageX; startLeft = track.scrollLeft; vel = 0;
     track.classList.add('is-dragging');
   };
@@ -1857,11 +1920,13 @@ export function bindHorizontalScroll3D(root = document) {
   const onUp = () => {
     if (!down) return;
     down = false; track.classList.remove('is-dragging');
-    if (Math.abs(vel) > 1.2) momRaf = requestAnimationFrame(momStep);
+    if (Math.abs(vel) > 1.2) { momPrevT = 0; momRaf = requestAnimationFrame(momStep); }
   };
-  const onWheel = e => { if (e.shiftKey && track.scrollWidth > track.clientWidth) { e.preventDefault(); track.scrollLeft += e.deltaY; } };
+  const onWheel = e => { if (e.shiftKey && scrollW > trackW) { e.preventDefault(); track.scrollLeft += e.deltaY; } };
   const onClickCap = e => { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; } };
-  track.addEventListener('scroll', update3D, { passive: true });
+  const ro = ('ResizeObserver' in window) ? new ResizeObserver(() => { measure(); onScroll(); }) : null;
+  ro?.observe(track);
+  track.addEventListener('scroll', onScroll, { passive: true });
   track.addEventListener('mousedown', onDown);
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onUp);
@@ -1873,7 +1938,9 @@ export function bindHorizontalScroll3D(root = document) {
   update3D();
   hScrollCleanup = () => {
     if (momRaf) cancelAnimationFrame(momRaf);
-    track.removeEventListener('scroll', update3D);
+    if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    ro?.disconnect();
+    track.removeEventListener('scroll', onScroll);
     track.removeEventListener('mousedown', onDown);
     window.removeEventListener('mousemove', onMove);
     window.removeEventListener('mouseup', onUp);
