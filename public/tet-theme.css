@@ -1541,31 +1541,31 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
     box-shadow: inset 0 1px 0 rgba(255, 248, 214, 0.2), 0 12px 26px -14px rgba(0, 0, 0, 0.85);
   }
   .hero-scene .hero-moon-layer {
-    top: 4px !important; left: 10px !important; right: auto !important;
+    top: 2px !important; left: 10px !important; right: auto !important; z-index: 2;
     transform: scale(0.8); transform-origin: top left;
   }
   .hero-scene .hero-pagoda-layer {
-    height: 164px !important; left: -24px !important; width: calc(100% + 36px) !important;
+    height: 152px !important; left: -24px !important; width: calc(100% + 36px) !important; z-index: 1;
   }
   .hero-scene .hero-branch-layer {
-    transform: scale(0.84); transform-origin: top right;
+    z-index: 3; transform: scale(0.84); transform-origin: top right;
   }
   .hero-scene .hero-lantern-main {
-    right: 4px !important; transform: scale(0.82); transform-origin: top right;
+    z-index: 3; right: 4px !important; transform: scale(0.82); transform-origin: top right;
   }
   .hero-scene .hero-lantern-sub {
-    right: auto !important; left: 52% !important;
+    z-index: 3; right: auto !important; left: 52% !important;
     transform: translateX(-50%) scale(0.82); transform-origin: top center;
   }
 }
 @media (max-width: 520px) {
   .hero-scene { height: 204px; margin-top: 14px; }
   .hero-scene .hero-moon-layer {
-    top: 2px !important; left: -6px !important;
+    top: -6px !important; left: 2px !important; z-index: 2;
     transform: scale(0.72); transform-origin: top left;
   }
   .hero-scene .hero-pagoda-layer {
-    height: 152px !important; left: -46px !important; width: calc(100% + 60px) !important;
+    height: 136px !important; left: -38px !important; width: calc(100% + 52px) !important; z-index: 1;
   }
   .hero-scene .hero-branch-layer {
     transform: scale(0.74); transform-origin: top right;
