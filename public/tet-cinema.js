@@ -7,7 +7,7 @@ const COARSE = () => window.matchMedia('(pointer: coarse)').matches;
 // ============================================================================
 // 1. VERLET MULTI-NODE ROPE PHYSICS (Hanging Lantern Cord + Silk Tassel)
 // ============================================================================
-export function createVerletRope({ cordPath, tasselPath, lanternGroup, anchorX = 62, anchorY = 0, cordLen = 34, bodyH = 60, tLen = 10, segs = 5, gravity = 0.42, damping = 0.965 } = {}) {
+export function createVerletRope({ cordPath, tasselPath, lanternGroup, observeEl = null, anchorX = 62, anchorY = 0, cordLen = 34, bodyH = 60, tLen = 10, segs = 5, gravity = 0.42, damping = 0.965 } = {}) {
   if (!cordPath || REDUCED()) return { applyWind() {}, impulse() {}, destroy() {} };
   const segLen = cordLen / segs;
   const pts = Array.from({ length: segs + 1 }, (_, i) => ({
@@ -22,7 +22,7 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, anchorX =
     pinned: i === 0,
   }));
   const FIXED_DT = 16.667;
-  let raf = 0, dead = false, idleFrames = 0, windX = 0, phase = Math.random() * 6.28, prevT = 0, acc = 0;
+  let raf = 0, dead = false, inView = true, idleFrames = 0, windX = 0, phase = Math.random() * 6.28, prevT = 0, acc = 0;
 
   const stepChain = (chain, sLen, grav, damp, wind) => {
     for (let i = 1; i < chain.length; i++) {
@@ -82,7 +82,7 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, anchorX =
   };
 
   const tick = (now = performance.now()) => {
-    if (dead || document.hidden) { raf = 0; prevT = 0; acc = 0; return; }
+    if (dead || !inView || document.hidden || !cordPath.isConnected) { raf = 0; prevT = 0; acc = 0; return; }
     // Fixed 60Hz Verlet accumulator + smooth sub-frame interpolation => identical serene sway at 60/120/240Hz
     const dt = prevT ? Math.min(50, Math.max(0, now - prevT)) : FIXED_DT;
     prevT = now;
@@ -109,10 +109,18 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, anchorX =
   };
 
   const wake = () => {
-    if (dead) return;
+    if (dead || !inView || document.hidden) return;
     idleFrames = 0;
     if (!raf) { prevT = 0; raf = requestAnimationFrame(tick); }
   };
+  const targetObs = observeEl || cordPath.closest?.('svg');
+  const io = (targetObs && 'IntersectionObserver' in window) ? new IntersectionObserver(en => {
+    inView = en[0].isIntersecting;
+    if (inView) wake();
+  }, { threshold: 0 }) : null;
+  if (io && targetObs) io.observe(targetObs);
+  const onVis = () => { if (!document.hidden && inView) wake(); };
+  document.addEventListener('visibilitychange', onVis);
   wake();
 
   return {
@@ -122,7 +130,12 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, anchorX =
       if (tasselPath) tPts[tPts.length - 1].ox -= fx * 7.5;
       wake();
     },
-    destroy() { dead = true; if (raf) cancelAnimationFrame(raf); },
+    destroy() {
+      dead = true;
+      if (raf) cancelAnimationFrame(raf);
+      io?.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+    },
   };
 }
 
@@ -837,10 +850,40 @@ export function mount3DLionMascot(container, { compact = false, onCelebrate = nu
 }
 
 // ============================================================================
-// 5. CONTEXTUAL BURST PARTICLES (3D Spinning Hoa Mai + Ember Shockwave)
+// 5. CONTEXTUAL BURST PARTICLES (Pre-Baked 2x Retina Sprites: 3D Hoa Mai + Embers)
 // ============================================================================
 let burstCv = null, burstCtx = null, burstRaf = 0, burstPrevT = 0;
 const burstItems = [];
+const burstSpriteCache = new Map();
+
+function getBurstSprite(kind, color) {
+  const key = `${kind}:${color}`;
+  const hit = burstSpriteCache.get(key);
+  if (hit) return hit;
+  const s = 48, c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const g = c.getContext('2d'), mid = s / 2;
+  g.translate(mid, mid);
+  if (kind === 'mai') {
+    const r = 16;
+    g.fillStyle = color;
+    for (let k = 0; k < 5; k++) {
+      const a = (k * Math.PI * 2) / 5;
+      g.beginPath();
+      g.arc(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, r * 0.42, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#9E1620';
+    g.beginPath(); g.arc(0, 0, r * 0.28, 0, Math.PI * 2); g.fill();
+  } else {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(0, 0, 18, 8.2, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  burstSpriteCache.set(key, c);
+  return c;
+}
 
 function ensureBurstCanvas() {
   if (burstCv && burstCv.isConnected) return true;
@@ -878,28 +921,13 @@ function tickBurst(now = performance.now()) {
     p.rot += p.vrot * step; p.flip += p.vflip * step;
     p.life -= p.decay * step;
     if (p.life <= 0) { burstItems.splice(i, 1); continue; }
+    const sz = p.size * (p.kind === 'mai' ? 2.6 : 2.2);
     burstCtx.save();
     burstCtx.translate(p.x, p.y);
     burstCtx.rotate(p.rot);
     burstCtx.scale(1, Math.max(0.22, Math.abs(Math.cos(p.flip))));
     burstCtx.globalAlpha = Math.max(0, p.life);
-    if (p.kind === 'mai') {
-      const s = p.size;
-      burstCtx.fillStyle = p.color;
-      for (let k = 0; k < 5; k++) {
-        const a = (k * Math.PI * 2) / 5;
-        burstCtx.beginPath();
-        burstCtx.arc(Math.cos(a) * s * 0.55, Math.sin(a) * s * 0.55, s * 0.42, 0, Math.PI * 2);
-        burstCtx.fill();
-      }
-      burstCtx.fillStyle = '#9E1620';
-      burstCtx.beginPath(); burstCtx.arc(0, 0, s * 0.28, 0, Math.PI * 2); burstCtx.fill();
-    } else {
-      burstCtx.fillStyle = p.color;
-      burstCtx.beginPath();
-      burstCtx.ellipse(0, 0, p.size, p.size * 0.45, 0, 0, Math.PI * 2);
-      burstCtx.fill();
-    }
+    burstCtx.drawImage(p.spr, -sz * 0.5, -sz * 0.5, sz, sz);
     burstCtx.restore();
   }
   if (burstItems.length) burstRaf = requestAnimationFrame(tickBurst);
@@ -912,12 +940,14 @@ export function emitMaiBurst(x, y, count = 14) {
   for (let i = 0; i < count; i++) {
     const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
     const sp = 2.4 + Math.random() * 4.2;
+    const kind = i % 2 === 0 ? 'mai' : 'petal';
+    const color = cols[i % cols.length];
     burstItems.push({
       x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.8,
       grav: 0.11, drag: 0.96, rot: Math.random() * 6.28, vrot: (Math.random() - 0.5) * 0.18,
       flip: Math.random() * 6.28, vflip: 0.1 + Math.random() * 0.12,
       size: 5 + Math.random() * 3.5, life: 1, decay: 0.016 + Math.random() * 0.01,
-      color: cols[i % cols.length], kind: i % 2 === 0 ? 'mai' : 'petal',
+      spr: getBurstSprite(kind, color), kind,
     });
   }
   if (!burstRaf) burstRaf = requestAnimationFrame(tickBurst);
@@ -929,11 +959,12 @@ export function emitEmberShockwave(x, y, count = 18) {
   for (let i = 0; i < count; i++) {
     const a = (Math.PI * 2 * i) / count;
     const sp = 3.2 + Math.random() * 3.4;
+    const color = cols[i % cols.length];
     burstItems.push({
       x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8,
       grav: 0.05, drag: 0.94, rot: a, vrot: 0.05, flip: 0, vflip: 0.08,
       size: 3.4 + Math.random() * 2.2, life: 1, decay: 0.022 + Math.random() * 0.012,
-      color: cols[i % cols.length], kind: 'petal',
+      spr: getBurstSprite('petal', color), kind: 'petal',
     });
   }
   if (!burstRaf) burstRaf = requestAnimationFrame(tickBurst);

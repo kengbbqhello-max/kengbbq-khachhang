@@ -26,7 +26,7 @@ const bundledRes = await build({
   plugins: [{
     name: 'root-abs',
     setup(b) {
-      b.onResolve({ filter: /^\/(core|icons|tet-motion|vendor\/gsap-bundle)\.js$/ }, a => ({ path: resolve('dist', a.path.slice(1)) }));
+      b.onResolve({ filter: /^\/(core|icons|tet-motion)\.js$/ }, a => ({ path: resolve('dist', a.path.slice(1)) }));
     },
   }],
 });
@@ -125,12 +125,12 @@ for (const { url, css } of cssBundles.values()) verifyText(url, css);
 for (const f of outJsFiles) verifyText(finalMap.get('/' + f), finalContents.get(f));
 
 const buildHash = hash8([...writtenAssets].sort().join('|'));
-const precache = ['/', '/favicon.svg', '/logo.png', '/fonts/charm-vietnamese-700.woff2', '/fonts/charm-latin-700.woff2', '/fonts/charm-vietnamese-400.woff2', '/fonts/charm-latin-400.woff2', finalMap.get('/app.js'), ...[...cssBundles.values()].map(x => x.url)];
+const precache = ['/', '/favicon.svg', '/fonts/charm-vietnamese-700.woff2', '/fonts/charm-latin-700.woff2', '/fonts/charm-vietnamese-400.woff2', '/fonts/charm-latin-400.woff2', finalMap.get('/app.js'), ...[...cssBundles.values()].map(x => x.url)];
 writeFileSync('dist/sw.js', `const PFX='keng-kh-',C=PFX+'${buildHash}',P=${JSON.stringify(precache)};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(P)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(PFX)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;const p=u.pathname;if(p.startsWith('/api/')||p.startsWith('/internal/')||p==='/sso'||p==='/sw.js')return;
-if(p.startsWith('/assets/')||p.startsWith('/fonts/')){e.respondWith(caches.match(r).then(c=>c||fetch(r).then(res=>{if(res.ok&&res.type==='basic'){const cp=res.clone();caches.open(C).then(ca=>ca.put(r,cp));}return res;})));return;}
+if(p.startsWith('/assets/')||p.startsWith('/fonts/')||p.startsWith('/audio/')){e.respondWith(caches.match(r).then(c=>c||fetch(r).then(res=>{if(res.ok&&res.type==='basic'){const cp=res.clone();caches.open(C).then(ca=>ca.put(r,cp));}return res;})));return;}
 if(r.mode==='navigate'){e.respondWith(caches.open(C).then(async ca=>{try{const res=await fetch(r,{cache:'no-cache'});if(res.ok&&res.type==='basic'&&!res.redirected)ca.put(r,res.clone());return res;}catch{return (await ca.match(r))||Response.error();}}));}});
 `);
 

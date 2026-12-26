@@ -760,10 +760,9 @@ body.auth #maiLayer { z-index: 98; }
   color: var(--gold-hi);
 }
 
-/* 3D Glossy Lacquer & Gold Tet Icons */
+/* 3D Glossy Lacquer & Gold Tet Icons (baked SVG ground shadows — 0 per-icon GPU blur pass!) */
 svg.i-3d {
   overflow: visible;
-  filter: drop-shadow(0 2px 3.5px rgba(0, 0, 0, 0.62));
   transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.24s ease;
 }
 .side nav a .gi svg.i.i-3d { width: 22px; height: 22px; }
@@ -781,7 +780,6 @@ button svg.i.i-3d, .btn svg.i.i-3d { width: 17px; height: 17px; }
 .fab-3d-add svg.i.i-3d { width: 25px; height: 25px; }
 .pop-menu button svg.i.i-3d { width: 19px; height: 19px; }
 .tet-confirm-icon svg.i.i-3d { width: 30px; height: 30px; }
-.bk-detail .detail-phone-link svg.i.i-3d { width: 16px; height: 16px; }
 
 .side .me {
   position: relative; z-index: 10;
@@ -1748,7 +1746,6 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 /* ---------- #13 Imperial Lacquer Silk Scroll Double Marquee ---------- */
 .double-marquee-wrap {
   position: relative; padding: 5px 14px; margin: 22px 0 8px;
-  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.72));
 }
 .scroll-rod {
   position: absolute; top: 0; bottom: 0; width: 14px; z-index: 6; border-radius: 7px;
@@ -1776,6 +1773,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   border-top: 1.5px solid rgba(252, 233, 184, 0.68);
   border-bottom: 1.5px solid rgba(252, 233, 184, 0.68);
   box-shadow:
+    0 14px 28px -8px rgba(0, 0, 0, 0.78),
     inset 18px 0 22px -10px rgba(0, 0, 0, 0.88),
     inset -18px 0 22px -10px rgba(0, 0, 0, 0.88),
     inset 0 1px 0 rgba(255, 250, 224, 0.36),
@@ -2104,8 +2102,9 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   .timeline-silk::before, .timeline-silk::after { left: 27.5px; width: 2.5px; }
 }
 
-.bk-timeline-row { position: relative; padding-left: 88px; }
-@media (max-width: 639px) { .bk-timeline-row { padding-left: 68px; } }
+.bk-timeline-row { position: relative; padding-left: 88px; content-visibility: auto; contain-intrinsic-size: auto 76px; }
+.bk-timeline-row.has-open-menu, .bk-timeline-row:has(.z-front) { content-visibility: visible; z-index: 40; }
+@media (max-width: 639px) { .bk-timeline-row { padding-left: 68px; contain-intrinsic-size: auto 108px; } }
 
 /* Sculpted 3D Imperial Tết Palace Lantern Time Node */
 .lantern-time-node {
@@ -2554,86 +2553,6 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   .bk-actions { width: 100%; justify-content: flex-start; margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(240, 203, 123, 0.1); }
 }
 
-.bk-detail-drawer {
-  position: relative; z-index: 1 !important;
-  display: grid; grid-template-rows: 0fr; opacity: 0;
-  transition: grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
-}
-.bk-detail-drawer.is-open { grid-template-rows: 1fr; opacity: 1; }
-.bk-detail {
-  position: relative; margin-top: 12px; padding: 12px 14px; border-radius: 14px;
-  background:
-    radial-gradient(320px 90px at 0% 0%, rgba(168, 22, 32, 0.26), transparent 72%),
-    radial-gradient(280px 90px at 100% 100%, rgba(232, 190, 103, 0.12), transparent 70%),
-    linear-gradient(135deg, rgba(44, 12, 14, 0.72) 0%, rgba(22, 9, 9, 0.90) 64%, rgba(36, 11, 13, 0.78) 100%);
-  border: 1px solid rgba(240, 203, 123, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 244, 208, 0.12), 0 8px 20px -14px rgba(0, 0, 0, 0.85);
-  display: flex; flex-direction: column; gap: 10px;
-  font-size: 12.5px; color: var(--muted);
-}
-.bk-detail::before, .bk-detail::after {
-  content: ""; position: absolute; width: 12px; height: 12px; pointer-events: none;
-  border-color: rgba(252, 233, 184, 0.52); border-style: solid;
-}
-.bk-detail::before { top: 5px; left: 5px; border-width: 1.5px 0 0 1.5px; border-top-left-radius: 4px; }
-.bk-detail::after { bottom: 5px; right: 5px; border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 4px; }
-.bk-detail-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-}
-.bk-detail-chips { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 0; }
-.bk-info-chip {
-  display: inline-flex; align-items: center; gap: 9px; padding: 7px 12px 7px 9px; border-radius: 11px;
-  background: rgba(16, 7, 8, 0.76); border: 1px solid rgba(240, 203, 123, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 244, 208, 0.08);
-  min-width: 0;
-}
-.bk-info-chip.is-gold { border-color: rgba(248, 205, 86, 0.34); }
-.bk-info-chip.is-crimson { border-color: rgba(214, 72, 78, 0.34); }
-.bk-info-chip.is-amber { border-color: rgba(245, 172, 66, 0.38); background: rgba(46, 22, 10, 0.65); }
-.bk-info-chip.is-jade { border-color: rgba(45, 201, 151, 0.38); background: rgba(12, 38, 28, 0.68); }
-.bk-chip-ico {
-  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 35% 28%, rgba(232, 190, 103, 0.24), rgba(56, 12, 14, 0.88));
-  border: 1px solid rgba(252, 233, 184, 0.42);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-}
-.bk-info-chip.is-jade .bk-chip-ico {
-  background: radial-gradient(circle at 35% 28%, rgba(45, 201, 151, 0.28), rgba(10, 42, 32, 0.9));
-  border-color: rgba(108, 232, 191, 0.48);
-}
-.bk-chip-ico .i, .bk-chip-ico svg { width: 15px; height: 15px; }
-.bk-chip-body { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; min-width: 0; }
-.bk-chip-lbl { font-size: 11px; color: #BFA789; letter-spacing: 0.02em; }
-.bk-detail .detail-phone-link {
-  display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px;
-  text-decoration: underline; text-decoration-color: rgba(248, 205, 86, 0.48); text-underline-offset: 2px;
-}
-.bk-detail .detail-phone-link:hover { color: #FFF5CF; text-decoration-color: #FFF5CF; }
-.bk-edit-btn {
-  display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px !important;
-  border-radius: 11px !important; font-size: 13px !important; font-weight: 700 !important;
-  color: #FFF4CE !important;
-  background: linear-gradient(180deg, rgba(148, 22, 32, 0.92) 0%, rgba(86, 10, 16, 0.96) 100%) !important;
-  border: 1px solid rgba(253, 224, 120, 0.56) !important;
-  box-shadow: 0 3px 0 #3C0408, 0 8px 18px -8px rgba(198, 36, 46, 0.65), inset 0 1px 0 rgba(255, 248, 214, 0.34) !important;
-  flex-shrink: 0;
-}
-.bk-edit-btn:hover {
-  background: linear-gradient(180deg, #BA1E2A 0%, #6D0C14 100%) !important;
-  border-color: #FFF2BE !important; color: #FFFDF2 !important;
-  box-shadow: 0 4px 0 #3C0408, 0 10px 22px -6px rgba(212, 44, 54, 0.72), 0 0 14px -3px rgba(248, 205, 86, 0.42), inset 0 1px 0 rgba(255, 248, 214, 0.44) !important;
-}
-.bk-note-strip {
-  display: flex; align-items: flex-start; gap: 8px; padding: 8px 11px; border-radius: 10px;
-  background: rgba(16, 7, 8, 0.68); border: 1px dashed rgba(240, 203, 123, 0.28);
-  color: #F4E6D2; font-size: 12.5px; line-height: 1.45;
-}
-.bk-note-ico { display: inline-flex; flex-shrink: 0; margin-top: 1px; }
-@media (max-width: 600px) {
-  .bk-detail-bar { flex-direction: column; align-items: stretch; }
-  .bk-edit-btn { justify-content: center; width: 100%; }
-}
 .exp-chev { display: inline-flex; transition: transform 0.22s ease; }
 
 /* Animated '...' Booking Popover Menu */
@@ -3145,6 +3064,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .fb-card {
   position: relative; display: flex; flex-direction: column; gap: 12px;
   padding: 16px 18px 14px 21px; border-radius: 18px; overflow: hidden;
+  content-visibility: auto; contain-intrinsic-size: auto 186px;
   border: 1px solid rgba(240, 203, 123, 0.24);
   background: linear-gradient(160deg, rgba(35, 16, 15, 0.94) 0%, rgba(19, 9, 9, 0.97) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 248, 214, 0.12), 0 14px 28px -18px rgba(0, 0, 0, 0.92);
@@ -3310,7 +3230,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   background: linear-gradient(180deg, rgba(64, 18, 22, 0.92), rgba(34, 12, 13, 0.96));
   color: #FCE9B8; border-bottom: 1px solid rgba(240, 203, 123, 0.26);
 }
-.fb-sv-table tbody tr { transition: background 0.18s ease; }
+.fb-sv-table tbody tr { transition: background 0.18s ease; content-visibility: auto; contain-intrinsic-size: auto 48px; }
 .fb-sv-table tbody tr:hover { background: rgba(252, 233, 184, 0.045); }
 .fb-sv-table tbody tr.is-low-score {
   background: rgba(198, 36, 46, 0.12);
@@ -3323,6 +3243,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .fb-sv-cards { display: none; flex-direction: column; gap: 11px; }
 .fb-sv-card {
   position: relative; padding: 14px 15px; border-radius: 16px;
+  content-visibility: auto; contain-intrinsic-size: auto 156px;
   background: linear-gradient(160deg, rgba(35, 16, 15, 0.94) 0%, rgba(19, 9, 9, 0.97) 100%);
   border: 1px solid rgba(240, 203, 123, 0.24);
   box-shadow: inset 0 1px 0 rgba(255, 248, 214, 0.1), 0 12px 24px -16px rgba(0, 0, 0, 0.9);
@@ -3559,6 +3480,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .st-daily-cards { display: none; flex-direction: column; gap: 10px; padding: 12px; }
 .st-mcard {
   padding: 13px 14px; border-radius: 15px;
+  content-visibility: auto; contain-intrinsic-size: auto 172px;
   background:
     radial-gradient(200px 90px at 100% 0%, rgba(232, 190, 103, 0.12), transparent 72%),
     linear-gradient(160deg, rgba(36, 15, 15, 0.94) 0%, rgba(19, 9, 9, 0.97) 100%);
@@ -3686,6 +3608,12 @@ dialog::backdrop {
   background: radial-gradient(circle at 50% 42%, rgba(36, 6, 9, 0.76), rgba(6, 2, 3, 0.90));
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   transition: opacity 0.22s ease;
+}
+@media (max-width: 760px) {
+  dialog::backdrop {
+    background: radial-gradient(circle at 50% 38%, rgba(38, 6, 10, 0.84), rgba(6, 2, 3, 0.94));
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
 }
 dialog.is-closing::backdrop { opacity: 0; }
 dialog h2 { color: var(--gold-hi); font-family: var(--font-display); font-size: 22px; margin: 0 0 14px; }

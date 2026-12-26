@@ -233,6 +233,7 @@ function closeAllPopovers() {
   $$('.bk-menu-popover.is-open').forEach(p => {
     p.classList.remove('is-open');
     p.closest('.bk-card')?.classList.remove('z-front');
+    p.closest('.bk-timeline-row')?.classList.remove('has-open-menu');
     p.parentElement?.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', 'false');
   });
   $$('.keng-dd-wrap.is-open').forEach(w => {
@@ -1198,6 +1199,7 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
       pop.classList.add('is-open');
       btn.setAttribute('aria-expanded', 'true');
       btn.closest('.bk-card')?.classList.add('z-front');
+      btn.closest('.bk-timeline-row')?.classList.add('has-open-menu');
     }
   });
 };
@@ -2062,25 +2064,29 @@ async function feedback(el, mySeq = routeSeq, signal) {
   let rb;
   const fbMed = (name, cls = '', opts = {}) => `<div class="kpi-medallion tilt-pop card-media-zoom ${cls}">${opts.ring ? '<span class="gong-ring"></span>' : ''}<span class="${opts.bell ? 'bell-nudge' : opts.star ? 'kpi-star-svg' : ''}" style="display:inline-flex">${ic(name)}</span></div>`;
 
-  const loadTab = async (tab, stage) => {
+  const loadTab = async (tab, stage, { force = false } = {}) => {
     const q = `from=${rb.from}&to=${rb.to}`;
+    let lastSig = '', painted = false;
     if (tab === 'nv') {
-      const d = await api('/api/feedback?' + q, { signal });
-      if (mySeq !== routeSeq) return;
-      const total = d.list.length;
-      const n = k => d.list.filter(r => r.kind === k).length;
-      const khenN = n('Khen'), cheN = n('Chê'), gopN = n('Đóng góp');
-      const openN = d.list.filter(r => r.kind === 'Chê' && !r.solution).length;
-      const thankedN = d.list.filter(r => r.thanked).length;
-      const unthankedN = total - thankedN;
-      const pct = v => total ? Math.round((v / total) * 100) : 0;
-      const khenPct = pct(khenN), chePct = pct(cheN), gopPct = Math.max(0, total ? 100 - khenPct - chePct : 0);
-      const thankedPct = pct(thankedN);
+      const renderNv = (d, quiet) => {
+        if (mySeq !== routeSeq || fbTab !== 'nv' || !stage.isConnected) return;
+        const sig = JSON.stringify([d.error || '', d.list.length, d.list[0]?.id, d.list[0]?.solution, d.list[0]?.thanked, d.list.at(-1)?.id]);
+        if (painted && sig === lastSig) return;
+        lastSig = sig;
+        const total = d.list.length;
+        const n = k => d.list.filter(r => r.kind === k).length;
+        const khenN = n('Khen'), cheN = n('Chê'), gopN = n('Đóng góp');
+        const openN = d.list.filter(r => r.kind === 'Chê' && !r.solution).length;
+        const thankedN = d.list.filter(r => r.thanked).length;
+        const unthankedN = total - thankedN;
+        const pct = v => total ? Math.round((v / total) * 100) : 0;
+        const khenPct = pct(khenN), chePct = pct(cheN), gopPct = Math.max(0, total ? 100 - khenPct - chePct : 0);
+        const thankedPct = pct(thankedN);
 
-      if (fbFlag === 'open' && !openN) fbFlag = '';
-      if (fbFlag === 'unthanked' && !unthankedN) fbFlag = '';
+        if (fbFlag === 'open' && !openN) fbFlag = '';
+        if (fbFlag === 'unthanked' && !unthankedN) fbFlag = '';
 
-      stage.innerHTML = `${notice([d.error].filter(Boolean))}
+        stage.innerHTML = `${notice([d.error].filter(Boolean))}
         <div class="fb-kpi-grid">
           <button type="button" data-tilt-3d data-kpi-fk="Khen" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-jade ${fbKind === 'Khen' ? 'is-selected' : ''}">
             <span class="kpi-cap-line" aria-hidden="true"></span>
@@ -2147,62 +2153,62 @@ async function feedback(el, mySeq = routeSeq, signal) {
         <div id="fbNvFilterBar"></div>
         <div id="fbNvRows" class="fb-card-grid"></div>`;
 
-      const syncNvUi = () => {
-        $$('[data-fk]', stage).forEach(b => { const on = b.dataset.fk === fbKind; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
-        $$('[data-kpi-fk]', stage).forEach(b => b.classList.toggle('is-selected', b.dataset.kpiFk === fbKind));
-        $$('[data-kpi-flag]', stage).forEach(b => b.classList.toggle('is-selected', b.dataset.kpiFlag === fbFlag));
-        $$('[data-ff]', stage).forEach(b => b.classList.toggle('is-active', b.dataset.ff === fbFlag));
-        syncAllSlidingPills(stage);
-      };
+        const syncNvUi = () => {
+          $$('[data-fk]', stage).forEach(b => { const on = b.dataset.fk === fbKind; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+          $$('[data-kpi-fk]', stage).forEach(b => b.classList.toggle('is-selected', b.dataset.kpiFk === fbKind));
+          $$('[data-kpi-flag]', stage).forEach(b => b.classList.toggle('is-selected', b.dataset.kpiFlag === fbFlag));
+          $$('[data-ff]', stage).forEach(b => b.classList.toggle('is-active', b.dataset.ff === fbFlag));
+          syncAllSlidingPills(stage);
+        };
 
-      const paintNv = () => {
-        const qTxt = fbSearch.trim().toLowerCase();
-        const list = d.list.filter(r => {
-          if (fbKind && r.kind !== fbKind) return false;
-          if (fbFlag === 'open' && !(r.kind === 'Chê' && !r.solution)) return false;
-          if (fbFlag === 'unthanked' && r.thanked) return false;
-          if (qTxt) {
-            const hay = `${r.category || ''} ${r.content || ''} ${r.solution || ''} ${r.author || ''} ${r.branch || ''}`.toLowerCase();
-            if (!hay.includes(qTxt)) return false;
-          }
-          return true;
-        });
-
-        const hasF = Boolean(fbKind || fbFlag || qTxt);
-        const fbBar = $('#fbNvFilterBar', stage);
-        if (fbBar) {
-          const tags = [];
-          if (fbKind) tags.push(fbKind);
-          if (fbFlag === 'open') tags.push('Chưa xử lý');
-          if (fbFlag === 'unthanked') tags.push('Chưa cảm ơn');
-          if (qTxt) tags.push(`"${fbSearch.trim()}"`);
-          fbBar.innerHTML = hasF ? `<div class="active-filter-bar"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${tags.map(t => `<span class="badge pill-decor">${esc(t)}</span>`).join('')}<span class="ink-muted tabular-nums">· ${list.length} / ${total} ghi nhận</span></div><button type="button" id="resetFbNvBtn" class="btn-link-gold">${ic('x')} Đặt lại</button></div>` : '';
-          $('#resetFbNvBtn', fbBar)?.addEventListener('click', () => {
-            fbKind = ''; fbFlag = ''; fbSearch = '';
-            const inp = $('#fbNvSearch', stage); if (inp) inp.value = '';
-            syncNvUi();
-            paintNv();
+        const paintNv = () => {
+          const qTxt = fbSearch.trim().toLowerCase();
+          const list = d.list.filter(r => {
+            if (fbKind && r.kind !== fbKind) return false;
+            if (fbFlag === 'open' && !(r.kind === 'Chê' && !r.solution)) return false;
+            if (fbFlag === 'unthanked' && r.thanked) return false;
+            if (qTxt) {
+              const hay = `${r.category || ''} ${r.content || ''} ${r.solution || ''} ${r.author || ''} ${r.branch || ''}`.toLowerCase();
+              if (!hay.includes(qTxt)) return false;
+            }
+            return true;
           });
-        }
 
-        const showBr = showBranchCol();
-        const rowsEl = $('#fbNvRows', stage);
-        if (!list.length) {
-          rowsEl.className = 'fb-card-empty';
-          rowsEl.innerHTML = `<div class="panel-flat">${moonGateEmptyHtml('Không có feedback', hasF ? 'Không có ghi nhận khớp bộ lọc hiện tại.' : 'Chưa có ghi nhận feedback nào trong khoảng ngày này.')}</div>`;
-          return;
-        }
-        rowsEl.className = 'fb-card-grid';
-        rowsEl.innerHTML = list.map(r => {
-          const tone = r.kind === 'Khen' ? 'is-khen' : r.kind === 'Chê' ? 'is-che' : 'is-gop';
-          const urgent = r.kind === 'Chê' && !r.solution;
-          const brToneCls = r.branch_id ? `is-br-${((Number(r.branch_id) - 1) % 3) + 1}` : '';
-          const solHtml = r.solution
-            ? `<div class="fb-sol-pill is-done">${ic('checkc')}<span><strong>Hướng xử lý:</strong> ${esc(r.solution)}</span></div>`
-            : urgent
-              ? `<div class="fb-sol-pill is-warn">${ic('alert')}<span>Chưa có hướng xử lý</span></div>`
-              : `<div class="fb-sol-pill is-muted">${ic('clipboard')}<span>Ghi nhận nội bộ</span></div>`;
-          return `<article class="fb-card spotlight-card card-interactive ${tone} ${urgent ? 'is-urgent' : ''}">
+          const hasF = Boolean(fbKind || fbFlag || qTxt);
+          const fbBar = $('#fbNvFilterBar', stage);
+          if (fbBar) {
+            const tags = [];
+            if (fbKind) tags.push(fbKind);
+            if (fbFlag === 'open') tags.push('Chưa xử lý');
+            if (fbFlag === 'unthanked') tags.push('Chưa cảm ơn');
+            if (qTxt) tags.push(`"${fbSearch.trim()}"`);
+            fbBar.innerHTML = hasF ? `<div class="active-filter-bar"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${tags.map(t => `<span class="badge pill-decor">${esc(t)}</span>`).join('')}<span class="ink-muted tabular-nums">· ${list.length} / ${total} ghi nhận</span></div><button type="button" id="resetFbNvBtn" class="btn-link-gold">${ic('x')} Đặt lại</button></div>` : '';
+            $('#resetFbNvBtn', fbBar)?.addEventListener('click', () => {
+              fbKind = ''; fbFlag = ''; fbSearch = '';
+              const inp = $('#fbNvSearch', stage); if (inp) inp.value = '';
+              syncNvUi();
+              paintNv();
+            });
+          }
+
+          const showBr = showBranchCol();
+          const rowsEl = $('#fbNvRows', stage);
+          if (!list.length) {
+            rowsEl.className = 'fb-card-empty';
+            rowsEl.innerHTML = `<div class="panel-flat">${moonGateEmptyHtml('Không có feedback', hasF ? 'Không có ghi nhận khớp bộ lọc hiện tại.' : 'Chưa có ghi nhận feedback nào trong khoảng ngày này.')}</div>`;
+            return;
+          }
+          rowsEl.className = 'fb-card-grid';
+          rowsEl.innerHTML = list.map(r => {
+            const tone = r.kind === 'Khen' ? 'is-khen' : r.kind === 'Chê' ? 'is-che' : 'is-gop';
+            const urgent = r.kind === 'Chê' && !r.solution;
+            const brToneCls = r.branch_id ? `is-br-${((Number(r.branch_id) - 1) % 3) + 1}` : '';
+            const solHtml = r.solution
+              ? `<div class="fb-sol-pill is-done">${ic('checkc')}<span><strong>Hướng xử lý:</strong> ${esc(r.solution)}</span></div>`
+              : urgent
+                ? `<div class="fb-sol-pill is-warn">${ic('alert')}<span>Chưa có hướng xử lý</span></div>`
+                : `<div class="fb-sol-pill is-muted">${ic('clipboard')}<span>Ghi nhận nội bộ</span></div>`;
+            return `<article class="fb-card spotlight-card card-interactive ${tone} ${urgent ? 'is-urgent' : ''}">
             <span class="fb-card-rail" aria-hidden="true"></span>
             <div class="fb-card-head">
               <div class="fb-card-head-left">
@@ -2229,51 +2235,61 @@ async function feedback(el, mySeq = routeSeq, signal) {
               </div>
             </div>
           </article>`;
-        }).join('');
-      };
+          }).join('');
+        };
 
-      paintNv();
-      $$('[data-fk]', stage).forEach(btn => btn.onclick = () => {
-        fbKind = btn.dataset.fk;
-        syncNvUi();
         paintNv();
-      });
-      $$('[data-kpi-fk]', stage).forEach(btn => btn.onclick = () => {
-        const k = btn.dataset.kpiFk;
-        fbKind = fbKind === k ? '' : k;
-        if (k === 'Chê' && fbKind === 'Chê' && openN) fbFlag = '';
-        syncNvUi();
-        paintNv();
-      });
-      $$('[data-kpi-flag]', stage).forEach(btn => btn.onclick = () => {
-        const f = btn.dataset.kpiFlag;
-        if (f === 'unthanked' && !unthankedN) return;
-        fbFlag = fbFlag === f ? '' : f;
-        syncNvUi();
-        paintNv();
-      });
-      $$('[data-ff]', stage).forEach(btn => btn.onclick = () => {
-        const f = btn.dataset.ff;
-        fbFlag = fbFlag === f ? '' : f;
-        syncNvUi();
-        paintNv();
-      });
-      $('#fbNvSearch', stage)?.addEventListener('input', e => {
-        fbSearch = e.target.value;
-        paintNv();
-      });
-      animateView(el, { quiet: true, routeId: 'feedback' });
+        $$('[data-fk]', stage).forEach(btn => btn.onclick = () => {
+          fbKind = btn.dataset.fk;
+          syncNvUi();
+          paintNv();
+        });
+        $$('[data-kpi-fk]', stage).forEach(btn => btn.onclick = () => {
+          const k = btn.dataset.kpiFk;
+          fbKind = fbKind === k ? '' : k;
+          if (k === 'Chê' && fbKind === 'Chê' && openN) fbFlag = '';
+          syncNvUi();
+          paintNv();
+        });
+        $$('[data-kpi-flag]', stage).forEach(btn => btn.onclick = () => {
+          const f = btn.dataset.kpiFlag;
+          if (f === 'unthanked' && !unthankedN) return;
+          fbFlag = fbFlag === f ? '' : f;
+          syncNvUi();
+          paintNv();
+        });
+        $$('[data-ff]', stage).forEach(btn => btn.onclick = () => {
+          const f = btn.dataset.ff;
+          fbFlag = fbFlag === f ? '' : f;
+          syncNvUi();
+          paintNv();
+        });
+        let nvSrT = 0;
+        $('#fbNvSearch', stage)?.addEventListener('input', e => {
+          fbSearch = e.target.value;
+          clearTimeout(nvSrT);
+          nvSrT = setTimeout(paintNv, 75);
+        });
+        animateView(el, { quiet: quiet || painted, routeId: 'feedback' });
+        painted = true;
+      };
+      if (force) renderNv(await api('/api/feedback?' + q, { signal }), false);
+      else await swrGet('/api/feedback?' + q, { freshMs: 10_000, signal, onData: d => renderNv(d, painted) });
       stopLive();
     } else {
-      const d = await api('/api/survey?' + q, { signal }), s = d.summary;
-      if (mySeq !== routeSeq) return;
-      const critValid = s.criteria.filter(c => c.avg != null);
-      const grp = groups(critValid);
-      const lowN = d.list.filter(r => r.overall != null && r.overall <= 3).length;
-      const cmtN = d.list.filter(r => r.comment).length;
-      const happyPct = s.happy_pct != null ? Math.round(s.happy_pct) : 0;
+      const renderSv = (d, quiet) => {
+        if (mySeq !== routeSeq || fbTab !== 'sv' || !stage.isConnected) return;
+        const s = d.summary;
+        const sig = JSON.stringify([d.error || '', d.fetched_at || '', s.n, s.overall, d.list[0]?.ts]);
+        if (painted && sig === lastSig) return;
+        lastSig = sig;
+        const critValid = s.criteria.filter(c => c.avg != null);
+        const grp = groups(critValid);
+        const lowN = d.list.filter(r => r.overall != null && r.overall <= 3).length;
+        const cmtN = d.list.filter(r => r.comment).length;
+        const happyPct = s.happy_pct != null ? Math.round(s.happy_pct) : 0;
 
-      stage.innerHTML = `${notice([d.error].filter(Boolean))}
+        stage.innerHTML = `${notice([d.error].filter(Boolean))}
         ${d.unmatched.length ? `<div class="notice">${ic('alert')}<span>Chi nhánh chưa ghép trong Sheet: <b>${d.unmatched.map(esc).join(', ')}</b> · <a href="#/cai-dat">Cài đặt</a></span></div>` : ''}
         <div class="fb-kpi-grid">
           <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-crimson">
@@ -2344,94 +2360,109 @@ async function feedback(el, mySeq = routeSeq, signal) {
         </section>
         <div id="fbSvCards" class="fb-sv-cards"></div>`;
 
-      const paintSv = () => {
-        const qTxt = fbSvSearch.trim().toLowerCase();
-        const list = d.list.filter(r => {
-          if (fbOnly === 'cmt' && !r.comment) return false;
-          if (fbOnly === 'low' && !(r.overall != null && r.overall <= 3)) return false;
-          if (qTxt) {
-            const hay = `${r.comment || ''} ${r.who || ''} ${r.age || ''} ${r.branch || ''} ${r.ts || ''}`.toLowerCase();
-            if (!hay.includes(qTxt)) return false;
+        const mqSv = window.matchMedia('(max-width: 760px)');
+        const paintSv = () => {
+          const qTxt = fbSvSearch.trim().toLowerCase();
+          const list = d.list.filter(r => {
+            if (fbOnly === 'cmt' && !r.comment) return false;
+            if (fbOnly === 'low' && !(r.overall != null && r.overall <= 3)) return false;
+            if (qTxt) {
+              const hay = `${r.comment || ''} ${r.who || ''} ${r.age || ''} ${r.branch || ''} ${r.ts || ''}`.toLowerCase();
+              if (!hay.includes(qTxt)) return false;
+            }
+            return true;
+          });
+          const showBr = showBranchCol();
+          const isMob = mqSv.matches;
+          $('#foCount', stage).textContent = `${list.length} phiếu`;
+          const sliced = list.slice(0, 100);
+          const rowsEl = $('#fbSvRows', stage), cardsEl = $('#fbSvCards', stage);
+          if (!isMob) {
+            if (cardsEl) cardsEl.innerHTML = '';
+            if (rowsEl) rowsEl.innerHTML = sliced.map(r => {
+              const isLow = r.overall != null && r.overall <= 3;
+              return `<tr class="${isLow ? 'is-low-score' : ''}">
+              <td class="tabular-nums fb-sv-ts">${esc(r.ts)}</td>${showBr ? `<td><strong class="text-gold">${esc(r.branch)}</strong></td>` : ''}<td class="ink-muted">${esc([r.who, r.age].filter(Boolean).join(' · ') || '—')}</td>
+              <td class="num">${scoreChip(r.overall)}</td><td class="num">${scoreChip(r.back)}</td><td class="num">${scoreChip(r.refer)}</td>
+              <td class="fb-sv-cmt">${r.comment ? `<span class="fb-sv-cmt-text">${esc(r.comment)}</span>` : '<span class="ink-dim">—</span>'}</td></tr>`;
+            }).join('') || `<tr><td colspan="${showBr ? 7 : 6}" class="empty">Không có phiếu phù hợp.</td></tr>`;
+          } else {
+            if (rowsEl) rowsEl.innerHTML = '';
+            if (cardsEl) cardsEl.innerHTML = sliced.length ? sliced.map(r => {
+              const isLow = r.overall != null && r.overall <= 3;
+              const guestMeta = [r.who, r.age].filter(Boolean).join(' · ');
+              return `<article class="fb-sv-card ${isLow ? 'is-low-score' : ''}">
+                <div class="fb-sv-card-top">
+                  <span class="fb-date-pill tabular-nums">${esc(r.ts)}</span>
+                  ${showBr && r.branch ? `<span class="bk-branch-tag is-br-1"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(r.branch)}</span>` : ''}
+                </div>
+                ${guestMeta ? `<div class="fb-sv-guest">${ic('users')}<span>${esc(guestMeta)}</span></div>` : ''}
+                <div class="fb-sv-scores">
+                  <div class="fb-sv-sc-box"><span>Tổng</span>${scoreChip(r.overall)}</div>
+                  <div class="fb-sv-sc-box"><span>Quay lại</span>${scoreChip(r.back)}</div>
+                  <div class="fb-sv-sc-box"><span>Giới thiệu</span>${scoreChip(r.refer)}</div>
+                </div>
+                ${r.comment ? `<div class="fb-quote-body is-compact"><span class="fb-quote-mark" aria-hidden="true">“</span><p class="fb-quote-text">${esc(r.comment)}</p></div>` : ''}
+              </article>`;
+            }).join('') : `<div class="panel-flat">${moonGateEmptyHtml('Không có phiếu khảo sát', 'Không có phiếu phù hợp bộ lọc hiện tại.')}</div>`;
           }
-          return true;
-        });
-        const showBr = showBranchCol();
-        $('#foCount', stage).textContent = `${list.length} phiếu`;
-        const sliced = list.slice(0, 100);
-        $('#fbSvRows', stage).innerHTML = sliced.map(r => {
-          const isLow = r.overall != null && r.overall <= 3;
-          return `<tr class="${isLow ? 'is-low-score' : ''}">
-            <td class="tabular-nums fb-sv-ts">${esc(r.ts)}</td>${showBr ? `<td><strong class="text-gold">${esc(r.branch)}</strong></td>` : ''}<td class="ink-muted">${esc([r.who, r.age].filter(Boolean).join(' · ') || '—')}</td>
-            <td class="num">${scoreChip(r.overall)}</td><td class="num">${scoreChip(r.back)}</td><td class="num">${scoreChip(r.refer)}</td>
-            <td class="fb-sv-cmt">${r.comment ? `<span class="fb-sv-cmt-text">${esc(r.comment)}</span>` : '<span class="ink-dim">—</span>'}</td></tr>`;
-        }).join('') || `<tr><td colspan="${showBr ? 7 : 6}" class="empty">Không có phiếu phù hợp.</td></tr>`;
-
-        const cardsEl = $('#fbSvCards', stage);
-        if (cardsEl) {
-          cardsEl.innerHTML = sliced.length ? sliced.map(r => {
-            const isLow = r.overall != null && r.overall <= 3;
-            const guestMeta = [r.who, r.age].filter(Boolean).join(' · ');
-            return `<article class="fb-sv-card ${isLow ? 'is-low-score' : ''}">
-              <div class="fb-sv-card-top">
-                <span class="fb-date-pill tabular-nums">${esc(r.ts)}</span>
-                ${showBr && r.branch ? `<span class="bk-branch-tag is-br-1"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(r.branch)}</span>` : ''}
-              </div>
-              ${guestMeta ? `<div class="fb-sv-guest">${ic('users')}<span>${esc(guestMeta)}</span></div>` : ''}
-              <div class="fb-sv-scores">
-                <div class="fb-sv-sc-box"><span>Tổng</span>${scoreChip(r.overall)}</div>
-                <div class="fb-sv-sc-box"><span>Quay lại</span>${scoreChip(r.back)}</div>
-                <div class="fb-sv-sc-box"><span>Giới thiệu</span>${scoreChip(r.refer)}</div>
-              </div>
-              ${r.comment ? `<div class="fb-quote-body is-compact"><span class="fb-quote-mark" aria-hidden="true">“</span><p class="fb-quote-text">${esc(r.comment)}</p></div>` : ''}
-            </article>`;
-          }).join('') : `<div class="panel-flat">${moonGateEmptyHtml('Không có phiếu khảo sát', 'Không có phiếu phù hợp bộ lọc hiện tại.')}</div>`;
-        }
-      };
-      paintSv();
-      triggerVisualsNow(stage);
-      bindSurveyWave(stage);
-      $('#syncSvBtn', stage).onclick = async e => {
-        const btn = e.currentTarget;
-        if (btn.dataset.busy === '1') return;
-        btn.dataset.busy = '1';
-        btn.innerHTML = `<span class="spin-ico">${ic('undo')}</span><span>Đang đồng bộ...</span>`;
-        try {
-          await loadTab('sv', stage);
-          const nextBtn = $('#syncSvBtn', stage);
-          if (nextBtn) {
-            nextBtn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
-            setTimeout(() => { if (nextBtn.isConnected) nextBtn.innerHTML = `${ic('undo')}<span>Tải lại từ Sheet</span>`; }, 1400);
-          }
-          const r = nextBtn ? nextBtn.getBoundingClientRect() : btn.getBoundingClientRect();
-          FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
-          SoundFX.spark();
-          toast('Đã đồng bộ khảo sát mới nhất');
-        } catch {
-          btn.dataset.busy = '0';
-          btn.innerHTML = `${ic('undo')}<span>Tải lại từ Sheet</span>`;
-        }
-      };
-      $('#togCritBtn', stage)?.addEventListener('click', () => {
-        showAllCrit = !showAllCrit;
-        $('#critDrawer', stage).classList.toggle('is-open', showAllCrit);
-        const tb = $('#togCritBtn', stage);
-        tb.classList.toggle('is-open', showAllCrit);
-        tb.querySelector('span:not(.exp-chev)').textContent = showAllCrit ? 'Thu gọn chi tiết' : `Xem toàn bộ ${critValid.length} tiêu chí`;
+        };
+        const onMqSv = () => {
+          if (!stage.isConnected) { mqSv.removeEventListener?.('change', onMqSv); return; }
+          paintSv();
+        };
+        mqSv.addEventListener?.('change', onMqSv);
+        paintSv();
         triggerVisualsNow(stage);
         bindSurveyWave(stage);
-      });
-      $$('[data-fo]', stage).forEach(btn => btn.onclick = () => {
-        fbOnly = btn.dataset.fo;
-        $$('[data-fo]', stage).forEach(b => { const on = b.dataset.fo === fbOnly; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
-        syncAllSlidingPills(stage);
-        paintSv();
-      });
-      $('#fbSvSearch', stage)?.addEventListener('input', e => {
-        fbSvSearch = e.target.value;
-        paintSv();
-      });
-      animateView(el, { quiet: true, routeId: 'feedback' });
-      live(async () => { if (fbTab === 'sv') await loadTab('sv', stage); }, mySeq);
+        $('#syncSvBtn', stage).onclick = async e => {
+          const btn = e.currentTarget;
+          if (btn.dataset.busy === '1') return;
+          btn.dataset.busy = '1';
+          btn.innerHTML = `<span class="spin-ico">${ic('undo')}</span><span>Đang đồng bộ...</span>`;
+          try {
+            await loadTab('sv', stage, { force: true });
+            const nextBtn = $('#syncSvBtn', stage);
+            if (nextBtn) {
+              nextBtn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
+              setTimeout(() => { if (nextBtn.isConnected) nextBtn.innerHTML = `${ic('undo')}<span>Tải lại từ Sheet</span>`; }, 1400);
+            }
+            const r = nextBtn ? nextBtn.getBoundingClientRect() : btn.getBoundingClientRect();
+            FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
+            SoundFX.spark();
+            toast('Đã đồng bộ khảo sát mới nhất');
+          } catch {
+            btn.dataset.busy = '0';
+            btn.innerHTML = `${ic('undo')}<span>Tải lại từ Sheet</span>`;
+          }
+        };
+        $('#togCritBtn', stage)?.addEventListener('click', () => {
+          showAllCrit = !showAllCrit;
+          $('#critDrawer', stage).classList.toggle('is-open', showAllCrit);
+          const tb = $('#togCritBtn', stage);
+          tb.classList.toggle('is-open', showAllCrit);
+          tb.querySelector('span:not(.exp-chev)').textContent = showAllCrit ? 'Thu gọn chi tiết' : `Xem toàn bộ ${critValid.length} tiêu chí`;
+          triggerVisualsNow(stage);
+          bindSurveyWave(stage);
+        });
+        $$('[data-fo]', stage).forEach(btn => btn.onclick = () => {
+          fbOnly = btn.dataset.fo;
+          $$('[data-fo]', stage).forEach(b => { const on = b.dataset.fo === fbOnly; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+          syncAllSlidingPills(stage);
+          paintSv();
+        });
+        let svSrT = 0;
+        $('#fbSvSearch', stage)?.addEventListener('input', e => {
+          fbSvSearch = e.target.value;
+          clearTimeout(svSrT);
+          svSrT = setTimeout(paintSv, 75);
+        });
+        animateView(el, { quiet: quiet || painted, routeId: 'feedback' });
+        painted = true;
+      };
+      if (force) renderSv(await api('/api/survey?' + q, { signal }), false);
+      else await swrGet('/api/survey?' + q, { freshMs: 20_000, signal, onData: d => renderSv(d, painted) });
+      live(async () => { if (fbTab === 'sv') await loadTab('sv', stage, { force: true }); }, mySeq);
     }
   };
 
@@ -2540,475 +2571,512 @@ function statImport(done) {
 }
 
 let stChartTab = 'rev', stSort = 'date', stSearch = '';
-async function thongKe(el) {
+async function thongKe(el, mySeq = routeSeq, signal) {
   stopLive();
-  const rb = rangeBar(() => thongKe(el), el), d = await api(`/api/stats?from=${rb.from}&to=${rb.to}`), t = d.total, redraw = () => thongKe(el);
+  const rb = rangeBar(() => thongKe(el, mySeq, signal), el);
+  const redraw = () => thongKe(el, mySeq, signal);
   const stMed = (name, cls = '', opts = {}) => `<div class="kpi-medallion tilt-pop card-media-zoom ${cls}">${opts.ring ? '<span class="gong-ring"></span>' : ''}<span class="${opts.star ? 'kpi-star-svg' : ''}" style="display:inline-flex">${ic(name)}</span></div>`;
+  let lastSig = '', painted = false;
 
-  const byDayMap = d.list.reduce((o, r) => {
-    const it = (o[r.date] ||= { label: dmy(r.date), date: r.date, rev: 0, guests: 0, tables: 0 });
-    it.rev += r.revenue || 0;
-    it.guests += r.guests || 0;
-    it.tables += r.tables || 0;
-    return o;
-  }, {});
-  const byDay = Object.values(byDayMap).sort((a, b) => a.date.localeCompare(b.date));
-  const daysCount = byDay.length;
-  const div = (a, b, r = 0) => a != null && b ? (Math.round(a / b * 10 ** r) / 10 ** r) : null;
-  const avgRevDay = daysCount ? Math.round((t.revenue || 0) / daysCount) : null;
-  const avgGuestsDay = daysCount ? div(t.guests, daysCount, 1) : null;
-  const guestsPerTable = div(t.guests, t.tables, 1);
-  const perTableRev = div(t.revenue, t.tables);
+  const renderStats = (d, quiet) => {
+    if (mySeq !== routeSeq) return;
+    const t = d.total;
+    const sig = JSON.stringify([d.list.length, t.revenue, t.guests, t.tables, d.list[0]?.date, d.list[0]?.revenue, d.list.at(-1)?.date]);
+    if (painted && sig === lastSig) return;
+    lastSig = sig;
 
-  const topList = key => {
-    const counts = d.list.reduce((o, r) => { if (r[key]) o[r[key]] = (o[r[key]] || 0) + 1; return o; }, {});
-    const sum = Object.values(counts).reduce((a, b) => a + b, 0);
-    return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({
-      name, count, pct: sum ? Math.round((count / sum) * 100) : 0,
-    }));
-  };
-  const crowdTop = topList('crowd');
-  const genderTop = topList('gender');
-  const renderTopBars = (items, emptyTxt) => items.length
-    ? `<div class="st-rank-list">${items.map((it, idx) => `<div class="st-rank-row">
-        <div class="st-rank-head"><span class="st-rank-name"><span class="st-rank-idx">${idx + 1}</span>${esc(it.name)}</span><span class="st-rank-val tabular-nums"><strong>${it.pct}%</strong> · ${it.count} ngày</span></div>
-        <div class="st-rank-track"><span class="st-rank-fill is-r${idx + 1}" style="width:${Math.max(8, it.pct)}%"></span></div>
-      </div>`).join('')}</div>`
-    : `<div class="text-xs ink-dim" style="padding:6px 0">${emptyTxt}</div>`;
+    const byDayMap = d.list.reduce((o, r) => {
+      const it = (o[r.date] ||= { label: dmy(r.date), date: r.date, rev: 0, guests: 0, tables: 0 });
+      it.rev += r.revenue || 0;
+      it.guests += r.guests || 0;
+      it.tables += r.tables || 0;
+      return o;
+    }, {});
+    const byDay = Object.values(byDayMap).sort((a, b) => a.date.localeCompare(b.date));
+    const daysCount = byDay.length;
+    const div = (a, b, r = 0) => a != null && b ? (Math.round(a / b * 10 ** r) / 10 ** r) : null;
+    const avgRevDay = daysCount ? Math.round((t.revenue || 0) / daysCount) : null;
+    const avgGuestsDay = daysCount ? div(t.guests, daysCount, 1) : null;
+    const guestsPerTable = div(t.guests, t.tables, 1);
+    const perTableRev = div(t.revenue, t.tables);
 
-  const chartSpec = tab => {
-    if (tab === 'guests') {
-      const series = byDay.map(x => ({ label: x.label, date: x.date, v: x.guests }));
-      const peak = series.reduce((m, x) => (x.v > (m?.v ?? -1) ? x : m), null);
-      return {
-        series, fmt: num, fullFmt: v => `${num(v)} khách`,
-        peakTxt: peak && peak.v > 0 ? `${dow(peak.date)} ${peak.label} · ${num(peak.v)} khách` : '—',
-        avgTxt: avgGuestsDay != null ? `${f1(avgGuestsDay)} khách/ngày` : '—',
-      };
-    }
-    if (tab === 'tables') {
-      const series = byDay.map(x => ({ label: x.label, date: x.date, v: x.tables }));
-      const peak = series.reduce((m, x) => (x.v > (m?.v ?? -1) ? x : m), null);
-      const avgTb = daysCount ? div(t.tables, daysCount, 1) : null;
-      return {
-        series, fmt: num, fullFmt: v => `${num(v)} bàn`,
-        peakTxt: peak && peak.v > 0 ? `${dow(peak.date)} ${peak.label} · ${num(peak.v)} bàn` : '—',
-        avgTxt: avgTb != null ? `${f1(avgTb)} bàn/ngày` : '—',
-      };
-    }
-    const series = byDay.map(x => ({ label: x.label, date: x.date, v: x.rev }));
-    const peak = series.reduce((m, x) => (x.v > (m?.v ?? -1) ? x : m), null);
-    return {
-      series, fmt: tr, fullFmt: vnd,
-      peakTxt: peak && peak.v > 0 ? `${dow(peak.date)} ${peak.label} · ${tr(peak.v)}` : '—',
-      avgTxt: avgRevDay != null ? `${tr(avgRevDay)}/ngày` : '—',
+    const topList = key => {
+      const counts = d.list.reduce((o, r) => { if (r[key]) o[r[key]] = (o[r[key]] || 0) + 1; return o; }, {});
+      const sum = Object.values(counts).reduce((a, b) => a + b, 0);
+      return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({
+        name, count, pct: sum ? Math.round((count / sum) * 100) : 0,
+      }));
     };
-  };
-  const buildChartHtml = tab => {
-    const sp = chartSpec(tab);
-    return `<div class="st-chart-meta">
-      <span class="st-meta-chip is-gold">${SPARK_ICON()}<span>Đỉnh: <strong class="tabular-nums">${sp.peakTxt}</strong></span></span>
-      <span class="st-meta-chip"><span>Trung bình: <strong class="tabular-nums">${sp.avgTxt}</strong></span></span>
-    </div>${barChart3D(sp.series, { fmt: sp.fmt, fullFmt: sp.fullFmt })}`;
-  };
+    const crowdTop = topList('crowd');
+    const genderTop = topList('gender');
+    const renderTopBars = (items, emptyTxt) => items.length
+      ? `<div class="st-rank-list">${items.map((it, idx) => `<div class="st-rank-row">
+          <div class="st-rank-head"><span class="st-rank-name"><span class="st-rank-idx">${idx + 1}</span>${esc(it.name)}</span><span class="st-rank-val tabular-nums"><strong>${it.pct}%</strong> · ${it.count} ngày</span></div>
+          <div class="st-rank-track"><span class="st-rank-fill is-r${idx + 1}" style="width:${Math.max(8, it.pct)}%"></span></div>
+        </div>`).join('')}</div>`
+      : `<div class="text-xs ink-dim" style="padding:6px 0">${emptyTxt}</div>`;
 
-  const money = v => v == null ? '—' : vnd(v), rowKey = r => `${r.branch_id}|${r.date}`;
-  const brTotalRev = d.by_branch.reduce((s, b) => s + (b.revenue || 0), 0);
-  const showBr = showBranchCol();
+    const chartSpec = tab => {
+      if (tab === 'guests') {
+        const series = byDay.map(x => ({ label: x.label, date: x.date, v: x.guests }));
+        const peak = series.reduce((m, x) => (x.v > (m?.v ?? -1) ? x : m), null);
+        return {
+          series, fmt: num, fullFmt: v => `${num(v)} khách`,
+          peakTxt: peak && peak.v > 0 ? `${dow(peak.date)} ${peak.label} · ${num(peak.v)} khách` : '—',
+          avgTxt: avgGuestsDay != null ? `${f1(avgGuestsDay)} khách/ngày` : '—',
+        };
+      }
+      if (tab === 'tables') {
+        const series = byDay.map(x => ({ label: x.label, date: x.date, v: x.tables }));
+        const peak = series.reduce((m, x) => (x.v > (m?.v ?? -1) ? x : m), null);
+        const avgTb = daysCount ? div(t.tables, daysCount, 1) : null;
+        return {
+          series, fmt: num, fullFmt: v => `${num(v)} bàn`,
+          peakTxt: peak && peak.v > 0 ? `${dow(peak.date)} ${peak.label} · ${num(peak.v)} bàn` : '—',
+          avgTxt: avgTb != null ? `${f1(avgTb)} bàn/ngày` : '—',
+        };
+      }
+      const series = byDay.map(x => ({ label: x.label, date: x.date, v: x.rev }));
+      const peak = series.reduce((m, x) => (x.v > (m?.v ?? -1) ? x : m), null);
+      return {
+        series, fmt: tr, fullFmt: vnd,
+        peakTxt: peak && peak.v > 0 ? `${dow(peak.date)} ${peak.label} · ${tr(peak.v)}` : '—',
+        avgTxt: avgRevDay != null ? `${tr(avgRevDay)}/ngày` : '—',
+      };
+    };
+    const buildChartHtml = tab => {
+      const sp = chartSpec(tab);
+      return `<div class="st-chart-meta">
+        <span class="st-meta-chip is-gold">${SPARK_ICON()}<span>Đỉnh: <strong class="tabular-nums">${sp.peakTxt}</strong></span></span>
+        <span class="st-meta-chip"><span>Trung bình: <strong class="tabular-nums">${sp.avgTxt}</strong></span></span>
+      </div>${barChart3D(sp.series, { fmt: sp.fmt, fullFmt: sp.fullFmt })}`;
+    };
 
-  el.innerHTML = `
-    <div class="bk-hero-banner st-hero-banner stagger-item">
-      <div class="bk-hero-left">
-        <span class="bk-hero-crest st-hero-crest" aria-hidden="true">${ic('trend')}</span>
-        <div class="bk-hero-copy">
-          <h1 class="page-h1 bk-hero-h1" aria-label="Thống kê khách">${revealChars('Thống kê khách')}</h1>
-          <div class="st-hero-range">${rb.html}</div>
+    const money = v => v == null ? '—' : vnd(v), rowKey = r => `${r.branch_id}|${r.date}`;
+    const brTotalRev = d.by_branch.reduce((s, b) => s + (b.revenue || 0), 0);
+    const showBr = showBranchCol();
+
+    el.innerHTML = `
+      <div class="bk-hero-banner st-hero-banner stagger-item">
+        <div class="bk-hero-left">
+          <span class="bk-hero-crest st-hero-crest" aria-hidden="true">${ic('trend')}</span>
+          <div class="bk-hero-copy">
+            <h1 class="page-h1 bk-hero-h1" aria-label="Thống kê khách">${revealChars('Thống kê khách')}</h1>
+            <div class="st-hero-range">${rb.html}</div>
+          </div>
+        </div>
+        <div class="st-hero-actions">
+          <button class="sm btn-secondary" id="xl">${ic('upload')}<span>Xuất Excel</span></button>
+          ${me.user.role === 'quanly' ? `<button class="sm btn-secondary" id="imp">${ic('upload')}<span>Nhập Excel</span></button>` : ''}
+          <button class="sm primary" data-magnetic id="add"><span class="mag-inner">${ic('plus')}<span>Nhập ngày</span></span></button>
         </div>
       </div>
-      <div class="st-hero-actions">
-        <button class="sm btn-secondary" id="xl">${ic('upload')}<span>Xuất Excel</span></button>
-        ${me.user.role === 'quanly' ? `<button class="sm btn-secondary" id="imp">${ic('upload')}<span>Nhập Excel</span></button>` : ''}
-        <button class="sm primary" data-magnetic id="add"><span class="mag-inner">${ic('plus')}<span>Nhập ngày</span></span></button>
-      </div>
-    </div>
 
-    <div class="st-kpi-grid">
-      <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-crimson">
-        <span class="kpi-cap-line" aria-hidden="true"></span>
-        <span class="foil-glare" aria-hidden="true"></span>
-        <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.14" viewBox="0 0 100 100" fill="none" stroke="#E8BE67" stroke-width="1.8"><circle cx="50" cy="50" r="34"/><rect x="38" y="38" width="24" height="24" rx="3"/></svg>
-        <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl">Doanh thu</div><div data-count="${t.revenue || 0}" data-kind="vnd" class="st-kpi-val kpi-num-gold">${vnd(t.revenue)}</div></div>${stMed('cash', 'kpi-medallion-crimson')}</div>
-        <div class="kpi-foot"><span class="tabular-nums">TB <strong class="text-gold">${avgRevDay ? tr(avgRevDay) + '/ngày' : '—'}</strong></span><span class="kpi-dot" aria-hidden="true">·</span><span class="tabular-nums">${daysCount} ngày</span></div>
-      </div>
-
-      <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-jade">
-        <span class="kpi-cap-line" aria-hidden="true"></span>
-        <span class="foil-glare" aria-hidden="true"></span>
-        <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100" fill="none" stroke="#2DC997" stroke-width="1.8"><circle cx="38" cy="36" r="12"/><circle cx="64" cy="40" r="10"/><path d="M18 76c2-14 14-20 20-20s18 6 20 20M54 76c1-10 8-15 14-15s13 5 14 15"/></svg>
-        <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:var(--jade-hi)">Số khách</div><div data-count="${t.guests || 0}" data-kind="num" class="st-kpi-val kpi-num-jade">${num(t.guests)}</div></div>${stMed('users', 'kpi-medallion-jade')}</div>
-        <div class="kpi-foot"><span class="tabular-nums">TB <strong class="text-jade">${avgGuestsDay != null ? f1(avgGuestsDay) + ' khách/ngày' : '—'}</strong></span></div>
-      </div>
-
-      <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-gold">
-        <span class="kpi-cap-line" aria-hidden="true"></span>
-        <span class="foil-glare" aria-hidden="true"></span>
-        <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.14" viewBox="0 0 100 100" fill="none" stroke="#E8BE67" stroke-width="1.8"><rect x="18" y="34" width="64" height="14" rx="4"/><path d="M28 48v28M72 48v28M44 48v16M56 48v16"/></svg>
-        <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl">Lượt bàn</div><div data-count="${t.tables || 0}" data-kind="num" class="st-kpi-val kpi-num-gold">${num(t.tables)}</div></div>${stMed('table', 'kpi-medallion-gold')}</div>
-        <div class="kpi-foot"><span class="tabular-nums">${guestsPerTable ? `<strong class="text-gold">${f1(guestsPerTable)}</strong> khách/bàn` : 'Chưa có số bàn'}</span>${perTableRev ? `<span class="kpi-dot" aria-hidden="true">·</span><span class="tabular-nums">${tr(perTableRev)}/bàn</span>` : ''}</div>
-      </div>
-
-      <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-amber">
-        <span class="kpi-cap-line" aria-hidden="true"></span>
-        <span class="foil-glare" aria-hidden="true"></span>
-        <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100" fill="none" stroke="#F5A623" stroke-width="1.8"><circle cx="50" cy="24" r="14"/><circle cx="75" cy="42" r="14"/><circle cx="65" cy="72" r="14"/><circle cx="35" cy="72" r="14"/><circle cx="25" cy="42" r="14"/><circle cx="50" cy="50" r="9"/></svg>
-        <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:var(--amber-hi)">DT / khách</div><div data-count="${t.per_guest_rev || 0}" data-kind="vnd" class="st-kpi-val kpi-num-gold">${t.per_guest_rev ? vnd(t.per_guest_rev) : '—'}</div></div>${stMed('star', 'kpi-medallion-amber', { star: true })}</div>
-        <div class="kpi-foot"><span class="tabular-nums">DT/bàn: <strong class="text-gold">${perTableRev ? vnd(perTableRev) : '—'}</strong></span></div>
-      </div>
-    </div>
-
-    <div class="st-insight-grid mb-4">
-      <section class="panel-flat spotlight-card st-insight-card stagger-item">
-        <div class="st-insight-head">
-          <span class="st-insight-ico">${ic('users')}</span>
-          <div><h3 class="mb-0">Phần đông khách</h3><div class="text-xs ink-dim">Top nhóm khách ghé Kẻng trong kỳ</div></div>
+      <div class="st-kpi-grid">
+        <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-crimson">
+          <span class="kpi-cap-line" aria-hidden="true"></span>
+          <span class="foil-glare" aria-hidden="true"></span>
+          <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.14" viewBox="0 0 100 100" fill="none" stroke="#E8BE67" stroke-width="1.8"><circle cx="50" cy="50" r="34"/><rect x="38" y="38" width="24" height="24" rx="3"/></svg>
+          <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl">Doanh thu</div><div data-count="${t.revenue || 0}" data-kind="vnd" class="st-kpi-val kpi-num-gold">${vnd(t.revenue)}</div></div>${stMed('cash', 'kpi-medallion-crimson')}</div>
+          <div class="kpi-foot"><span class="tabular-nums">TB <strong class="text-gold">${avgRevDay ? tr(avgRevDay) + '/ngày' : '—'}</strong></span><span class="kpi-dot" aria-hidden="true">·</span><span class="tabular-nums">${daysCount} ngày</span></div>
         </div>
-        ${renderTopBars(crowdTop, 'Chưa có ghi nhận nhóm khách.')}
-      </section>
-      <section class="panel-flat spotlight-card st-insight-card stagger-item">
-        <div class="st-insight-head">
-          <span class="st-insight-ico is-gold">${ic('chart')}</span>
-          <div><h3 class="mb-0">Tỉ lệ nam / nữ</h3><div class="text-xs ink-dim">Cơ cấu thực khách theo ca trực</div></div>
-        </div>
-        ${renderTopBars(genderTop, 'Chưa có ghi nhận tỉ lệ nam/nữ.')}
-      </section>
-    </div>
 
-    <div class="${d.by_branch.length > 1 ? 'stats-split-grid' : ''} mb-4">
-      <section data-scroll-scrub="unfold" class="panel-flat spotlight-card st-stage-card stagger-item">
-        <div class="st-stage-head">
+        <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-jade">
+          <span class="kpi-cap-line" aria-hidden="true"></span>
+          <span class="foil-glare" aria-hidden="true"></span>
+          <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100" fill="none" stroke="#2DC997" stroke-width="1.8"><circle cx="38" cy="36" r="12"/><circle cx="64" cy="40" r="10"/><path d="M18 76c2-14 14-20 20-20s18 6 20 20M54 76c1-10 8-15 14-15s13 5 14 15"/></svg>
+          <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:var(--jade-hi)">Số khách</div><div data-count="${t.guests || 0}" data-kind="num" class="st-kpi-val kpi-num-jade">${num(t.guests)}</div></div>${stMed('users', 'kpi-medallion-jade')}</div>
+          <div class="kpi-foot"><span class="tabular-nums">TB <strong class="text-jade">${avgGuestsDay != null ? f1(avgGuestsDay) + ' khách/ngày' : '—'}</strong></span></div>
+        </div>
+
+        <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-gold">
+          <span class="kpi-cap-line" aria-hidden="true"></span>
+          <span class="foil-glare" aria-hidden="true"></span>
+          <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.14" viewBox="0 0 100 100" fill="none" stroke="#E8BE67" stroke-width="1.8"><rect x="18" y="34" width="64" height="14" rx="4"/><path d="M28 48v28M72 48v28M44 48v16M56 48v16"/></svg>
+          <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl">Lượt bàn</div><div data-count="${t.tables || 0}" data-kind="num" class="st-kpi-val kpi-num-gold">${num(t.tables)}</div></div>${stMed('table', 'kpi-medallion-gold')}</div>
+          <div class="kpi-foot"><span class="tabular-nums">${guestsPerTable ? `<strong class="text-gold">${f1(guestsPerTable)}</strong> khách/bàn` : 'Chưa có số bàn'}</span>${perTableRev ? `<span class="kpi-dot" aria-hidden="true">·</span><span class="tabular-nums">${tr(perTableRev)}/bàn</span>` : ''}</div>
+        </div>
+
+        <div data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-amber">
+          <span class="kpi-cap-line" aria-hidden="true"></span>
+          <span class="foil-glare" aria-hidden="true"></span>
+          <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100" fill="none" stroke="#F5A623" stroke-width="1.8"><circle cx="50" cy="24" r="14"/><circle cx="75" cy="42" r="14"/><circle cx="65" cy="72" r="14"/><circle cx="35" cy="72" r="14"/><circle cx="25" cy="42" r="14"/><circle cx="50" cy="50" r="9"/></svg>
+          <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:var(--amber-hi)">DT / khách</div><div data-count="${t.per_guest_rev || 0}" data-kind="vnd" class="st-kpi-val kpi-num-gold">${t.per_guest_rev ? vnd(t.per_guest_rev) : '—'}</div></div>${stMed('star', 'kpi-medallion-amber', { star: true })}</div>
+          <div class="kpi-foot"><span class="tabular-nums">DT/bàn: <strong class="text-gold">${perTableRev ? vnd(perTableRev) : '—'}</strong></span></div>
+        </div>
+      </div>
+
+      <div class="st-insight-grid mb-4">
+        <section class="panel-flat spotlight-card st-insight-card stagger-item">
+          <div class="st-insight-head">
+            <span class="st-insight-ico">${ic('users')}</span>
+            <div><h3 class="mb-0">Phần đông khách</h3><div class="text-xs ink-dim">Top nhóm khách ghé Kẻng trong kỳ</div></div>
+          </div>
+          ${renderTopBars(crowdTop, 'Chưa có ghi nhận nhóm khách.')}
+        </section>
+        <section class="panel-flat spotlight-card st-insight-card stagger-item">
+          <div class="st-insight-head">
+            <span class="st-insight-ico is-gold">${ic('chart')}</span>
+            <div><h3 class="mb-0">Tỉ lệ nam / nữ</h3><div class="text-xs ink-dim">Cơ cấu thực khách theo ca trực</div></div>
+          </div>
+          ${renderTopBars(genderTop, 'Chưa có ghi nhận tỉ lệ nam/nữ.')}
+        </section>
+      </div>
+
+      <div class="${d.by_branch.length > 1 ? 'stats-split-grid' : ''} mb-4">
+        <section data-scroll-scrub="unfold" class="panel-flat spotlight-card st-stage-card stagger-item">
+          <div class="st-stage-head">
+            <div class="st-stage-title-wrap">
+              <span class="fb-fan-emblem">${MAI_ICON()}</span>
+              <div><h2 class="mb-0">Diễn biến theo ngày</h2><div class="text-xs ink-muted tabular-nums">${daysCount} ngày có ghi nhận doanh thu</div></div>
+            </div>
+            <div class="pill-track st-chart-pills" data-pill-group="stChart">
+              ${[['rev', 'Doanh thu'], ['guests', 'Khách'], ['tables', 'Bàn']].map(([k, l]) => `<button type="button" data-sttab="${k}" data-pill-active="${stChartTab === k}" class="pill-btn ${stChartTab === k ? 'on' : ''}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div id="stChartStage">${buildChartHtml(stChartTab)}</div>
+        </section>
+
+        ${d.by_branch.length > 1 ? `<section data-scroll-scrub="unfold" class="panel-flat spotlight-card st-stage-card stagger-item">
+          <div class="st-stage-head">
+            <div class="st-stage-title-wrap">
+              <span class="fb-fan-emblem">${ic('store')}</span>
+              <div><h2 class="mb-0">So sánh chi nhánh</h2><div class="text-xs ink-muted">Tỉ trọng doanh thu &amp; hiệu suất bàn</div></div>
+            </div>
+            <span class="fb-sv-count tabular-nums">${d.by_branch.length} chi nhánh</span>
+          </div>
+          <div class="st-br-list">
+            ${d.by_branch.map((b, i) => {
+              const share = brTotalRev ? Math.round(((b.revenue || 0) / brTotalRev) * 100) : 0;
+              const brTone = `is-br-${(i % 3) + 1}`;
+              return `<div class="st-br-item">
+                <div class="st-br-top">
+                  <div class="st-br-name-wrap"><span class="bk-branch-tag ${brTone}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(b.name)}</span><span class="st-br-share tabular-nums">${share}%</span></div>
+                  <strong class="text-gold tabular-nums st-br-rev">${vnd(b.revenue)}</strong>
+                </div>
+                <div class="st-rank-track"><span class="st-rank-fill is-r${(i % 3) + 1}" style="width:${Math.max(6, share)}%"></span></div>
+                <div class="st-br-sub tabular-nums">
+                  <span><strong>${num(b.guests)}</strong> khách</span>
+                  <span class="kpi-dot" aria-hidden="true">·</span>
+                  <span><strong>${num(b.tables)}</strong> bàn</span>
+                  <span class="kpi-dot" aria-hidden="true">·</span>
+                  <span>DT/khách: <strong class="text-gold">${money(b.per_guest_rev)}</strong></span>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="branch-vignette-grid">${d.by_branch.slice(0, 2).map((b, i) => `<button type="button" data-tilt-3d data-stat-br="${b.id}" class="card-interactive br-vig-card" style="padding:0;cursor:pointer;text-align:left">${branchVigSvg(i, b.name, true)}<div class="br-vig-body" style="padding:10px 12px"><div class="flex-between" style="width:100%;gap:6px"><strong class="br-vig-name" style="font-size:14.5px">${esc(b.name.replace(/^Kẻng\s+BBQ\s+/i, ''))}</strong><span class="br-vig-go">Xem chi tiết →</span></div></div></button>`).join('')}</div>
+        </section>` : ''}
+      </div>
+
+      <section class="panel-flat st-daily-panel stagger-item">
+        <div class="st-daily-head">
           <div class="st-stage-title-wrap">
-            <span class="fb-fan-emblem">${MAI_ICON()}</span>
-            <div><h2 class="mb-0">Diễn biến theo ngày</h2><div class="text-xs ink-muted tabular-nums">${daysCount} ngày có ghi nhận doanh thu</div></div>
+            <span class="fb-fan-emblem">${ic('calendar')}</span>
+            <div><h2 class="mb-0">Chi tiết theo ngày</h2><div class="text-xs ink-muted tabular-nums" id="stDailySub">${d.list.length} bản ghi</div></div>
           </div>
-          <div class="pill-track st-chart-pills" data-pill-group="stChart">
-            ${[['rev', 'Doanh thu'], ['guests', 'Khách'], ['tables', 'Bàn']].map(([k, l]) => `<button type="button" data-sttab="${k}" data-pill-active="${stChartTab === k}" class="pill-btn ${stChartTab === k ? 'on' : ''}">${l}</button>`).join('')}
-          </div>
-        </div>
-        <div id="stChartStage">${buildChartHtml(stChartTab)}</div>
-      </section>
-
-      ${d.by_branch.length > 1 ? `<section data-scroll-scrub="unfold" class="panel-flat spotlight-card st-stage-card stagger-item">
-        <div class="st-stage-head">
-          <div class="st-stage-title-wrap">
-            <span class="fb-fan-emblem">${ic('store')}</span>
-            <div><h2 class="mb-0">So sánh chi nhánh</h2><div class="text-xs ink-muted">Tỉ trọng doanh thu &amp; hiệu suất bàn</div></div>
-          </div>
-          <span class="fb-sv-count tabular-nums">${d.by_branch.length} chi nhánh</span>
-        </div>
-        <div class="st-br-list">
-          ${d.by_branch.map((b, i) => {
-            const share = brTotalRev ? Math.round(((b.revenue || 0) / brTotalRev) * 100) : 0;
-            const brTone = `is-br-${(i % 3) + 1}`;
-            return `<div class="st-br-item">
-              <div class="st-br-top">
-                <div class="st-br-name-wrap"><span class="bk-branch-tag ${brTone}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(b.name)}</span><span class="st-br-share tabular-nums">${share}%</span></div>
-                <strong class="text-gold tabular-nums st-br-rev">${vnd(b.revenue)}</strong>
-              </div>
-              <div class="st-rank-track"><span class="st-rank-fill is-r${(i % 3) + 1}" style="width:${Math.max(6, share)}%"></span></div>
-              <div class="st-br-sub tabular-nums">
-                <span><strong>${num(b.guests)}</strong> khách</span>
-                <span class="kpi-dot" aria-hidden="true">·</span>
-                <span><strong>${num(b.tables)}</strong> bàn</span>
-                <span class="kpi-dot" aria-hidden="true">·</span>
-                <span>DT/khách: <strong class="text-gold">${money(b.per_guest_rev)}</strong></span>
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
-        <div class="branch-vignette-grid">${d.by_branch.slice(0, 2).map((b, i) => `<button type="button" data-tilt-3d data-stat-br="${b.id}" class="card-interactive br-vig-card" style="padding:0;cursor:pointer;text-align:left">${branchVigSvg(i, b.name, true)}<div class="br-vig-body" style="padding:10px 12px"><div class="flex-between" style="width:100%;gap:6px"><strong class="br-vig-name" style="font-size:14.5px">${esc(b.name.replace(/^Kẻng\s+BBQ\s+/i, ''))}</strong><span class="br-vig-go">Xem chi tiết →</span></div></div></button>`).join('')}</div>
-      </section>` : ''}
-    </div>
-
-    <section class="panel-flat st-daily-panel stagger-item">
-      <div class="st-daily-head">
-        <div class="st-stage-title-wrap">
-          <span class="fb-fan-emblem">${ic('calendar')}</span>
-          <div><h2 class="mb-0">Chi tiết theo ngày</h2><div class="text-xs ink-muted tabular-nums" id="stDailySub">${d.list.length} bản ghi</div></div>
-        </div>
-        <div class="st-daily-controls">
-          <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="stSearchInput" type="search" value="${esc(stSearch)}" placeholder="Tìm ngày, nhóm khách..."></div>
-          <div class="pill-track" data-pill-group="stSort">
-            ${[['date', 'Mới nhất'], ['rev', 'Doanh thu'], ['guests', 'Đông khách']].map(([k, l]) => `<button type="button" data-stsort="${k}" data-pill-active="${stSort === k}" class="pill-btn ${stSort === k ? 'on' : ''}">${l}</button>`).join('')}
+          <div class="st-daily-controls">
+            <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="stSearchInput" type="search" value="${esc(stSearch)}" placeholder="Tìm ngày, nhóm khách..."></div>
+            <div class="pill-track" data-pill-group="stSort">
+              ${[['date', 'Mới nhất'], ['rev', 'Doanh thu'], ['guests', 'Đông khách']].map(([k, l]) => `<button type="button" data-stsort="${k}" data-pill-active="${stSort === k}" class="pill-btn ${stSort === k ? 'on' : ''}">${l}</button>`).join('')}
+            </div>
           </div>
         </div>
-      </div>
-      <div class="table-wrap st-table-wrap"><table class="fb-sv-table st-daily-table"><thead><tr><th>Ngày</th>${showBr ? '<th>Chi nhánh</th>' : ''}<th class="num">Doanh thu</th><th class="num">Bàn</th><th class="num">Khách</th><th>Nam/nữ</th><th>Phần đông</th><th class="num">DT/bàn</th><th class="num">DT/khách</th><th></th></tr></thead>
-        <tbody id="statDailyBody"></tbody></table></div>
-      <div id="statDailyCards" class="st-daily-cards"></div>
-      <div id="stMoreWrap"></div>
-    </section>`;
+        <div class="table-wrap st-table-wrap"><table class="fb-sv-table st-daily-table"><thead><tr><th>Ngày</th>${showBr ? '<th>Chi nhánh</th>' : ''}<th class="num">Doanh thu</th><th class="num">Bàn</th><th class="num">Khách</th><th>Nam/nữ</th><th>Phần đông</th><th class="num">DT/bàn</th><th class="num">DT/khách</th><th></th></tr></thead>
+          <tbody id="statDailyBody"></tbody></table></div>
+        <div id="statDailyCards" class="st-daily-cards"></div>
+        <div id="stMoreWrap"></div>
+      </section>`;
 
-  rb.bind();
-  syncAllSlidingPills(el);
-
-  $$('[data-sttab]', el).forEach(btn => btn.onclick = () => {
-    const next = btn.dataset.sttab;
-    if (next === stChartTab) return;
-    stChartTab = next;
-    $$('[data-sttab]', el).forEach(b => { const on = b.dataset.sttab === stChartTab; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+    rb.bind();
     syncAllSlidingPills(el);
-    const stage = $('#stChartStage', el);
-    stage.innerHTML = buildChartHtml(stChartTab);
-    triggerVisualsNow(stage);
-  });
 
-  const find = k => d.list.find(r => rowKey(r) === k);
-  let statsExpanded = false;
-  const bindRowActions = root => {
-    $$('[data-se]', root).forEach(b => b.onclick = () => statForm(find(b.dataset.se), d, redraw));
-    $$('[data-x]', root).forEach(b => b.onclick = safe(async () => {
-      const r = find(b.dataset.x);
-      if (!await tetConfirm({ title: 'Xóa số liệu ngày', message: `Bạn có chắc muốn xóa số liệu ngày ${dmyFull(r.date)}?`, confirmLabel: 'Xóa số liệu', danger: true })) return;
-      await post('/api/stats/delete', { branch_id: r.branch_id, date: r.date });
-      toast('Đã xóa');
-      redraw();
-    }));
-  };
-
-  const renderStatRows = () => {
-    const qTxt = stSearch.trim().toLowerCase();
-    const filtered = d.list.filter(r => {
-      if (!qTxt) return true;
-      const hay = `${dow(r.date)} ${dmy(r.date)} ${dmyFull(r.date)} ${r.branch || ''} ${r.gender || ''} ${r.crowd || ''}`.toLowerCase();
-      return hay.includes(qTxt);
+    $$('[data-sttab]', el).forEach(btn => btn.onclick = () => {
+      const next = btn.dataset.sttab;
+      if (next === stChartTab) return;
+      stChartTab = next;
+      $$('[data-sttab]', el).forEach(b => { const on = b.dataset.sttab === stChartTab; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+      syncAllSlidingPills(el);
+      const stage = $('#stChartStage', el);
+      stage.innerHTML = buildChartHtml(stChartTab);
+      triggerVisualsNow(stage);
     });
-    const sorted = [...filtered].sort((a, b) => {
-      if (stSort === 'rev') return (b.revenue || 0) - (a.revenue || 0);
-      if (stSort === 'guests') return (b.guests || 0) - (a.guests || 0);
-      return b.date.localeCompare(a.date);
-    });
-    const shown = statsExpanded ? sorted : sorted.slice(0, 15);
-    const subEl = $('#stDailySub', el);
-    if (subEl) subEl.textContent = qTxt ? `${filtered.length} / ${d.list.length} bản ghi` : `${d.list.length} bản ghi`;
 
-    const body = $('#statDailyBody', el);
-    body.innerHTML = shown.map(r => {
-      const dw = dow(r.date), isWknd = dw === 'T7' || dw === 'CN';
-      const brToneCls = r.branch_id ? `is-br-${((Number(r.branch_id) - 1) % 3) + 1}` : '';
-      return `<tr class="row-scroll-item">
-        <td class="tabular-nums st-date-cell"><span class="st-dow ${isWknd ? 'is-wknd' : ''}">${dw}</span><strong>${dmy(r.date)}</strong></td>
-        ${showBr ? `<td><span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(r.branch)}</span></td>` : ''}
-        <td class="num text-gold fw-bold tabular-nums">${money(r.revenue)}</td>
-        <td class="num tabular-nums">${r.tables ?? '—'}</td>
-        <td class="num tabular-nums">${r.guests ?? '—'}</td>
-        <td>${r.gender ? `<span class="st-demo-chip">${esc(r.gender)}</span>` : '<span class="ink-dim">—</span>'}</td>
-        <td>${r.crowd ? `<span class="st-demo-chip is-gold">${esc(r.crowd)}</span>` : '<span class="ink-dim">—</span>'}</td>
-        <td class="num tabular-nums ink-muted">${money(div(r.revenue, r.tables))}</td>
-        <td class="num tabular-nums text-gold">${money(div(r.revenue, r.guests))}</td>
-        <td style="white-space:nowrap;text-align:right"><button class="sm btn-secondary" data-se="${rowKey(r)}">${ic('pencil')}<span>Sửa</span></button> <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button></td>
-      </tr>`;
-    }).join('') || `<tr><td colspan="${showBr ? 10 : 9}" class="empty">Chưa có số liệu phù hợp.</td></tr>`;
-    bindRowActions(body);
+    const find = k => d.list.find(r => rowKey(r) === k);
+    let statsExpanded = false;
+    const bindRowActions = root => {
+      $$('[data-se]', root).forEach(b => b.onclick = () => statForm(find(b.dataset.se), d, redraw));
+      $$('[data-x]', root).forEach(b => b.onclick = safe(async () => {
+        const r = find(b.dataset.x);
+        if (!await tetConfirm({ title: 'Xóa số liệu ngày', message: `Bạn có chắc muốn xóa số liệu ngày ${dmyFull(r.date)}?`, confirmLabel: 'Xóa số liệu', danger: true })) return;
+        await post('/api/stats/delete', { branch_id: r.branch_id, date: r.date });
+        toast('Đã xóa');
+        redraw();
+      }));
+    };
 
-    const cards = $('#statDailyCards', el);
-    if (cards) {
-      cards.innerHTML = shown.length ? shown.map(r => {
-        const dw = dow(r.date), isWknd = dw === 'T7' || dw === 'CN';
-        const brToneCls = r.branch_id ? `is-br-${((Number(r.branch_id) - 1) % 3) + 1}` : '';
-        return `<article class="st-mcard">
-          <div class="st-mcard-top">
-            <div class="st-mcard-date"><span class="st-dow ${isWknd ? 'is-wknd' : ''}">${dw}</span><strong>${dmyFull(r.date)}</strong>${showBr && r.branch ? `<span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(r.branch)}</span>` : ''}</div>
-            <strong class="st-mcard-rev tabular-nums">${money(r.revenue)}</strong>
-          </div>
-          <div class="st-mcard-grid">
-            <div class="st-mcard-cell"><span>Khách</span><strong class="tabular-nums">${r.guests ?? '—'}</strong></div>
-            <div class="st-mcard-cell"><span>Bàn</span><strong class="tabular-nums">${r.tables ?? '—'}</strong></div>
-            <div class="st-mcard-cell"><span>DT/bàn</span><strong class="tabular-nums">${div(r.revenue, r.tables) != null ? tr(div(r.revenue, r.tables)) : '—'}</strong></div>
-            <div class="st-mcard-cell"><span>DT/khách</span><strong class="tabular-nums text-gold">${div(r.revenue, r.guests) != null ? tr(div(r.revenue, r.guests)) : '—'}</strong></div>
-          </div>
-          <div class="st-mcard-foot">
-            <div class="st-mcard-tags">
-              ${r.crowd ? `<span class="st-demo-chip is-gold">${esc(r.crowd)}</span>` : ''}
-              ${r.gender ? `<span class="st-demo-chip">${esc(r.gender)}</span>` : ''}
-            </div>
-            <div class="st-mcard-acts">
-              <button class="sm btn-secondary" data-se="${rowKey(r)}">${ic('pencil')}<span>Sửa</span></button>
-              <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button>
-            </div>
-          </div>
-        </article>`;
-      }).join('') : `<div style="padding:14px">${moonGateEmptyHtml('Chưa có số liệu', qTxt ? 'Không tìm thấy ngày khớp bộ lọc.' : 'Bấm "Nhập ngày" để ghi nhận doanh thu và lượng khách.')}</div>`;
-      bindRowActions(cards);
-    }
-
-    const moreWrap = $('#stMoreWrap', el);
-    if (moreWrap) {
-      moreWrap.innerHTML = sorted.length > 15 ? `<div class="dash-bk-more"><button type="button" id="toggleAllStatsBtn" class="sm btn-secondary dash-bk-more-btn ${statsExpanded ? 'is-open' : ''}">${MAI_ICON()}<span>${statsExpanded ? 'Thu gọn danh sách' : `Xem thêm ${sorted.length - 15} ngày`}</span><span class="exp-chev">${CHEV_D()}</span></button></div>` : '';
-      $('#toggleAllStatsBtn', moreWrap)?.addEventListener('click', () => {
-        statsExpanded = !statsExpanded;
-        renderStatRows();
+    const mqSt = window.matchMedia('(max-width: 760px)');
+    const renderStatRows = () => {
+      const qTxt = stSearch.trim().toLowerCase();
+      const filtered = d.list.filter(r => {
+        if (!qTxt) return true;
+        const hay = `${dow(r.date)} ${dmy(r.date)} ${dmyFull(r.date)} ${r.branch || ''} ${r.gender || ''} ${r.crowd || ''}`.toLowerCase();
+        return hay.includes(qTxt);
       });
-    }
+      const sorted = [...filtered].sort((a, b) => {
+        if (stSort === 'rev') return (b.revenue || 0) - (a.revenue || 0);
+        if (stSort === 'guests') return (b.guests || 0) - (a.guests || 0);
+        return b.date.localeCompare(a.date);
+      });
+      const shown = statsExpanded ? sorted : sorted.slice(0, 15);
+      const subEl = $('#stDailySub', el);
+      if (subEl) subEl.textContent = qTxt ? `${filtered.length} / ${d.list.length} bản ghi` : `${d.list.length} bản ghi`;
+
+      const body = $('#statDailyBody', el), cards = $('#statDailyCards', el);
+      if (!mqSt.matches) {
+        if (cards) cards.innerHTML = '';
+        if (body) {
+          body.innerHTML = shown.map(r => {
+            const dw = dow(r.date), isWknd = dw === 'T7' || dw === 'CN';
+            const brToneCls = r.branch_id ? `is-br-${((Number(r.branch_id) - 1) % 3) + 1}` : '';
+            return `<tr class="row-scroll-item">
+              <td class="tabular-nums st-date-cell"><span class="st-dow ${isWknd ? 'is-wknd' : ''}">${dw}</span><strong>${dmy(r.date)}</strong></td>
+              ${showBr ? `<td><span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(r.branch)}</span></td>` : ''}
+              <td class="num text-gold fw-bold tabular-nums">${money(r.revenue)}</td>
+              <td class="num tabular-nums">${r.tables ?? '—'}</td>
+              <td class="num tabular-nums">${r.guests ?? '—'}</td>
+              <td>${r.gender ? `<span class="st-demo-chip">${esc(r.gender)}</span>` : '<span class="ink-dim">—</span>'}</td>
+              <td>${r.crowd ? `<span class="st-demo-chip is-gold">${esc(r.crowd)}</span>` : '<span class="ink-dim">—</span>'}</td>
+              <td class="num tabular-nums ink-muted">${money(div(r.revenue, r.tables))}</td>
+              <td class="num tabular-nums text-gold">${money(div(r.revenue, r.guests))}</td>
+              <td style="white-space:nowrap;text-align:right"><button class="sm btn-secondary" data-se="${rowKey(r)}">${ic('pencil')}<span>Sửa</span></button> <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button></td>
+            </tr>`;
+          }).join('') || `<tr><td colspan="${showBr ? 10 : 9}" class="empty">Chưa có số liệu phù hợp.</td></tr>`;
+          bindRowActions(body);
+        }
+      } else {
+        if (body) body.innerHTML = '';
+        if (cards) {
+          cards.innerHTML = shown.length ? shown.map(r => {
+            const dw = dow(r.date), isWknd = dw === 'T7' || dw === 'CN';
+            const brToneCls = r.branch_id ? `is-br-${((Number(r.branch_id) - 1) % 3) + 1}` : '';
+            return `<article class="st-mcard">
+              <div class="st-mcard-top">
+                <div class="st-mcard-date"><span class="st-dow ${isWknd ? 'is-wknd' : ''}">${dw}</span><strong>${dmyFull(r.date)}</strong>${showBr && r.branch ? `<span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(r.branch)}</span>` : ''}</div>
+                <strong class="st-mcard-rev tabular-nums">${money(r.revenue)}</strong>
+              </div>
+              <div class="st-mcard-grid">
+                <div class="st-mcard-cell"><span>Khách</span><strong class="tabular-nums">${r.guests ?? '—'}</strong></div>
+                <div class="st-mcard-cell"><span>Bàn</span><strong class="tabular-nums">${r.tables ?? '—'}</strong></div>
+                <div class="st-mcard-cell"><span>DT/bàn</span><strong class="tabular-nums">${div(r.revenue, r.tables) != null ? tr(div(r.revenue, r.tables)) : '—'}</strong></div>
+                <div class="st-mcard-cell"><span>DT/khách</span><strong class="tabular-nums text-gold">${div(r.revenue, r.guests) != null ? tr(div(r.revenue, r.guests)) : '—'}</strong></div>
+              </div>
+              <div class="st-mcard-foot">
+                <div class="st-mcard-tags">
+                  ${r.crowd ? `<span class="st-demo-chip is-gold">${esc(r.crowd)}</span>` : ''}
+                  ${r.gender ? `<span class="st-demo-chip">${esc(r.gender)}</span>` : ''}
+                </div>
+                <div class="st-mcard-acts">
+                  <button class="sm btn-secondary" data-se="${rowKey(r)}">${ic('pencil')}<span>Sửa</span></button>
+                  <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button>
+                </div>
+              </div>
+            </article>`;
+          }).join('') : `<div style="padding:14px">${moonGateEmptyHtml('Chưa có số liệu', qTxt ? 'Không tìm thấy ngày khớp bộ lọc.' : 'Bấm "Nhập ngày" để ghi nhận doanh thu và lượng khách.')}</div>`;
+          bindRowActions(cards);
+        }
+      }
+
+      const moreWrap = $('#stMoreWrap', el);
+      if (moreWrap) {
+        moreWrap.innerHTML = sorted.length > 15 ? `<div class="dash-bk-more"><button type="button" id="toggleAllStatsBtn" class="sm btn-secondary dash-bk-more-btn ${statsExpanded ? 'is-open' : ''}">${MAI_ICON()}<span>${statsExpanded ? 'Thu gọn danh sách' : `Xem thêm ${sorted.length - 15} ngày`}</span><span class="exp-chev">${CHEV_D()}</span></button></div>` : '';
+        $('#toggleAllStatsBtn', moreWrap)?.addEventListener('click', () => {
+          statsExpanded = !statsExpanded;
+          renderStatRows();
+        });
+      }
+    };
+    const onMqSt = () => {
+      if (mySeq !== routeSeq || !$('#statDailyBody', el)) { mqSt.removeEventListener?.('change', onMqSt); return; }
+      renderStatRows();
+    };
+    mqSt.addEventListener?.('change', onMqSt);
+    renderStatRows();
+
+    $$('[data-stsort]', el).forEach(btn => btn.onclick = () => {
+      const next = btn.dataset.stsort;
+      if (next === stSort) return;
+      stSort = next;
+      $$('[data-stsort]', el).forEach(b => { const on = b.dataset.stsort === stSort; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+      syncAllSlidingPills(el);
+      renderStatRows();
+    });
+    let stSrT = 0;
+    $('#stSearchInput', el)?.addEventListener('input', e => {
+      stSearch = e.target.value;
+      clearTimeout(stSrT);
+      stSrT = setTimeout(renderStatRows, 75);
+    });
+
+    $('#add', el).onclick = () => statForm({ date: today() }, d, redraw);
+    $('#imp', el)?.addEventListener('click', () => statImport(redraw));
+    $$('[data-stat-br]', el).forEach(btn => btn.onclick = () => {
+      clearSwrCache(); localStorage.setItem('nv-branch', btn.dataset.statBr); syncBranchBar(); redraw();
+    });
+    $('#xl', el).onclick = safe(async e => {
+      const btn = e.currentTarget;
+      btn.classList.add('btn-export-sweep');
+      const r = btn.getBoundingClientRect();
+      const { buildXlsx } = await import('/xlsx-lite.js');
+      const cols = [['Ngày', 'text'], ['Chi nhánh', 'text'], ['Doanh thu', 'int'], ['Số lượt bàn', 'int'], ['Số lượng khách', 'int'], ['Tỉ lệ nam/nữ', 'text'], ['Phần đông khách', 'text']];
+      download(new Blob([buildXlsx([{ name: 'Thong_ke_khach', columns: cols.map(([label, type]) => ({ label, type })), header: cols.map(c => c[0]), rows: d.list.map(r => [dmyFull(r.date), r.branch, r.revenue ?? '', r.tables ?? '', r.guests ?? '', r.gender, r.crowd]) }])], { type: XLSX_T }), `keng-kh_thong-ke-khach_${rb.from}_${rb.to}.xlsx`);
+      SoundFX.spark();
+      FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
+      setTimeout(() => btn.classList.remove('btn-export-sweep'), 420);
+    });
+    animateView(el, { quiet: quiet || painted, routeId: 'thong-ke' });
+    painted = true;
   };
-  renderStatRows();
 
-  $$('[data-stsort]', el).forEach(btn => btn.onclick = () => {
-    const next = btn.dataset.stsort;
-    if (next === stSort) return;
-    stSort = next;
-    $$('[data-stsort]', el).forEach(b => { const on = b.dataset.stsort === stSort; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
-    syncAllSlidingPills(el);
-    renderStatRows();
-  });
-  $('#stSearchInput', el)?.addEventListener('input', e => {
-    stSearch = e.target.value;
-    renderStatRows();
-  });
-
-  $('#add', el).onclick = () => statForm({ date: today() }, d, redraw);
-  $('#imp', el)?.addEventListener('click', () => statImport(redraw));
-  $$('[data-stat-br]', el).forEach(btn => btn.onclick = () => {
-    clearSwrCache(); localStorage.setItem('nv-branch', btn.dataset.statBr); syncBranchBar(); redraw();
-  });
-  $('#xl', el).onclick = safe(async e => {
-    const btn = e.currentTarget;
-    btn.classList.add('btn-export-sweep');
-    const r = btn.getBoundingClientRect();
-    const { buildXlsx } = await import('/xlsx-lite.js');
-    const cols = [['Ngày', 'text'], ['Chi nhánh', 'text'], ['Doanh thu', 'int'], ['Số lượt bàn', 'int'], ['Số lượng khách', 'int'], ['Tỉ lệ nam/nữ', 'text'], ['Phần đông khách', 'text']];
-    download(new Blob([buildXlsx([{ name: 'Thong_ke_khach', columns: cols.map(([label, type]) => ({ label, type })), header: cols.map(c => c[0]), rows: d.list.map(r => [dmyFull(r.date), r.branch, r.revenue ?? '', r.tables ?? '', r.guests ?? '', r.gender, r.crowd]) }])], { type: XLSX_T }), `keng-kh_thong-ke-khach_${rb.from}_${rb.to}.xlsx`);
-    SoundFX.spark();
-    FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
-    setTimeout(() => btn.classList.remove('btn-export-sweep'), 420);
-  });
-  animateView(el, { quiet: false, routeId: 'thong-ke' });
+  await swrGet(`/api/stats?from=${rb.from}&to=${rb.to}`, { freshMs: 10_000, signal, onData: d => renderStats(d, painted) });
 }
 
 // ================= CÀI ĐẶT =================
-async function caiDat(el) {
+async function caiDat(el, mySeq = routeSeq, signal) {
   stopLive();
-  const [d, sv] = await Promise.all([
-    api('/api/branch-map'),
-    api(`/api/survey?from=${addDays(today(), -29)}&to=${today()}`).catch(() => null),
-  ]);
-  const prefs = getTetPrefs();
-  const perf = getPerfInfo();
-  const tierLabel = { cinema: 'Cinema 3D', balanced: 'Cân bằng', lite: 'Tối giản', minimal: 'Tối giản' }[prefs.fxLevel || perf.tier] || 'Cinema 3D';
-  const fpsLbl = perf.fps ? `${perf.fps}fps · ${tierLabel}` : tierLabel;
-  const maiLbl = prefs.maiIntensity === 0 ? 'Tắt' : prefs.maiIntensity <= 30 ? `Nhẹ ${prefs.maiIntensity}%` : prefs.maiIntensity <= 70 ? `${prefs.maiIntensity}%` : `Rực rỡ ${prefs.maiIntensity}%`;
-  const svOk = sv && !sv.error;
-  el.innerHTML = `
-    <div class="page-head-tet"><h1 class="page-h1" aria-label="Cài đặt">${revealChars('Cài đặt')}</h1></div>
-    <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item mb-4 stack-3" style="padding:20px">
-      <div class="flex-between">
-        <h2 class="mb-0">Khảo sát khách (Google Sheet)</h2>
-        <span class="badge ${svOk ? 'ok' : 'warn'}">${svOk ? 'Đã kết nối' : 'Chưa đồng bộ'}</span>
-      </div>
-      <div class="text-xs ink-muted tabular-nums" id="setSvMeta">Cập nhật: <strong class="ink-main">${sv?.fetched_at ? hm(sv.fetched_at) : '—'}</strong>${sv?.error ? ` · <span class="text-coral">${esc(sv.error)}</span>` : ''}</div>
-      <div><button type="button" id="setSyncSvBtn" class="sm btn-secondary">${ic('undo')} Tải lại dữ liệu khảo sát</button></div>
-    </section>
-    <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item mb-4" style="padding:20px">
-      <h2 class="mb-3">Ghép tên chi nhánh trong Sheet</h2>
-      <div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th>Tên trong Google Sheet</th></tr></thead><tbody>${d.branches.map(b => `<tr><td><strong>${esc(b.name)}</strong></td><td><select data-b="${b.id}"><option value="">Tự nhận theo tên chi nhánh</option>${d.sheet_names.map(n => `<option ${b.sheet_name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
-    </section>
-    ${maiDivider('Hiệu ứng & Âm thanh')}
-    <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item stack-3" style="padding:20px">
-      <div class="flex-between">
-        <div class="flex-row"><h2 class="mb-0">Hiệu ứng Tết &amp; Âm thanh</h2><span class="perf-badge tabular-nums">${esc(fpsLbl)}</span></div>
-        <button type="button" id="replayBtn" class="sm btn-secondary">${SPARK_ICON()}<span>Xem lại khai màn</span></button>
-      </div>
-      <div class="dlg-switch-box" style="margin:0">
-        <div class="text-xs fw-bold ink-main">Hoa mai &amp; Hoa đào rơi</div>
-        <div class="keng-slider-wrap" style="--pct:${prefs.maiIntensity}%">
-          <span id="maiBubble" class="slider-bubble">${maiLbl}</span>
-          <input id="maiSlider" type="range" min="0" max="100" step="10" value="${prefs.maiIntensity}" class="keng-slider" aria-label="Hoa mai &amp; Hoa đào rơi">
-        </div>
-      </div>
-      <div class="dlg-switch-box stack-3" style="margin:0">
+  const svPath = `/api/survey?from=${addDays(today(), -29)}&to=${today()}`;
+  let lastD = null, lastSv = null, lastSig = '', painted = false;
+  const renderCd = () => {
+    if (mySeq !== routeSeq || !lastD) return;
+    const d = lastD, sv = lastSv;
+    const sig = JSON.stringify([d.branches, d.sheet_names, sv?.fetched_at || '', sv?.error || '']);
+    if (painted && sig === lastSig) return;
+    lastSig = sig;
+    const prefs = getTetPrefs();
+    const perf = getPerfInfo();
+    const tierLabel = { cinema: 'Cinema 3D', balanced: 'Cân bằng', lite: 'Tối giản', minimal: 'Tối giản' }[prefs.fxLevel || perf.tier] || 'Cinema 3D';
+    const fpsLbl = perf.fps ? `${perf.fps}fps · ${tierLabel}` : tierLabel;
+    const maiLbl = prefs.maiIntensity === 0 ? 'Tắt' : prefs.maiIntensity <= 30 ? `Nhẹ ${prefs.maiIntensity}%` : prefs.maiIntensity <= 70 ? `${prefs.maiIntensity}%` : `Rực rỡ ${prefs.maiIntensity}%`;
+    const svOk = sv && !sv.error;
+    el.innerHTML = `
+      <div class="page-head-tet"><h1 class="page-h1" aria-label="Cài đặt">${revealChars('Cài đặt')}</h1></div>
+      <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item mb-4 stack-3" style="padding:20px">
         <div class="flex-between">
-          <div class="flex-row"><button type="button" id="sndTog" role="switch" aria-checked="${prefs.soundEnabled}" class="toggle-track"><span class="toggle-knob"></span></button><span class="text-xs fw-bold ink-main">Âm thanh Kẻng &amp; Pháo hoa</span></div>
-          <button type="button" id="testGongBtn" class="sm btn-secondary">Thử tiếng Kẻng</button>
+          <h2 class="mb-0">Khảo sát khách (Google Sheet)</h2>
+          <span class="badge ${svOk ? 'ok' : 'warn'}">${svOk ? 'Đã kết nối' : 'Chưa đồng bộ'}</span>
         </div>
-        <div style="padding-top:10px;border-top:1px solid var(--line)">
-          <div class="text-xs fw-bold ink-muted">Âm lượng</div>
-          <div class="keng-slider-wrap" style="--pct:${prefs.soundVolume}%">
-            <span id="volBubble" class="slider-bubble">${prefs.soundVolume}%</span>
-            <input id="volSlider" type="range" min="0" max="100" step="5" value="${prefs.soundVolume}" class="keng-slider" aria-label="Âm lượng">
-          </div>
-        </div>
-      </div>
-      <div class="dlg-switch-box" style="margin:0">
+        <div class="text-xs ink-muted tabular-nums" id="setSvMeta">Cập nhật: <strong class="ink-main">${sv?.fetched_at ? hm(sv.fetched_at) : '—'}</strong>${sv?.error ? ` · <span class="text-coral">${esc(sv.error)}</span>` : ''}</div>
+        <div><button type="button" id="setSyncSvBtn" class="sm btn-secondary">${ic('undo')} Tải lại dữ liệu khảo sát</button></div>
+      </section>
+      <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item mb-4" style="padding:20px">
+        <h2 class="mb-3">Ghép tên chi nhánh trong Sheet</h2>
+        <div class="table-wrap"><table><thead><tr><th>Chi nhánh</th><th>Tên trong Google Sheet</th></tr></thead><tbody>${d.branches.map(b => `<tr><td><strong>${esc(b.name)}</strong></td><td><select data-b="${b.id}"><option value="">Tự nhận theo tên chi nhánh</option>${d.sheet_names.map(n => `<option ${b.sheet_name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
+      </section>
+      ${maiDivider('Hiệu ứng & Âm thanh')}
+      <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item stack-3" style="padding:20px">
         <div class="flex-between">
-          <div>
-            <div class="text-xs fw-bold ink-main">Mức độ hiệu ứng 3D &amp; Motion</div>
-            <div class="text-xs ink-dim" style="margin-top:2px">Cinema 3D bật đầy đủ Lân 3D, không gian đèn lồng 3D, vật lý Verlet &amp; morphing</div>
-          </div>
-          <div class="pill-track" data-pill-group="fxLevel">
-            ${[['cinema', 'Cinema 3D'], ['balanced', 'Cân bằng'], ['minimal', 'Tối giản']].map(([k, l]) => `<button type="button" data-fxlvl="${k}" data-pill-active="${prefs.fxLevel === k}" class="pill-btn ${prefs.fxLevel === k ? 'on' : ''}">${l}</button>`).join('')}
+          <div class="flex-row"><h2 class="mb-0">Hiệu ứng Tết &amp; Âm thanh</h2><span class="perf-badge tabular-nums">${esc(fpsLbl)}</span></div>
+          <button type="button" id="replayBtn" class="sm btn-secondary">${SPARK_ICON()}<span>Xem lại khai màn</span></button>
+        </div>
+        <div class="dlg-switch-box" style="margin:0">
+          <div class="text-xs fw-bold ink-main">Hoa mai &amp; Hoa đào rơi</div>
+          <div class="keng-slider-wrap" style="--pct:${prefs.maiIntensity}%">
+            <span id="maiBubble" class="slider-bubble">${maiLbl}</span>
+            <input id="maiSlider" type="range" min="0" max="100" step="10" value="${prefs.maiIntensity}" class="keng-slider" aria-label="Hoa mai &amp; Hoa đào rơi">
           </div>
         </div>
-      </div>
-    </section>`;
+        <div class="dlg-switch-box stack-3" style="margin:0">
+          <div class="flex-between">
+            <div class="flex-row"><button type="button" id="sndTog" role="switch" aria-checked="${prefs.soundEnabled}" class="toggle-track"><span class="toggle-knob"></span></button><span class="text-xs fw-bold ink-main">Âm thanh Kẻng &amp; Pháo hoa</span></div>
+            <button type="button" id="testGongBtn" class="sm btn-secondary">Thử tiếng Kẻng</button>
+          </div>
+          <div style="padding-top:10px;border-top:1px solid var(--line)">
+            <div class="text-xs fw-bold ink-muted">Âm lượng</div>
+            <div class="keng-slider-wrap" style="--pct:${prefs.soundVolume}%">
+              <span id="volBubble" class="slider-bubble">${prefs.soundVolume}%</span>
+              <input id="volSlider" type="range" min="0" max="100" step="5" value="${prefs.soundVolume}" class="keng-slider" aria-label="Âm lượng">
+            </div>
+          </div>
+        </div>
+        <div class="dlg-switch-box" style="margin:0">
+          <div class="flex-between">
+            <div>
+              <div class="text-xs fw-bold ink-main">Mức độ hiệu ứng 3D &amp; Motion</div>
+              <div class="text-xs ink-dim" style="margin-top:2px">Cinema 3D bật đầy đủ Lân 3D, không gian đèn lồng 3D, vật lý Verlet &amp; morphing</div>
+            </div>
+            <div class="pill-track" data-pill-group="fxLevel">
+              ${[['cinema', 'Cinema 3D'], ['balanced', 'Cân bằng'], ['minimal', 'Tối giản']].map(([k, l]) => `<button type="button" data-fxlvl="${k}" data-pill-active="${prefs.fxLevel === k}" class="pill-btn ${prefs.fxLevel === k ? 'on' : ''}">${l}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </section>`;
 
-  $('#setSyncSvBtn', el)?.addEventListener('click', safe(async e => {
-    const btn = e.currentTarget, orig = btn.innerHTML;
-    btn.innerHTML = `<span class="spin-ico">${ic('undo')}</span><span>Đang đồng bộ...</span>`;
-    try {
-      const fresh = await api(`/api/survey?from=${addDays(today(), -29)}&to=${today()}`);
-      const meta = $('#setSvMeta', el);
-      if (meta) meta.innerHTML = `Cập nhật: <strong class="ink-main">${fresh?.fetched_at ? hm(fresh.fetched_at) : '—'}</strong>`;
-      btn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
-      const r = btn.getBoundingClientRect();
-      FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
-      SoundFX.spark();
-      toast('Đã tải lại dữ liệu khảo sát');
-      setTimeout(() => { if (btn.isConnected) btn.innerHTML = orig; }, 1400);
-    } catch (err) { btn.innerHTML = orig; throw err; }
-  }));
-  $$('[data-b]', el).forEach(s => {
-    s.dataset.prev = s.value;
-    s.onchange = safe(async () => {
-      const prev = s.dataset.prev ?? '', next = s.value; s.dataset.prev = next;
-      try { await post('/api/branch-map', { id: Number(s.dataset.b), sheet_name: next }); toast('Đã lưu'); }
-      catch (e) { s.value = prev; s.dataset.prev = prev; throw e; }
+    $('#setSyncSvBtn', el)?.addEventListener('click', safe(async e => {
+      const btn = e.currentTarget, orig = btn.innerHTML;
+      btn.innerHTML = `<span class="spin-ico">${ic('undo')}</span><span>Đang đồng bộ...</span>`;
+      try {
+        const fresh = await api(svPath, { signal });
+        lastSv = fresh;
+        const meta = $('#setSvMeta', el);
+        if (meta) meta.innerHTML = `Cập nhật: <strong class="ink-main">${fresh?.fetched_at ? hm(fresh.fetched_at) : '—'}</strong>`;
+        btn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
+        const r = btn.getBoundingClientRect();
+        FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
+        SoundFX.spark();
+        toast('Đã tải lại dữ liệu khảo sát');
+        setTimeout(() => { if (btn.isConnected) btn.innerHTML = orig; }, 1400);
+      } catch (err) { btn.innerHTML = orig; throw err; }
+    }));
+    $$('[data-b]', el).forEach(s => {
+      s.dataset.prev = s.value;
+      s.onchange = safe(async () => {
+        const prev = s.dataset.prev ?? '', next = s.value; s.dataset.prev = next;
+        try { await post('/api/branch-map', { id: Number(s.dataset.b), sheet_name: next }); toast('Đã lưu'); }
+        catch (e) { s.value = prev; s.dataset.prev = prev; throw e; }
+      });
     });
-  });
-  const maiSl = $('#maiSlider', el), maiBb = $('#maiBubble', el);
-  maiSl.oninput = () => {
-    const v = Number(maiSl.value);
-    maiSl.style.setProperty('--pct', v + '%'); maiSl.parentElement.style.setProperty('--pct', v + '%');
-    maiBb.textContent = v === 0 ? 'Tắt' : v <= 30 ? `Nhẹ ${v}%` : v <= 70 ? `${v}%` : `Rực rỡ ${v}%`;
-    setTetPrefs({ maiIntensity: v }); syncMaiPetals(v);
+    const maiSl = $('#maiSlider', el), maiBb = $('#maiBubble', el);
+    maiSl.oninput = () => {
+      const v = Number(maiSl.value);
+      maiSl.style.setProperty('--pct', v + '%'); maiSl.parentElement.style.setProperty('--pct', v + '%');
+      maiBb.textContent = v === 0 ? 'Tắt' : v <= 30 ? `Nhẹ ${v}%` : v <= 70 ? `${v}%` : `Rực rỡ ${v}%`;
+      setTetPrefs({ maiIntensity: v }); syncMaiPetals(v);
+    };
+    const volSl = $('#volSlider', el), volBb = $('#volBubble', el);
+    volSl.oninput = () => {
+      const v = Number(volSl.value);
+      volSl.style.setProperty('--pct', v + '%'); volSl.parentElement.style.setProperty('--pct', v + '%');
+      volBb.textContent = `${v}%`; setTetPrefs({ soundVolume: v });
+    };
+    $('#sndTog', el).onclick = e => {
+      const next = !getTetPrefs().soundEnabled; setTetPrefs({ soundEnabled: next });
+      e.currentTarget.setAttribute('aria-checked', String(next));
+      if (next) { SoundFX.preload(); SoundFX.gong(true); }
+      toast(next ? 'Đã bật âm thanh' : 'Đã tắt âm thanh');
+    };
+    $$('[data-fxlvl]', el).forEach(btn => btn.onclick = () => {
+      const next = btn.dataset.fxlvl;
+      setFxLevel(next);
+      $$('[data-fxlvl]', el).forEach(b => { const on = b.dataset.fxlvl === next; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+      syncAllSlidingPills(el);
+      const lbl = { cinema: 'Cinema 3D', balanced: 'Cân bằng', minimal: 'Tối giản' }[next];
+      toast(`Đã chuyển chế độ hiệu ứng: ${lbl}`);
+    });
+    $('#testGongBtn', el).onclick = e => {
+      const r = e.currentTarget.getBoundingClientRect();
+      SoundFX.gong(true);
+      setTimeout(() => SoundFX.firework(true), 120);
+      FW.rocket(r.left + r.width / 2, Math.max(80, r.top - 120));
+      FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.85);
+    };
+    $('#replayBtn', el).onclick = () => replayOpeningCurtain();
+    animateView(el, { quiet: painted, routeId: 'cai-dat' });
+    painted = true;
   };
-  const volSl = $('#volSlider', el), volBb = $('#volBubble', el);
-  volSl.oninput = () => {
-    const v = Number(volSl.value);
-    volSl.style.setProperty('--pct', v + '%'); volSl.parentElement.style.setProperty('--pct', v + '%');
-    volBb.textContent = `${v}%`; setTetPrefs({ soundVolume: v });
-  };
-  $('#sndTog', el).onclick = e => {
-    const next = !getTetPrefs().soundEnabled; setTetPrefs({ soundEnabled: next });
-    e.currentTarget.setAttribute('aria-checked', String(next));
-    if (next) SoundFX.gong(true);
-    toast(next ? 'Đã bật âm thanh' : 'Đã tắt âm thanh');
-  };
-  $$('[data-fxlvl]', el).forEach(btn => btn.onclick = () => {
-    const next = btn.dataset.fxlvl;
-    setFxLevel(next);
-    $$('[data-fxlvl]', el).forEach(b => { const on = b.dataset.fxlvl === next; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
-    syncAllSlidingPills(el);
-    const lbl = { cinema: 'Cinema 3D', balanced: 'Cân bằng', minimal: 'Tối giản' }[next];
-    toast(`Đã chuyển chế độ hiệu ứng: ${lbl}`);
-  });
-  $('#testGongBtn', el).onclick = e => {
-    const r = e.currentTarget.getBoundingClientRect();
-    SoundFX.gong(true);
-    setTimeout(() => SoundFX.firework(true), 120);
-    FW.rocket(r.left + r.width / 2, Math.max(80, r.top - 120));
-    FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.85);
-  };
-  $('#replayBtn', el).onclick = () => replayOpeningCurtain();
-  animateView(el, { quiet: false, routeId: 'cai-dat' });
+  await Promise.all([
+    swrGet('/api/branch-map', { freshMs: 30_000, signal, onData: d => { lastD = d; renderCd(); } }),
+    swrGet(svPath, { freshMs: 30_000, signal, onData: sv => { lastSv = sv; renderCd(); } }).catch(() => null),
+  ]);
 }
 
 // ================= KHUNG TRANG, THANH CHI NHÁNH & ĐĂNG NHẬP =================
