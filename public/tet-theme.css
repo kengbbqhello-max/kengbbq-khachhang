@@ -403,6 +403,30 @@ body.auth #maiLayer { z-index: 98; }
   background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(232, 190, 103, 0.45);
   color: var(--gold-hi); font-size: 12px; font-weight: 600; cursor: pointer;
 }
+/* Bare F5: doors wait for a tap so firework sound + show start together */
+#openingCurtain.curtain-await { cursor: pointer; }
+#openingCurtain.curtain-await .curtain-skip {
+  padding: 9px 26px; font-size: 15px; color: #2D0408;
+  background: linear-gradient(180deg, #FFF3C8 0%, #E8BE67 55%, #B98322 100%);
+  border-color: #FFF3C8;
+  animation: curtainSkipPulse 1.6s ease-in-out infinite;
+}
+#openingCurtain.curtain-await .curtain-gong::after {
+  content: ""; position: absolute; inset: -14px; border-radius: 9999px; pointer-events: none;
+  border: 2px solid rgba(252, 233, 184, 0.7);
+  animation: curtainGongBreath 2s ease-out infinite;
+}
+@keyframes curtainSkipPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 190, 103, 0.55); }
+  50% { transform: scale(1.06); box-shadow: 0 0 0 12px rgba(232, 190, 103, 0); }
+}
+@keyframes curtainGongBreath {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #openingCurtain.curtain-await .curtain-skip, #openingCurtain.curtain-await .curtain-gong::after { animation: none; }
+}
 
 /* ---------- #19 Custom Contextual Gold Cursor Ring ---------- */
 #customCursorRing {

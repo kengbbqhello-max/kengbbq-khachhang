@@ -163,6 +163,22 @@ export const SoundFX = (() => {
   };
   const api = {
     preload() { fetchRaw(); },
+    // Detect whether the browser currently allows audio without a fresh gesture
+    // (true after login/logout click-reload, false on a bare F5 / browser reload).
+    async canAutoplay() {
+      try {
+        if (typeof navigator.getAutoplayPolicy === 'function') {
+          const pol = navigator.getAutoplayPolicy('audiocontext');
+          if (pol === 'allowed') return true;
+          if (pol === 'disallowed') return false;
+        }
+        const c = ctx(); if (!c) return false;
+        if (c.state === 'running') return true;
+        await Promise.race([c.resume().catch(() => {}), new Promise(r => setTimeout(r, 90))]);
+        return c.state === 'running';
+      } catch { return false; }
+    },
+    warm() { const c = ctx(); if (c) ensureFwBuffer(c); else fetchRaw(); },
     firework(force = false, { scale = 1, maxDur = 6, armUnlock = false } = {}) {
       const p = getTetPrefs();
       if (!force && !p.soundEnabled) return;
@@ -633,9 +649,12 @@ function buildCurtainEl() {
   c.querySelector('#curtainSkipBtn').onclick = () => dismissCurtain();
   return c;
 }
+let curtainAwaitCleanup = null;
 function dismissCurtain() {
   const c = document.getElementById('openingCurtain');
   if (!c) return;
+  if (curtainAwaitCleanup) { curtainAwaitCleanup(); return; }
+  if (Date.now() - (Number(c.dataset.gestureAt) || 0) < 900) return;
   clearTimeout(curtainTimerOpen);
   clearTimeout(curtainTimerDone);
   SoundFX.firework(false, { scale: 0.95, maxDur: 5.5 });
@@ -644,16 +663,52 @@ function dismissCurtain() {
   c.classList.add('is-opening');
   curtainTimerDone = setTimeout(() => { c.classList.add('curtain-done'); c.classList.remove('is-opening'); }, 900);
 }
-export function replayOpeningCurtain() {
+// Bare F5: browser blocks audio until a gesture. Hold the grand show on the closed doors
+// (silent teaser sparks + pulsing "Vào trang"), then fire sound + show together on first tap.
+function awaitCurtainGesture(c) {
+  c.classList.add('curtain-await');
+  curtainActiveUntil = Date.now() + 60000;
+  SoundFX.warm();
+  const W = () => window.innerWidth, H = () => window.innerHeight;
+  FW.rocket(W() * 0.24, Math.max(64, H() * 0.18), { silent: true });
+  const teaser = setInterval(() => {
+    if (document.hidden) return;
+    const x = W() * (0.14 + Math.random() * 0.72), y = Math.max(60, H() * (0.12 + Math.random() * 0.2));
+    if (Math.random() < 0.5) FW.rocket(x, y, { silent: true }); else FW.burst(x, y, 0.55);
+  }, 1500);
+  let done = false;
+  const go = () => {
+    if (done) return; done = true;
+    clearInterval(teaser);
+    c.removeEventListener('pointerdown', go, true);
+    window.removeEventListener('keydown', go, true);
+    curtainAwaitCleanup = null;
+    c.classList.remove('curtain-await');
+    c.dataset.gestureAt = String(Date.now());
+    runCurtainShow(c, true);
+  };
+  curtainAwaitCleanup = go;
+  c.addEventListener('pointerdown', go, true);
+  window.addEventListener('keydown', go, true);
+}
+export function replayOpeningCurtain(fromLoad = false) {
   if (REDUCED()) return;
   const c = buildCurtainEl();
   clearTimeout(curtainTimerOpen);
   clearTimeout(curtainTimerDone);
   c.classList.remove('curtain-done', 'is-opening');
   void c.offsetWidth;
+  if (!fromLoad) { runCurtainShow(c, false); return; }
+  curtainActiveUntil = Date.now() + 60000;
+  SoundFX.canAutoplay().then(ok => {
+    if (ok || !getTetPrefs().soundEnabled) runCurtainShow(c, false);
+    else awaitCurtainGesture(c);
+  });
+}
+function runCurtainShow(c, viaGesture) {
   curtainActiveUntil = Date.now() + 1550;
   SoundFX.gong();
-  SoundFX.firework(false, { scale: 1, maxDur: 6, armUnlock: true });
+  SoundFX.firework(viaGesture, { scale: 1, maxDur: 6, armUnlock: !viaGesture });
   // Immediate grand firework show RIGHT ON TOP of the splitting lacquer doors (z-index: 108)
   const W = window.innerWidth, H = window.innerHeight;
   FW.burst(W * 0.50, Math.max(84, H * 0.28), 1.45);
@@ -922,7 +977,7 @@ export function initTetAtmosphere() {
 
   // 13. Ceremonial Opening Curtain on every page load / reload (unless Minimal or reduced motion)
   if (!REDUCED() && getTetPrefs().fxLevel !== 'minimal') {
-    replayOpeningCurtain();
+    replayOpeningCurtain(true);
   }
 }
 
