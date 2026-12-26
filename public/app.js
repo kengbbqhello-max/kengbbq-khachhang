@@ -1077,7 +1077,18 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
 
   if (!timeline) return cardInner;
   return `<div class="bk-timeline-row ${justUpdatedBkId === b.id ? 'card-spring-bounce' : ''}" data-flip-id="bk-${b.id}">
-    <div class="lantern-time-node ${pillStateCls}"><span class="tm">${esc(b.time)}</span><span class="gs" title="${b.guests} khách" aria-label="${b.guests} khách">${b.guests}<svg class="gs-ico" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;margin-left:2px;fill:currentColor"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z"/></svg></span></div>
+    <div class="lantern-time-node ${pillStateCls}" title="${esc(b.time)} · ${b.guests} khách" aria-label="${esc(b.time)}, ${b.guests} khách">
+      <span class="ln-cap ln-cap-top" aria-hidden="true"></span>
+      <div class="ln-body">
+        <span class="ln-ribs" aria-hidden="true"></span>
+        <span class="tm">${esc(b.time)}</span>
+        <span class="ln-sep" aria-hidden="true"></span>
+        <span class="gs">${b.guests}<svg class="gs-ico" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 20.5c0-4.2 3.4-7.2 7.5-7.2s7.5 3 7.5 7.2a.8.8 0 0 1-.8.8H5.3a.8.8 0 0 1-.8-.8z"/></svg></span>
+      </div>
+      <span class="ln-cap ln-cap-bot" aria-hidden="true"></span>
+      <span class="ln-tassel" aria-hidden="true"></span>
+      <span class="ln-pin" aria-hidden="true"></span>
+    </div>
     ${cardInner}
   </div>`;
 }

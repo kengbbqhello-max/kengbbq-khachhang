@@ -1740,9 +1740,9 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 }
 
 /* ---------- Booking Cards, Silk Lantern Timeline, Chop Stamp & Popover ---------- */
-.timeline-silk { position: relative; display: flex; flex-direction: column; gap: 16px; }
+.timeline-silk { position: relative; display: flex; flex-direction: column; gap: 18px; }
 .timeline-silk::before {
-  content: ""; position: absolute; left: 30px; top: 20px; bottom: 20px; width: 3px;
+  content: ""; position: absolute; left: 32px; top: 22px; bottom: 22px; width: 3px;
   background: linear-gradient(180deg, #E23B45 0%, #FCE9B8 24%, #F5A623 50%, #2DC997 76%, #C6242E 100%);
   border-radius: 99px; opacity: 0.9; pointer-events: none;
   box-shadow: 0 0 12px rgba(232, 190, 103, 0.36), 0 0 5px rgba(198, 36, 46, 0.45);
@@ -1751,7 +1751,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 }
 .timeline-silk.silk-drawn::before { transform: scaleY(1); }
 .timeline-silk::after {
-  content: ""; position: absolute; left: 30px; top: 20px; width: 3px; height: 32%;
+  content: ""; position: absolute; left: 32px; top: 22px; width: 3px; height: 32%;
   border-radius: 99px; pointer-events: none; opacity: 0;
   background: linear-gradient(180deg, rgba(255, 250, 224, 0) 0%, rgba(255, 250, 224, 0.96) 50%, rgba(255, 250, 224, 0) 100%);
   will-change: transform, opacity;
@@ -1759,26 +1759,174 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 .timeline-silk.silk-drawn::after { animation: silkFlowGpu 4.8s ease-in-out infinite; }
 @media (max-width: 639px) { .timeline-silk::before, .timeline-silk::after { display: none; } }
 
-.bk-timeline-row { position: relative; padding-left: 64px; }
+.bk-timeline-row { position: relative; padding-left: 80px; }
 @media (max-width: 639px) { .bk-timeline-row { padding-left: 0; } }
+
+/* Sculpted 3D Imperial Tết Palace Lantern Time Node */
 .lantern-time-node {
-  position: absolute; left: 0; top: 14px; z-index: 10;
-  width: 62px; padding: 6px 4px; border-radius: 16px; border: 2px solid rgba(232, 190, 103, 0.36);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: linear-gradient(180deg, #2D1A18, #1C100F); color: #FAF2E6;
-  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(252, 233, 184, 0.16);
-  transition: transform 0.35s cubic-bezier(0.34, 1.45, 0.64, 1), box-shadow 0.3s ease, border-color 0.3s ease, filter 0.25s ease;
+  --ln-core: #422522;
+  --ln-mid: #281513;
+  --ln-edge: #140A09;
+  --ln-rim: rgba(232, 190, 103, 0.65);
+  --ln-glow: rgba(232, 190, 103, 0.28);
+  --ln-ink: #FFF6E0;
+  --ln-rib: rgba(252, 233, 184, 0.22);
+  --ln-tassel-a: #F2C45A;
+  --ln-tassel-b: #D92E38;
+  position: absolute; left: 0; top: 6px; z-index: 10;
+  width: 67px; display: flex; flex-direction: column; align-items: center;
+  transform-origin: 50% 0%;
+  transition: transform 0.38s cubic-bezier(0.34, 1.48, 0.64, 1), filter 0.28s ease;
 }
-.bk-timeline-row:hover .lantern-time-node { transform: scale(1.07); filter: brightness(1.12); }
-.lantern-time-node .tm { font-size: 12px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.lantern-time-node .gs { font-size: 12px; opacity: 0.88; font-variant-numeric: tabular-nums; }
-.lantern-time-node.is-late { background: linear-gradient(180deg, #D9382C 0%, #7A1612 100%); color: #FFF9EE; border-color: #FF8A7A; box-shadow: 0 0 16px rgba(255, 107, 87, 0.48), inset 0 1px 0 rgba(255, 224, 214, 0.35); }
-.lantern-time-node.is-soon { background: linear-gradient(180deg, #7C4512 0%, #3D1F08 100%); color: #FCE9B8; border-color: #F5A623; box-shadow: 0 0 16px rgba(245, 166, 35, 0.42), inset 0 1px 0 rgba(255, 240, 184, 0.3); }
-.lantern-time-node.is-new { background: linear-gradient(180deg, #A31924 0%, #580B12 100%); color: #FCE9B8; border-color: #E8BE67; box-shadow: 0 0 14px rgba(198, 36, 46, 0.4), inset 0 1px 0 rgba(252, 233, 184, 0.28); }
-.lantern-time-node.is-confirmed { background: linear-gradient(180deg, #173F60 0%, #0D2338 100%); color: #D8EEFF; border-color: #5CA9E6; box-shadow: 0 0 14px rgba(92, 169, 230, 0.32), inset 0 1px 0 rgba(190, 228, 255, 0.24); }
-.lantern-time-node.is-arrived { background: linear-gradient(180deg, #145B43 0%, #0B3628 100%); color: #A6F5DA; border-color: #2DC997; box-shadow: 0 0 14px rgba(45, 201, 151, 0.35), inset 0 1px 0 rgba(166, 245, 218, 0.26); }
-.lantern-time-node.is-done { background: linear-gradient(180deg, #221514 0%, #160D0C 100%); color: var(--muted); border-color: rgba(232, 190, 103, 0.16); box-shadow: none; }
-.lantern-time-node.lantern-center-lit { transform: scale(1.09); box-shadow: 0 0 22px 2px rgba(232, 190, 103, 0.5) !important; border-color: #FCE9B8 !important; }
+.bk-timeline-row:hover .lantern-time-node {
+  transform: translate3d(0, -2px, 0) scale(1.07) rotate(-2deg);
+  filter: brightness(1.1);
+}
+/* Top & bottom hammered 24K antique-gold lantern caps */
+.lantern-time-node .ln-cap {
+  position: relative; z-index: 2; display: block;
+  background: linear-gradient(90deg, #8B5712 0%, #DFAD48 26%, #FFF2BC 50%, #D49C36 74%, #7A4A0E 100%);
+  border: 1px solid rgba(255, 245, 206, 0.72);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 252, 234, 0.8);
+}
+.lantern-time-node .ln-cap-top {
+  width: 28px; height: 5px; border-radius: 3px 3px 1px 1px; margin-bottom: -1.5px;
+}
+.lantern-time-node .ln-cap-top::before {
+  content: ""; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%);
+  width: 8px; height: 4px; border-radius: 99px 99px 0 0;
+  border: 1.5px solid #F3CC72; border-bottom: none;
+}
+.lantern-time-node .ln-cap-bot {
+  width: 26px; height: 4.5px; border-radius: 1px 1px 3px 3px; margin-top: -1.5px;
+}
+/* Sculpted 3D silk lantern body */
+.lantern-time-node .ln-body {
+  position: relative; width: 100%; padding: 6px 5px 5px;
+  border-radius: 22px / 25px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: var(--ln-ink);
+  background:
+    radial-gradient(ellipse 68% 58% at 48% 30%, var(--ln-core) 0%, var(--ln-mid) 56%, var(--ln-edge) 100%);
+  border: 1.5px solid var(--ln-rim);
+  box-shadow:
+    0 8px 18px -6px rgba(0, 0, 0, 0.88),
+    0 0 18px var(--ln-glow),
+    inset 0 2px 4px rgba(255, 250, 228, 0.28),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.45);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+/* Curved Hội An / Imperial silk lantern ribs & specular sheen */
+.lantern-time-node .ln-ribs {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.lantern-time-node .ln-ribs::before,
+.lantern-time-node .ln-ribs::after {
+  content: ""; position: absolute; top: -4px; bottom: -4px; width: 46%;
+  border-radius: 50%; pointer-events: none;
+}
+.lantern-time-node .ln-ribs::before {
+  left: -26%; border-right: 1px solid var(--ln-rib);
+  box-shadow: inset -6px 0 10px -6px rgba(255, 248, 220, 0.22);
+}
+.lantern-time-node .ln-ribs::after {
+  right: -26%; border-left: 1px solid var(--ln-rib);
+  box-shadow: inset 6px 0 10px -6px rgba(0, 0, 0, 0.32);
+}
+.lantern-time-node .tm {
+  position: relative; z-index: 1;
+  font-size: 13.5px; font-weight: 800; line-height: 1.1; letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+.lantern-time-node .ln-sep {
+  position: relative; z-index: 1; width: 26px; height: 1px; margin: 1px 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 244, 206, 0.52), transparent);
+}
+.lantern-time-node .gs {
+  position: relative; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  font-size: 12px; font-weight: 700; line-height: 1.05; opacity: 0.94;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.lantern-time-node .gs-ico {
+  width: 11px; height: 11px; fill: currentColor; opacity: 0.92;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+/* Hanging gold bead + braided silk tassel */
+.lantern-time-node .ln-tassel {
+  position: relative; width: 5px; height: 11px; margin-top: 1px;
+  background: linear-gradient(180deg, var(--ln-tassel-a) 0%, var(--ln-tassel-b) 38%, rgba(217, 46, 56, 0.15) 100%);
+  border-radius: 0 0 99px 99px; opacity: 0.9;
+}
+.lantern-time-node .ln-tassel::before {
+  content: ""; position: absolute; top: -2px; left: 50%; transform: translateX(-50%);
+  width: 5px; height: 5px; border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #FFF5CA, #D49A30);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+/* Fine golden connector pin toward booking card */
+.lantern-time-node .ln-pin {
+  position: absolute; left: calc(100% + 1px); top: 28px; width: 12px; height: 1.5px; pointer-events: none;
+  background: linear-gradient(90deg, var(--ln-rim), rgba(232, 190, 103, 0.14));
+}
+.lantern-time-node .ln-pin::before {
+  content: ""; position: absolute; left: -2px; top: 50%; transform: translateY(-50%);
+  width: 4px; height: 4px; border-radius: 999px; background: #FCE9B8;
+  box-shadow: 0 0 6px var(--ln-glow);
+}
+
+/* 6 Royal Lacquer & Jewel Lantern Palettes */
+.lantern-time-node.is-arrived {
+  --ln-core: #2EB587; --ln-mid: #15664B; --ln-edge: #082F21;
+  --ln-rim: rgba(232, 196, 114, 0.78); --ln-glow: rgba(45, 201, 151, 0.36);
+  --ln-ink: #EDFFF8; --ln-rib: rgba(180, 255, 228, 0.24);
+  --ln-tassel-a: #F4CE74; --ln-tassel-b: #2DC997;
+}
+.lantern-time-node.is-new {
+  --ln-core: #E23B43; --ln-mid: #96141F; --ln-edge: #4A070D;
+  --ln-rim: rgba(246, 210, 126, 0.85); --ln-glow: rgba(214, 42, 52, 0.44);
+  --ln-ink: #FFF6DF; --ln-rib: rgba(255, 232, 176, 0.26);
+  --ln-tassel-a: #FCE49A; --ln-tassel-b: #E02F3A;
+}
+.lantern-time-node.is-confirmed {
+  --ln-core: #327BB8; --ln-mid: #174166; --ln-edge: #0B2036;
+  --ln-rim: rgba(226, 194, 122, 0.76); --ln-glow: rgba(92, 169, 230, 0.34);
+  --ln-ink: #EAF5FF; --ln-rib: rgba(190, 228, 255, 0.24);
+  --ln-tassel-a: #F0C972; --ln-tassel-b: #4B9CE0;
+}
+.lantern-time-node.is-soon {
+  --ln-core: #E69324; --ln-mid: #8E4A0E; --ln-edge: #421E05;
+  --ln-rim: rgba(255, 230, 150, 0.88); --ln-glow: rgba(245, 166, 35, 0.46);
+  --ln-ink: #FFF9E6; --ln-rib: rgba(255, 240, 184, 0.28);
+  --ln-tassel-a: #FFF0B8; --ln-tassel-b: #F5A623;
+}
+.lantern-time-node.is-late {
+  --ln-core: #F55242; --ln-mid: #A81C16; --ln-edge: #520A08;
+  --ln-rim: rgba(255, 176, 148, 0.9); --ln-glow: rgba(255, 92, 74, 0.54);
+  --ln-ink: #FFF9F4; --ln-rib: rgba(255, 220, 206, 0.28);
+  --ln-tassel-a: #FFD5A0; --ln-tassel-b: #FF5A4E;
+}
+.lantern-time-node.is-done {
+  --ln-core: #33201E; --ln-mid: #201312; --ln-edge: #120A09;
+  --ln-rim: rgba(232, 190, 103, 0.24); --ln-glow: transparent;
+  --ln-ink: var(--muted); --ln-rib: rgba(232, 190, 103, 0.12);
+  --ln-tassel-a: #8A6B38; --ln-tassel-b: #5A3532;
+}
+.lantern-time-node.is-done .ln-cap { opacity: 0.48; }
+.lantern-time-node.is-done .ln-tassel { opacity: 0.42; }
+.lantern-time-node.lantern-center-lit {
+  transform: translate3d(0, -2px, 0) scale(1.08);
+}
+.lantern-time-node.lantern-center-lit .ln-body {
+  border-color: #FCE9B8 !important;
+  box-shadow:
+    0 10px 22px -6px rgba(0, 0, 0, 0.9),
+    0 0 24px 3px rgba(246, 204, 108, 0.52),
+    inset 0 2px 5px rgba(255, 252, 232, 0.42),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.42) !important;
+}
 @media (max-width: 639px) { .lantern-time-node { display: none; } }
 
 /* ---------- Royal Lacquer Today-Booking Register (Booking hôm nay) ---------- */
@@ -1831,7 +1979,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   transition: background 0.18s ease, border-color 0.18s ease; opacity: 1; transform: none;
 }
 .bk-card.is-timeline-card {
-  padding: 16px; border-radius: 16px; border: 1px solid var(--line);
+  padding: 16px; min-height: 82px; border-radius: 16px; border: 1px solid var(--line);
   border-left: 3.5px solid transparent;
   background: linear-gradient(180deg, #211412 0%, #190F0E 100%);
   overflow: visible;
