@@ -759,26 +759,10 @@ function buildCurtainEl() {
           <span class="curtain-sub-gem">◆</span>
         </div>
       </div>
-      <div class="curtain-cta-wrap">
-        <button type="button" class="curtain-skip curtain-enter-btn" id="curtainSkipBtn">
-          <span class="curtain-btn-sheen" aria-hidden="true"></span>
-          <span class="curtain-btn-ornament" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2.5 L14.4 9.6 L21.5 12 L14.4 14.4 L12 21.5 L9.6 14.4 L2.5 12 L9.6 9.6 Z" fill="currentColor"/>
-            </svg>
-          </span>
-          <span class="curtain-btn-label font-calligraphy">Vào trang</span>
-          <span class="curtain-btn-arrow" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
-            </svg>
-          </span>
-        </button>
-        <div class="curtain-await-hint font-calligraphy" aria-hidden="true">Chạm để khai xuân · Bùng tiếng pháo hoa</div>
-      </div>
+      <div class="curtain-await-hint font-calligraphy" aria-hidden="true">Chạm để khai xuân · Bùng tiếng pháo hoa</div>
     </div>`;
   document.body.appendChild(c);
-  c.querySelector('#curtainSkipBtn').onclick = () => dismissCurtain();
+  c.onclick = () => dismissCurtain();
   return c;
 }
 let curtainAwaitCleanup = null;

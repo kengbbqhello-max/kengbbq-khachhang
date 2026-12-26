@@ -526,88 +526,8 @@ body.auth #maiLayer { z-index: 98; }
 }
 .curtain-sub-gem { font-size: 9px; color: #E8BE67; opacity: 0.82; }
 
-/* Royal "Vào trang" Gate Seal CTA Button (Khánh Vàng Khai Môn) */
-.curtain-cta-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 4px; }
-.curtain-skip.curtain-enter-btn {
-  position: relative; overflow: visible; isolation: isolate;
-  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
-  min-width: 186px; padding: 12px 30px; border-radius: 999px;
-  background: linear-gradient(180deg, rgba(150, 20, 30, 0.92) 0%, rgba(86, 10, 16, 0.96) 100%);
-  border: 1.5px solid rgba(250, 222, 152, 0.85);
-  color: #FFF4D2; cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 224, 0.45),
-    inset 0 -3px 8px rgba(34, 2, 5, 0.65),
-    0 12px 28px rgba(0, 0, 0, 0.65),
-    0 0 24px rgba(232, 190, 103, 0.28);
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s ease, filter 0.25s ease;
-}
-/* Inner double-bevel hair-line */
-.curtain-skip.curtain-enter-btn::after {
-  content: ""; position: absolute; inset: 3px; border-radius: 999px; pointer-events: none;
-  border: 1px solid rgba(252, 233, 184, 0.34);
-}
-/* 100% GPU expanding gold halo (no box-shadow repaint!) */
-.curtain-skip.curtain-enter-btn::before {
-  content: ""; position: absolute; inset: -3px; border-radius: 999px; pointer-events: none; z-index: -1;
-  border: 2px solid rgba(252, 233, 184, 0.78);
-  opacity: 0; will-change: transform, opacity;
-}
-.curtain-btn-sheen {
-  position: absolute; inset: 0; border-radius: 999px; overflow: hidden; pointer-events: none;
-}
-.curtain-btn-sheen::before {
-  content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 42%;
-  background: linear-gradient(105deg, transparent 0%, rgba(255, 252, 232, 0.52) 50%, transparent 100%);
-  transform: translate3d(-120%, 0, 0) skewX(-18deg);
-  animation: curtainSheenGlide 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform;
-}
-.curtain-btn-ornament, .curtain-btn-arrow {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  color: #FCE49A; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.curtain-btn-label {
-  font-size: 20px; font-weight: 700; letter-spacing: 0.04em; line-height: 1;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-}
-.curtain-skip.curtain-enter-btn:hover {
-  transform: translate3d(0, -2px, 0) scale(1.04);
-  border-color: #FFF7D6; filter: brightness(1.08);
-}
-.curtain-skip.curtain-enter-btn:hover .curtain-btn-arrow { transform: translate3d(4px, 0, 0); }
-.curtain-skip.curtain-enter-btn:hover .curtain-btn-ornament { transform: rotate(45deg) scale(1.1); }
-.curtain-skip.curtain-enter-btn:active { transform: translate3d(0, 1px, 0) scale(0.96); }
-
-/* Bare F5 await-gesture state: Gleaming 24K Imperial Gold Plaque + GPU Halo */
+/* Bare F5 await-gesture state: subtle gong aura & tap whisper */
 #openingCurtain.curtain-await { cursor: pointer; }
-#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn {
-  min-width: 214px; padding: 14px 34px;
-  color: #36050A;
-  background: linear-gradient(180deg, #FFF9E2 0%, #F7D47A 44%, #D49326 86%, #E8B84E 100%);
-  border-color: #FFF9E2;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 245, 0.9),
-    inset 0 -3px 7px rgba(124, 64, 8, 0.45),
-    0 14px 36px rgba(0, 0, 0, 0.72),
-    0 0 34px rgba(246, 200, 92, 0.48);
-  animation: curtainBtnFloat 2.4s ease-in-out infinite;
-}
-#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn:hover,
-#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn:active {
-  animation: none;
-}
-#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn::after {
-  border-color: rgba(112, 22, 16, 0.34);
-}
-#openingCurtain.curtain-await .curtain-skip.curtain-enter-btn::before {
-  animation: curtainHaloPulseGpu 2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
-}
-#openingCurtain.curtain-await .curtain-btn-ornament,
-#openingCurtain.curtain-await .curtain-btn-arrow { color: #7E1018; }
-#openingCurtain.curtain-await .curtain-btn-label {
-  font-size: 22px; text-shadow: 0 1px 0 rgba(255, 250, 225, 0.72);
-}
 #openingCurtain.curtain-await .curtain-gong::after {
   content: ""; position: absolute; inset: -14px; border-radius: 9999px; pointer-events: none;
   border: 2px solid rgba(252, 233, 184, 0.72);
@@ -615,7 +535,7 @@ body.auth #maiLayer { z-index: 98; }
   will-change: transform, opacity;
 }
 .curtain-await-hint {
-  display: none; font-size: 15px; letter-spacing: 0.03em; color: rgba(252, 233, 184, 0.82);
+  display: none; margin-top: 6px; font-size: 16px; letter-spacing: 0.03em; color: rgba(252, 233, 184, 0.86);
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
 }
 #openingCurtain.curtain-await .curtain-await-hint {
@@ -625,18 +545,6 @@ body.auth #maiLayer { z-index: 98; }
 @keyframes curtainLanternSway {
   0%, 100% { transform: rotate(-3.2deg); }
   50% { transform: rotate(3.2deg); }
-}
-@keyframes curtainBtnFloat {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(0, -3px, 0) scale(1.03); }
-}
-@keyframes curtainHaloPulseGpu {
-  0% { transform: scale(0.98); opacity: 0.85; }
-  100% { transform: scale(1.18, 1.48); opacity: 0; }
-}
-@keyframes curtainSheenGlide {
-  0%, 58% { transform: translate3d(-120%, 0, 0) skewX(-18deg); }
-  100% { transform: translate3d(420%, 0, 0) skewX(-18deg); }
 }
 @keyframes curtainGongBreath {
   0% { transform: scale(0.94); opacity: 0.88; }
@@ -660,13 +568,9 @@ body.auth #maiLayer { z-index: 98; }
   .curtain-gong { width: 102px; height: 102px; }
   .curtain-logo-img { width: 70px; height: 70px; border-radius: 18px; }
   .curtain-center { gap: 14px; padding: 16px; }
-  .curtain-skip.curtain-enter-btn { min-width: 174px; padding: 11px 24px; }
-  #openingCurtain.curtain-await .curtain-skip.curtain-enter-btn { min-width: 196px; padding: 12px 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .curtain-lantern, .curtain-btn-sheen::before,
-  #openingCurtain.curtain-await .curtain-skip.curtain-enter-btn,
-  #openingCurtain.curtain-await .curtain-skip.curtain-enter-btn::before,
+  .curtain-lantern,
   #openingCurtain.curtain-await .curtain-gong::after,
   #openingCurtain.curtain-await .curtain-await-hint { animation: none !important; }
 }
