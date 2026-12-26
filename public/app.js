@@ -1801,26 +1801,24 @@ async function booking(el, mySeq = routeSeq, signal) {
     lastSig = sig;
     cachedAll = all;
     el.innerHTML = `
-      <div class="bk-hero-banner">
-        <div class="bk-hero-left">
-          <div class="bk-hero-crest" aria-hidden="true">${ic('calendar')}</div>
-          <div class="bk-hero-copy">
-            <h1 class="page-h1 bk-hero-h1" aria-label="Booking">${revealChars('Booking')}</h1>
-            <div id="bkReadout" class="bk-kpi-strip tabular-nums">${buildSummaryChips(all)}</div>
+      <div class="bk-hero-banner bk-cmd-deck">
+        <div class="bk-cmd-head">
+          <div class="bk-hero-left">
+            <div class="bk-hero-crest" aria-hidden="true">${ic('calendar')}</div>
+            <div class="bk-hero-copy">
+              <h1 class="page-h1 bk-hero-h1" aria-label="Booking">${revealChars('Booking')}</h1>
+              <div id="bkReadout" class="bk-kpi-strip tabular-nums">${buildSummaryChips(all)}</div>
+            </div>
+          </div>
+          <div class="pill-track bk-range-track" data-pill-group="bkRange">
+            ${[['homnay', 'Hôm nay'], ['ngaymai', 'Ngày mai'], ['tuan', '7 ngày tới'], ['tuy', 'Tùy chọn']].map(([k, l]) => `<button type="button" data-r="${k}" data-pill-active="${bkRange === k}" class="pill-btn ${bkRange === k ? 'on' : ''}">${l}</button>`).join('')}
           </div>
         </div>
-        <div class="pill-track bk-range-track" data-pill-group="bkRange">
-          ${[['homnay', 'Hôm nay'], ['ngaymai', 'Ngày mai'], ['tuan', '7 ngày tới'], ['tuy', 'Tùy chọn']].map(([k, l]) => `<button type="button" data-r="${k}" data-pill-active="${bkRange === k}" class="pill-btn ${bkRange === k ? 'on' : ''}">${l}</button>`).join('')}
-        </div>
-      </div>
-
-      ${bkRange === 'tuy' ? `<div class="panel-flat flex-row bk-date-bar">
-        <div class="flex-row"><label for="bkF1" style="margin:0">Từ ngày</label>${dateWrapHtml(`<input type="date" id="bkF1" value="${curFrom}">`, true)}</div>
-        <div class="flex-row"><label for="bkF2" style="margin:0">Đến ngày</label>${dateWrapHtml(`<input type="date" id="bkF2" value="${curTo}">`, true)}</div>
-      </div>` : ''}
-
-      <div class="panel-flat toolbar-tet bk-toolbar-royal stagger-item">
-        <div class="bk-toolbar-top">
+        ${bkRange === 'tuy' ? `<div class="bk-date-bar bk-cmd-dates">
+          <div class="flex-row"><label for="bkF1" style="margin:0">Từ ngày</label>${dateWrapHtml(`<input type="date" id="bkF1" value="${curFrom}">`, true)}</div>
+          <div class="flex-row"><label for="bkF2" style="margin:0">Đến ngày</label>${dateWrapHtml(`<input type="date" id="bkF2" value="${curTo}">`, true)}</div>
+        </div>` : ''}
+        <div class="bk-toolbar-top bk-cmd-filters">
           <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="bkSearchInput" type="search" value="${esc(bkSearch)}" placeholder="Tìm tên, SĐT..."></div>
           ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST_FILT).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
           <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
