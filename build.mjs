@@ -119,11 +119,13 @@ for (const f of htmlFiles) {
   verifyText(f, updated);
 }
 for (const f of cssFiles) unlinkSync(join('dist', f));
+// GSAP đã gộp thẳng vào assets/app.*.js nên bỏ bản sao thừa trong dist/vendor/
+if (existsSync(join('dist', 'vendor', 'gsap-bundle.js'))) unlinkSync(join('dist', 'vendor', 'gsap-bundle.js'));
 for (const { url, css } of cssBundles.values()) verifyText(url, css);
 for (const f of outJsFiles) verifyText(finalMap.get('/' + f), finalContents.get(f));
 
 const buildHash = hash8([...writtenAssets].sort().join('|'));
-const precache = ['/', '/logo.png', '/fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-wght-normal.woff2', '/fonts/playfair-display-vietnamese-wght-normal.woff2', '/fonts/playfair-display-latin-wght-normal.woff2', finalMap.get('/app.js'), ...[...cssBundles.values()].map(x => x.url)];
+const precache = ['/', '/favicon.svg', '/logo.png', '/fonts/charm-vietnamese-700.woff2', '/fonts/charm-latin-700.woff2', '/fonts/charm-vietnamese-400.woff2', '/fonts/charm-latin-400.woff2', finalMap.get('/app.js'), ...[...cssBundles.values()].map(x => x.url)];
 writeFileSync('dist/sw.js', `const PFX='keng-kh-',C=PFX+'${buildHash}',P=${JSON.stringify(precache)};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(P)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(PFX)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
@@ -163,6 +165,10 @@ writeFileSync('dist/_headers', `/*
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 /vendor/*
+  Cache-Control: public, max-age=2592000
+/audio/*
+  Cache-Control: public, max-age=2592000
+/favicon.svg
   Cache-Control: public, max-age=2592000
 /img/*
   Cache-Control: public, max-age=2592000

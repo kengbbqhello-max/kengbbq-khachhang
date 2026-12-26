@@ -1,11 +1,12 @@
 // QL KHÁCH HÀNG (Kẻng BBQ): Ám Dạ Sơn Mài & Vàng Champagne · v7 Masterpiece Parity + Real GSAP
 import { $, $$, api, post, esc, vnd, num, today, addDays, dmy, dmyFull, dow, safe, modal, confirmBox, ic, gi, initials, download, XLSX_T, swrGet, clearSwrCache, clearAllClientCache, setSwrUser, bindNavPrefetch } from '/core.js';
 import {
-  getTetPrefs, setTetPrefs, SoundFX, FW, syncMaiPetals, initTetAtmosphere, initLoginAtmosphere,
-  replayOpeningCurtain, strikeHeroGong, triggerVisualsNow, withFlip, animateView, cleanupViewMotion,
+  getTetPrefs, setTetPrefs, setFxLevel, SoundFX, FW, syncMaiPetals, initTetAtmosphere, initLoginAtmosphere,
+  replayOpeningCurtain, strikeHeroGong, triggerVisualsNow, revealTimelineSilk, withFlip, animateView, cleanupViewMotion,
   bindSidebarLanternSway, playRouteTransition, syncAllSlidingPills, syncSidebarNavRail, switchSubPanel,
   highlightSavedRow, shakeField, showTetToast, setChapterRailVisible, bindHorizontalScroll3D, bindSurveyWave,
-  applyShiftEmber, getPerfInfo, bindModalSheetDrag, bindMagnetic,
+  applyShiftEmber, getPerfInfo, bindModalSheetDrag, openTetDialog, bindMagnetic, revealChars,
+  celebrateCinemaLion, triggerCinemaBurst,
 } from '/tet-motion.js';
 
 const toast = showTetToast;
@@ -45,43 +46,185 @@ const delta = (cur, prev, inverse = false) => {
 };
 const notice = errs => errs?.length ? errs.map(e => `<div class="notice">${ic('alert')}<span>${esc(e)}</span></div>`).join('') : '';
 
-// Crisp SVG Micro Icons
-const MAI_ICON = (cls = '') => `<svg class="${cls}" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="3.4" fill="#FBE085"/><circle cx="18.2" cy="10" r="3.4" fill="#F5C954"/><circle cx="15.8" cy="17.2" r="3.4" fill="#DF9F26"/><circle cx="8.2" cy="17.2" r="3.4" fill="#F0BC42"/><circle cx="5.8" cy="10" r="3.4" fill="#FFF0B8"/><circle cx="12" cy="12" r="2.2" fill="#9E1620"/></svg>`;
-const SPARK_ICON = () => `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/></svg>`;
-const LIXI_ICON = () => `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="2.5" fill="#C6242E" stroke="#E8BE67" stroke-width="1"/><path d="M3 6.5 Q10 10.2 17 6.5" stroke="#FCE9B8" stroke-width="1.2"/><circle cx="10" cy="10.2" r="2.1" fill="#E8BE67"/></svg>`;
-const MORE_ICON = () => `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`;
-const CHEV_L = () => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>`;
-const CHEV_R = () => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
-const CHEV_D = () => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+// Crisp 3D Glossy Lacquer & 24K Gold Micro Icons
+const MAI_ICON = (cls = '') => `<svg class="i-3d ${cls}" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.8" r="3.8" fill="url(#t3-gold)"/><circle cx="18" cy="10.2" r="3.8" fill="url(#t3-gold)"/><circle cx="15.7" cy="17.2" r="3.8" fill="url(#t3-gold)"/><circle cx="8.3" cy="17.2" r="3.8" fill="url(#t3-gold)"/><circle cx="6" cy="10.2" r="3.8" fill="url(#t3-gold)"/><circle cx="12" cy="12" r="2.8" fill="url(#t3-red)" stroke="#FFFCE6" stroke-width="0.7"/></svg>`;
+const SPARK_ICON = () => `<svg class="i-3d" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8L14.8 9.2L22.2 12L14.8 14.8L12 22.2L9.2 14.8L1.8 12L9.2 9.2L12 1.8Z" fill="url(#t3-fire)" stroke="#FFFCE6" stroke-opacity="0.6" stroke-width="0.6"/></svg>`;
+const LIXI_ICON = () => `<svg class="i-3d" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="2.2" width="14" height="15.6" rx="2.6" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.9"/><path d="M3 6.2 Q10 10.2 17 6.2" stroke="#FFFCE6" stroke-width="1.2"/><circle cx="10" cy="10" r="2.4" fill="url(#t3-gold)" stroke="#FFFCE6" stroke-width="0.4"/></svg>`;
+const MORE_ICON = () => `<svg class="i-3d" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.2" cy="12" r="2.3" fill="url(#t3-gold)"/><circle cx="12" cy="12" r="2.6" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><circle cx="18.8" cy="12" r="2.3" fill="url(#t3-gold)"/></svg>`;
+const CHEV_L = () => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/><circle cx="15.5" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>`;
+const CHEV_R = () => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/><circle cx="8.5" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>`;
+const CHEV_D = () => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/><circle cx="12" cy="8.5" r="1.1" fill="currentColor" stroke="none"/></svg>`;
 const CHECK_SVG = () => `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFFDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline class="check-draw-path" points="20 6 9 17 4 12"/></svg>`;
 
 const revealWords = text => String(text).split(/\s+/).map(w => `<span class="reveal-word-wrap"><span class="reveal-word">${esc(w)}</span></span>`).join('');
 const revealLine = html => `<span class="reveal-line">${html}</span>`;
 const maiDivider = (label = '') => `<div class="mai-divider"><span class="mai-divider-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E8BE67" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="3" fill="#E8BE67"/></svg><span class="scroll-spin-ornament">${MAI_ICON()}</span>${label ? `<span>${esc(label)}</span>` : ''}</span></div>`;
 
-// ---------- Moon-Gate Illustrated Empty State ----------
+// ---------- Royal Moon-Gate Illustrated Empty State (Cổng Nguyệt Môn Đêm Xuân) ----------
+let mgUidSeq = 0;
 function moonGateEmptyHtml(title, sub = '', btnHtml = '') {
+  const u = `mg${++mgUidSeq}`;
+  const blossom = (x, y, s = 1) => `<g transform="translate(${x},${y}) scale(${s})">
+    <circle cy="-3.6" r="2.6" fill="url(#${u}-gold)"/><circle cx="3.4" cy="-1.1" r="2.6" fill="url(#${u}-gold)"/>
+    <circle cx="2.1" cy="2.9" r="2.6" fill="url(#${u}-gold)"/><circle cx="-2.1" cy="2.9" r="2.6" fill="url(#${u}-gold)"/>
+    <circle cx="-3.4" cy="-1.1" r="2.6" fill="url(#${u}-gold)"/><circle r="1.5" fill="#A61420"/>
+    <circle r="0.6" fill="#FFFCE6"/>
+  </g>`;
   return `<div class="moongate-empty">
     <div class="moongate-frame">
-      <svg width="96" height="96" viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="66" cy="30" r="14" fill="#FCE9B8" opacity="0.2"/>
-        <path d="M8 78 Q34 58 62 72 T96 66 L96 100 L8 100 Z" fill="#3B1A19" stroke="#E8BE67" stroke-opacity="0.35" stroke-width="0.8"/>
-        <path class="svg-draw-line" d="M18 18 Q48 26 68 42" stroke="#E8BE67" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-        <circle cx="68" cy="42" r="4.2" fill="#F6CA5E"/><circle cx="68" cy="42" r="1.6" fill="#9E1620"/>
-        <g class="lantern-swing" style="transform-origin:34px 20px;">
-          <line x1="34" y1="18" x2="34" y2="34" stroke="#E8BE67" stroke-width="1.3"/>
-          <path d="M27 34 L41 34 L43 46 L41 58 L27 58 L25 46 Z" fill="#C6242E" stroke="#FCE9B8" stroke-width="1"/>
-          <circle cx="34" cy="46" r="6" fill="#FFE89C" opacity="0.82"/>
-          <line x1="34" y1="58" x2="34" y2="70" stroke="#E8BE67" stroke-width="1.4"/>
+      <svg class="moongate-svg" viewBox="0 0 180 180" aria-hidden="true">
+        <defs>
+          <radialGradient id="${u}-sky" cx="68%" cy="28%" r="78%">
+            <stop offset="0%" stop-color="#6B1B22"/>
+            <stop offset="44%" stop-color="#3A0C12"/>
+            <stop offset="82%" stop-color="#1E070A"/>
+            <stop offset="100%" stop-color="#120406"/>
+          </radialGradient>
+          <radialGradient id="${u}-moon-halo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFF9DC" stop-opacity="0.72"/>
+            <stop offset="45%" stop-color="#F6C85F" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#F6C85F" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="${u}-moon" cx="38%" cy="34%" r="68%">
+            <stop offset="0%" stop-color="#FFFFF4"/>
+            <stop offset="52%" stop-color="#FCE8B2"/>
+            <stop offset="100%" stop-color="#DDA23B"/>
+          </radialGradient>
+          <radialGradient id="${u}-gold" cx="32%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#FFFCE6"/>
+            <stop offset="42%" stop-color="#FDE078"/>
+            <stop offset="100%" stop-color="#C9821A"/>
+          </radialGradient>
+          <radialGradient id="${u}-lantern" cx="44%" cy="38%" r="62%">
+            <stop offset="0%" stop-color="#FFFFF2"/>
+            <stop offset="28%" stop-color="#FFE174"/>
+            <stop offset="64%" stop-color="#EE402A"/>
+            <stop offset="100%" stop-color="#8A0814"/>
+          </radialGradient>
+          <radialGradient id="${u}-lhalo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFD96E" stop-opacity="0.64"/>
+            <stop offset="55%" stop-color="#E85332" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#E85332" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${u}-hill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#4A1418"/>
+            <stop offset="100%" stop-color="#1D0608"/>
+          </linearGradient>
+          <linearGradient id="${u}-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#6B141C"/>
+            <stop offset="100%" stop-color="#28060A"/>
+          </linearGradient>
+          <clipPath id="${u}-clip"><circle cx="90" cy="90" r="80"/></clipPath>
+        </defs>
+
+        <!-- Circular Moon-Gate Scene -->
+        <g clip-path="url(#${u}-clip)">
+          <rect width="180" height="180" fill="url(#${u}-sky)"/>
+
+          <!-- Subtle golden Dong Son moon halos & twinkling stars -->
+          <circle cx="122" cy="54" r="46" fill="url(#${u}-moon-halo)"/>
+          <circle cx="122" cy="54" r="34" fill="none" stroke="#FDE078" stroke-opacity="0.18" stroke-width="0.9" stroke-dasharray="3 4"/>
+          <circle cx="38" cy="40" r="1.2" fill="#FFF8D2" opacity="0.8"/>
+          <circle cx="88" cy="24" r="1.4" fill="#FDE078" opacity="0.7"/>
+          <circle cx="152" cy="84" r="1.1" fill="#FFF8D2" opacity="0.65"/>
+          <circle cx="30" cy="94" r="1" fill="#FDE078" opacity="0.5"/>
+
+          <!-- Distant floating sky lanterns -->
+          <g opacity="0.62">
+            <rect x="92" y="42" width="5.5" height="7" rx="2" fill="url(#${u}-lantern)"/>
+            <rect x="148" y="64" width="4.5" height="6" rx="1.6" fill="url(#${u}-lantern)"/>
+          </g>
+
+          <!-- Full Moon & Drifting Auspicious Clouds -->
+          <circle cx="122" cy="54" r="21" fill="url(#${u}-moon)"/>
+          <path d="M92 64 Q104 58 116 62 T142 60 T164 65" fill="none" stroke="#FFF4CC" stroke-opacity="0.42" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M106 72 Q122 67 136 72 T162 70" fill="none" stroke="#FDE078" stroke-opacity="0.28" stroke-width="1.5" stroke-linecap="round"/>
+
+          <!-- Back Misty Mountain Ridge -->
+          <path d="M4 134 Q44 106 86 122 T176 114 L176 178 L4 178 Z" fill="#320C10" stroke="#E8BE67" stroke-opacity="0.24" stroke-width="0.9"/>
+
+          <!-- Traditional Vietnamese Curved Pagoda Roof Silhouette -->
+          <g transform="translate(88,108)">
+            <path d="M-4 14 Q24 9 42 -2 Q54 9 78 14 Q68 18 60 17 L14 17 Q4 18 -4 14 Z" fill="url(#${u}-roof)" stroke="#FDE078" stroke-opacity="0.55" stroke-width="0.9"/>
+            <path d="M14 17 L60 17 L57 38 L17 38 Z" fill="#2A090C" stroke="#E8BE67" stroke-opacity="0.28" stroke-width="0.7"/>
+            <rect x="26" y="22" width="8" height="10" rx="1.2" fill="#FFE282" opacity="0.88"/>
+            <rect x="40" y="22" width="8" height="10" rx="1.2" fill="#FFE282" opacity="0.74"/>
+            <line x1="30" y1="22" x2="30" y2="32" stroke="#5A1412" stroke-width="0.7"/>
+            <line x1="44" y1="22" x2="44" y2="32" stroke="#5A1412" stroke-width="0.7"/>
+          </g>
+
+          <!-- Foreground Silk Hill & Reflections -->
+          <path d="M4 146 Q48 128 96 144 T176 138 L176 178 L4 178 Z" fill="url(#${u}-hill)" stroke="#FDE078" stroke-opacity="0.45" stroke-width="1"/>
+          <path d="M106 154 Q124 152 140 154" stroke="#FFE282" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M112 160 Q124 159 134 160" stroke="#FFE282" stroke-opacity="0.22" stroke-width="1.1" stroke-linecap="round"/>
+
+          <!-- Sweeping Golden Hoa Mai Branch -->
+          <path class="svg-draw-line" d="M8 38 Q52 28 84 44 T122 52" fill="none" stroke="#9E6528" stroke-width="3.2" stroke-linecap="round"/>
+          <path class="svg-draw-line" d="M8 38 Q52 28 84 44 T122 52" fill="none" stroke="#F6CA5E" stroke-opacity="0.68" stroke-width="1.2" stroke-linecap="round"/>
+          <path d="M76 41 Q92 31 106 33" fill="none" stroke="#B67930" stroke-width="1.8" stroke-linecap="round"/>
+          ${blossom(32, 34, 0.9)}
+          ${blossom(86, 44, 1.15)}
+          ${blossom(105, 33, 0.85)}
+          ${blossom(122, 52, 0.95)}
+          ${blossom(17, 46, 0.7)}
+
+          <!-- Swaying 3D Hoi An Silk Lantern -->
+          <g class="lantern-swing" style="transform-origin:56px 35px;">
+            <circle cx="56" cy="76" r="30" fill="url(#${u}-lhalo)"/>
+            <line x1="56" y1="35" x2="56" y2="54" stroke="#FDE078" stroke-width="1.5"/>
+            <rect x="47" y="53" width="18" height="4.2" rx="1.6" fill="url(#${u}-gold)"/>
+            <ellipse cx="56" cy="75" rx="15" ry="18.5" fill="url(#${u}-lantern)" stroke="#FFF3BE" stroke-opacity="0.72" stroke-width="0.9"/>
+            <path d="M49 58c-4.5 10-4.5 24 0 34M63 58c4.5 10 4.5 24 0 34M56 57v36" fill="none" stroke="#FFF4C2" stroke-opacity="0.48" stroke-width="0.9"/>
+            <ellipse cx="50.5" cy="68" rx="4.2" ry="6.5" transform="rotate(-14 50.5 68)" fill="#FFFFFF" opacity="0.28"/>
+            <rect x="48" y="92.5" width="16" height="4" rx="1.5" fill="url(#${u}-gold)"/>
+            <path d="M56 96.5v16" stroke="#E02E35" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M56 96.5v15" stroke="#FDE078" stroke-width="0.9" stroke-dasharray="2 3" stroke-linecap="round"/>
+            <circle cx="56" cy="100.5" r="2.2" fill="url(#${u}-gold)"/>
+          </g>
+
+          <!-- Floating Drifting Golden Petals -->
+          <ellipse cx="96" cy="82" rx="2.6" ry="1.5" transform="rotate(-28 96 82)" fill="#FDE078" opacity="0.82"/>
+          <ellipse cx="140" cy="96" rx="2.2" ry="1.3" transform="rotate(24 140 96)" fill="#FFF4C2" opacity="0.68"/>
+          <ellipse cx="32" cy="116" rx="2" ry="1.2" transform="rotate(-18 32 116)" fill="#FDE078" opacity="0.6"/>
         </g>
+
+        <!-- Ornate 24K Gold Double Moon-Gate Frame & 4 Cardinal Lotus Knots -->
+        <circle cx="90" cy="90" r="80" fill="none" stroke="url(#${u}-gold)" stroke-width="2.4"/>
+        <circle cx="90" cy="90" r="85.5" fill="none" stroke="#FDE078" stroke-opacity="0.34" stroke-width="1" stroke-dasharray="4 3"/>
+        <path d="M90 1.5L94 6 90 10.5 86 6z M90 169.5L94 174 90 178.5 86 174z M1.5 90L6 94 10.5 90 6 86z M169.5 90L174 94 178.5 90 174 86z" fill="url(#${u}-gold)" stroke="#FFFCE6" stroke-width="0.6"/>
       </svg>
     </div>
-    <div><strong class="text-gold" style="font-size:14px">${esc(title)}</strong>${sub ? `<div class="text-xs ink-muted" style="margin-top:4px;max-width:290px">${esc(sub)}</div>` : ''}</div>
+    <div class="moongate-copy">
+      <div class="moongate-orn-row" aria-hidden="true"><span></span>${MAI_ICON()}<span></span></div>
+      <strong class="moongate-title">${esc(title)}</strong>
+      ${sub ? `<div class="moongate-sub">${esc(sub)}</div>` : ''}
+    </div>
     ${btnHtml}
   </div>`;
 }
 
-const dlgHeadHtml = title => `<div class="dlg-lacquer-head"><h2>${MAI_ICON()}<span>${esc(title)}</span></h2><button type="button" class="dlg-close-x" data-close aria-label="Đóng">${ic('x')}</button></div>`;
+const CAL_GOLD_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>`;
+const dateWrapHtml = (inputHtml, compact = false) => `<div class="dlg-picker-wrap${compact ? ' is-compact' : ''}">${inputHtml}<span class="dlg-picker-ico" aria-hidden="true">${CAL_GOLD_SVG}</span></div>`;
+
+const dlgHeadHtml = title => `<div class="dlg-lacquer-head"><div class="dlg-head-title"><span class="dlg-head-med">${MAI_ICON()}</span><h2>${esc(title)}</h2></div><button type="button" class="dlg-close-x" data-close aria-label="Đóng">${ic('x')}</button></div>`;
+const tetConfirm = ({ title = 'Xác nhận thao tác', message = '', confirmLabel = 'Đồng ý', cancelLabel = 'Quay lại', danger = false } = {}) => new Promise(resolve => {
+  let settled = false;
+  const finish = ok => { if (settled) return; settled = true; resolve(ok); };
+  const d = openTetDialog(`<div class="sheet-handle" aria-hidden="true"></div>
+    ${dlgHeadHtml(title)}
+    <div class="dlg-scroll-body">
+      <div style="display:flex;align-items:flex-start;gap:14px">
+        <div class="tet-confirm-icon ${danger ? '' : 'is-gold'}">${ic('alert')}</div>
+        <div style="min-width:0;line-height:1.55;font-size:13px;color:var(--ink-main)">${esc(message)}</div>
+      </div>
+    </div>
+    <div class="dlg-foot-row">
+      <button type="button" class="btn-secondary" data-close>${esc(cancelLabel)}</button>
+      <button type="button" class="${danger ? 'primary' : 'primary'}" data-magnetic data-yes><span class="mag-inner">${esc(confirmLabel)}</span></button>
+    </div>`, 'dlg-sm dlg-flex');
+  d.querySelector('[data-yes]').onclick = () => { finish(true); d.closeSmooth(); };
+  d.addEventListener('close', () => finish(false));
+});
 
 // ---------- Popover & Custom Lacquer Dropdown Helpers ----------
 function closeAllPopovers() {
@@ -186,64 +329,326 @@ const live = (fn, seq = routeSeq) => {
 };
 const clearSwr = () => clearSwrCache();
 
-// ---------- 3D Red & Champagne-Gold Cylinder Bar Chart ----------
+// ---------- Imperial 3D Lacquer & 24K Gold Tết Pillar Bar Chart ----------
+let chartUidSeq = 0;
 function barChart3D(items, { fmt = tr, fullFmt = fmt } = {}) {
   if (!items.length || !items.some(i => i.v)) return moonGateEmptyHtml('Chưa có số liệu', 'Dữ liệu biểu đồ sẽ hiển thị ngay khi có phát sinh.');
-  const W = 540, H = 212, padT = 36, padB = 34, padX = 12, chartH = H - padT - padB;
+  const W = 540, H = 228, padT = 46, padB = 34, padX = 16, chartH = H - padT - padB;
   const bw = (W - padX * 2) / items.length, max = Math.max(...items.map(i => i.v)) || 1;
   const every = Math.ceil(items.length / 10), showVal = items.length <= 14;
-  const uid = 'kc' + Math.random().toString(36).slice(2, 7);
+  const u = `kc${++chartUidSeq}`;
+  const baseY = padT + chartH;
+
+  // Build smooth golden trend spline connecting active pillars
+  const activePts = items.map((it, i) => {
+    if (!it.v) return null;
+    const bh = Math.max(14, Math.round((it.v / max) * chartH));
+    return { x: padX + i * bw + bw / 2, y: padT + (chartH - bh) };
+  }).filter(Boolean);
+  let trendPath = '', trendArea = '';
+  if (activePts.length >= 2) {
+    const segs = [`M${activePts[0].x.toFixed(1)} ${activePts[0].y.toFixed(1)}`];
+    for (let i = 1; i < activePts.length; i++) {
+      const p0 = activePts[i - 1], p1 = activePts[i], mx = (p0.x + p1.x) / 2;
+      segs.push(`C${mx.toFixed(1)} ${p0.y.toFixed(1)} ${mx.toFixed(1)} ${p1.y.toFixed(1)} ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`);
+    }
+    trendPath = segs.join(' ');
+    trendArea = `${trendPath} L${activePts[activePts.length - 1].x.toFixed(1)} ${baseY} L${activePts[0].x.toFixed(1)} ${baseY} Z`;
+  }
+
   const bars = items.map((it, i) => {
-    const bh = Math.max(it.v ? 10 : 0, Math.round((it.v / max) * chartH));
-    const w = Math.max(14, Math.min(44, bw * 0.56)), x = padX + i * bw + (bw - w) / 2, y = padT + (chartH - bh);
+    const bh = it.v ? Math.max(14, Math.round((it.v / max) * chartH)) : 0;
+    const w = Math.max(14, Math.min(40, bw * 0.54));
+    const cx = padX + i * bw + bw / 2, x = cx - w / 2, y = padT + (chartH - bh);
     const isPeak = it.v === max && items.length > 1;
-    return `<g class="bar-pillar" style="--bd:${Math.min(i, 12) * 50}ms" data-tip-label="${esc(it.label)}${isPeak ? ' · Cao điểm' : ''}" data-tip-val="${esc(fullFmt(it.v))}">
-      <ellipse cx="${x + w / 2}" cy="${padT + chartH + 2}" rx="${w * 0.58}" ry="4" fill="${isPeak ? '#E8BE67' : '#C6242E'}" opacity="${isPeak ? '0.26' : '0.16'}"/>
-      ${it.v ? `<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="6" fill="url(#${uid}_${isPeak ? 'gC' : 'rC'})" stroke="${isPeak ? '#FCE9B8' : '#E04850'}" stroke-opacity="0.55" stroke-width="0.9"/>
-        <rect x="${x + 3}" y="${y + 4}" width="${Math.max(3, w * 0.18)}" height="${Math.max(2, bh - 8)}" rx="3" fill="#FFFFFF" opacity="${isPeak ? '0.4' : '0.22'}"/>
-        <ellipse cx="${x + w / 2}" cy="${y + 3}" rx="${w / 2 - 1}" ry="4.2" fill="url(#${uid}_${isPeak ? 'gT' : 'rT'})"/>
-        ${isPeak ? `<path class="star-twinkle" transform="translate(${x + w / 2 - 6}, ${y - 31}) scale(0.5)" d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="#FCE9B8"/>` : ''}
-        ${showVal ? `<text x="${x + w / 2}" y="${y - 6}" text-anchor="middle" fill="${isPeak ? '#FCE9B8' : '#F3E3D0'}" font-size="12" font-weight="700">${fmt(it.v)}</text>` : ''}` : ''}
-      ${i % every === 0 ? `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" fill="#BFA895" font-size="12" font-weight="600">${esc(it.label)}</text>` : ''}
+    const bandH = Math.max(3.5, Math.min(5.5, bh * 0.08));
+    const showBands = bh >= 28;
+    const showDiamond = w >= 22 && bh >= 52;
+    const midY = y + bh / 2;
+    const peakCrown = isPeak ? `<g transform="translate(${cx.toFixed(1)}, ${(y - 34).toFixed(1)})">
+      <g class="star-twinkle">
+        <circle r="10" fill="url(#${u}_glow)" opacity="0.72"/>
+        <circle cy="-3.6" r="2.3" fill="url(#${u}_gT)"/><circle cx="3.4" cy="-1.1" r="2.3" fill="url(#${u}_gT)"/>
+        <circle cx="2.1" cy="2.9" r="2.3" fill="url(#${u}_gT)"/><circle cx="-2.1" cy="2.9" r="2.3" fill="url(#${u}_gT)"/>
+        <circle cx="-3.4" cy="-1.1" r="2.3" fill="url(#${u}_gT)"/><circle r="1.4" fill="#A61420"/>
+        <circle r="0.55" fill="#FFFCE6"/>
+      </g>
+    </g>` : '';
+    return `<g class="bar-pillar" style="--bd:${Math.min(i, 12) * 48}ms" data-tip-label="${esc(it.label)}${isPeak ? ' · Cao điểm' : ''}" data-tip-val="${esc(fullFmt(it.v))}">
+      <rect x="${(x - 4).toFixed(1)}" y="12" width="${(w + 8).toFixed(1)}" height="${(baseY - 12).toFixed(1)}" fill="transparent" pointer-events="all"/>
+      ${isPeak ? `<rect x="${(x - 10).toFixed(1)}" y="${(y - 10).toFixed(1)}" width="${(w + 20).toFixed(1)}" height="${(bh + 16).toFixed(1)}" rx="14" fill="url(#${u}_pAura)" pointer-events="none"/>` : ''}
+      ${it.v ? `
+        <ellipse cx="${cx.toFixed(1)}" cy="${baseY + 2}" rx="${(w * 0.62).toFixed(1)}" ry="4.5" fill="${isPeak ? '#F2BE4B' : '#C6242E'}" opacity="${isPeak ? '0.36' : '0.22'}"/>
+        <ellipse cx="${cx.toFixed(1)}" cy="${baseY + 1}" rx="${(w * 0.5).toFixed(1)}" ry="2.6" fill="none" stroke="#FDE078" stroke-opacity="${isPeak ? '0.68' : '0.32'}" stroke-width="0.9"/>
+        <!-- Main 3D Lacquer / 24K Gold Pillar Body -->
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh}" rx="6" fill="url(#${u}_${isPeak ? 'gC' : 'rC'})" stroke="${isPeak ? '#FFF5C4' : '#F27874'}" stroke-opacity="${isPeak ? '0.78' : '0.45'}" stroke-width="0.9"/>
+        <!-- Ornate Embossed Collar Bands -->
+        ${showBands ? `
+          <rect x="${(x + 0.5).toFixed(1)}" y="${(y + 9).toFixed(1)}" width="${(w - 1).toFixed(1)}" height="${bandH.toFixed(1)}" fill="url(#${u}_${isPeak ? 'rBand' : 'gBand'})" opacity="0.92"/>
+          <line x1="${(x + 1).toFixed(1)}" y1="${(y + 9).toFixed(1)}" x2="${(x + w - 1).toFixed(1)}" y2="${(y + 9).toFixed(1)}" stroke="#FFFCE6" stroke-opacity="0.52" stroke-width="0.6"/>
+          <rect x="${(x + 0.5).toFixed(1)}" y="${(baseY - 10 - bandH).toFixed(1)}" width="${(w - 1).toFixed(1)}" height="${bandH.toFixed(1)}" fill="url(#${u}_${isPeak ? 'rBand' : 'gBand'})" opacity="0.88"/>
+          <line x1="${(x + 1).toFixed(1)}" y1="${(baseY - 10 - bandH).toFixed(1)}" x2="${(x + w - 1).toFixed(1)}" y2="${(baseY - 10 - bandH).toFixed(1)}" stroke="#FFFCE6" stroke-opacity="0.42" stroke-width="0.6"/>
+        ` : ''}
+        <!-- Subtle Center Diamond Coin Filigree -->
+        ${showDiamond ? `<g opacity="${isPeak ? '0.52' : '0.34'}">
+          <path d="M${cx.toFixed(1)} ${(midY - 7).toFixed(1)} L${(cx + 6).toFixed(1)} ${midY.toFixed(1)} L${cx.toFixed(1)} ${(midY + 7).toFixed(1)} L${(cx - 6).toFixed(1)} ${midY.toFixed(1)} Z" fill="none" stroke="${isPeak ? '#7A1118' : '#FFF4C4'}" stroke-width="1"/>
+          <rect x="${(cx - 2).toFixed(1)}" y="${(midY - 2).toFixed(1)}" width="4" height="4" rx="0.5" fill="${isPeak ? '#8C141C' : '#FDE078'}"/>
+        </g>` : ''}
+        <!-- Left Cylindrical Specular Sheen -->
+        <rect x="${(x + 3.2).toFixed(1)}" y="${(y + 5).toFixed(1)}" width="${Math.max(3, w * 0.16).toFixed(1)}" height="${Math.max(3, bh - 10)}" rx="2.5" fill="#FFFFFF" opacity="${isPeak ? '0.46' : '0.24'}"/>
+        <!-- 3D Beveled Cap & Rim Highlight -->
+        <ellipse cx="${cx.toFixed(1)}" cy="${(y + 3.2).toFixed(1)}" rx="${(w / 2 - 0.8).toFixed(1)}" ry="4.4" fill="url(#${u}_${isPeak ? 'gT' : 'rT'})" stroke="#FFFCE6" stroke-opacity="${isPeak ? '0.85' : '0.42'}" stroke-width="0.7"/>
+        ${peakCrown}
+        ${showVal ? `<text x="${cx.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="middle" fill="${isPeak ? '#FFF3C4' : '#F5E4CF'}" font-size="${isPeak ? '13.5' : '12'}" font-weight="700" ${isPeak ? 'style="filter:drop-shadow(0 1px 4px rgba(0,0,0,0.85))"' : ''}>${fmt(it.v)}</text>` : ''}
+      ` : `
+        <ellipse cx="${cx.toFixed(1)}" cy="${baseY}" rx="${(w * 0.44).toFixed(1)}" ry="3.2" fill="rgba(232,190,103,0.06)" stroke="#E8BE67" stroke-opacity="0.34" stroke-dasharray="3 2.5" stroke-width="0.9"/>
+        ${showVal ? `<text x="${cx.toFixed(1)}" y="${baseY - 10}" text-anchor="middle" fill="#8C7463" font-size="11">—</text>` : ''}
+      `}
+      ${i % every === 0 ? `<text x="${cx.toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="${isPeak ? '#FCE9B8' : '#BFA895'}" font-size="12" font-weight="${isPeak ? '700' : '600'}">${esc(it.label)}</text>` : ''}
     </g>`;
   }).join('');
+
   return `<div data-scroll-chart class="table-wrap"><svg viewBox="0 0 ${W} ${H}" class="chart" style="min-width:300px" role="img">
     <defs>
-      <linearGradient id="${uid}_rC" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#D9323B"/><stop offset="40%" stop-color="#A61822"/><stop offset="100%" stop-color="#5E0910"/></linearGradient>
-      <linearGradient id="${uid}_rT" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F66E75"/><stop offset="100%" stop-color="#B51B25"/></linearGradient>
-      <linearGradient id="${uid}_gC" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#FCE9B8"/><stop offset="42%" stop-color="#DDA63B"/><stop offset="100%" stop-color="#9B6612"/></linearGradient>
-      <linearGradient id="${uid}_gT" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFF7D0"/><stop offset="100%" stop-color="#E5AE44"/></linearGradient>
+      <linearGradient id="${u}_rC" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#F0464D"/><stop offset="28%" stop-color="#C61E29"/><stop offset="68%" stop-color="#8A0E17"/><stop offset="100%" stop-color="#4A050A"/></linearGradient>
+      <linearGradient id="${u}_rT" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF8882"/><stop offset="55%" stop-color="#D42630"/><stop offset="100%" stop-color="#8A0E17"/></linearGradient>
+      <linearGradient id="${u}_gC" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#FFFCE6"/><stop offset="26%" stop-color="#F9D56E"/><stop offset="66%" stop-color="#D18F20"/><stop offset="100%" stop-color="#7D4A08"/></linearGradient>
+      <linearGradient id="${u}_gT" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFFFF2"/><stop offset="55%" stop-color="#FDE078"/><stop offset="100%" stop-color="#C9841A"/></linearGradient>
+      <linearGradient id="${u}_gBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#FFF4BE"/><stop offset="45%" stop-color="#E5AE3C"/><stop offset="100%" stop-color="#7D4806"/></linearGradient>
+      <linearGradient id="${u}_rBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#E83840"/><stop offset="50%" stop-color="#9E121C"/><stop offset="100%" stop-color="#4A040A"/></linearGradient>
+      <radialGradient id="${u}_pAura" cx="50%" cy="46%" r="54%"><stop offset="0%" stop-color="#FDE078" stop-opacity="0.24"/><stop offset="100%" stop-color="#FDE078" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${u}_glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFF4B8" stop-opacity="0.9"/><stop offset="100%" stop-color="#F2A93B" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${u}_area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F6C858" stop-opacity="0.16"/><stop offset="100%" stop-color="#9E1620" stop-opacity="0.01"/></linearGradient>
+      <linearGradient id="${u}_rail" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#E8BE67" stop-opacity="0.15"/><stop offset="50%" stop-color="#FCE9B8" stop-opacity="0.65"/><stop offset="100%" stop-color="#E8BE67" stop-opacity="0.15"/></linearGradient>
     </defs>
-    <path d="M12 ${padT + chartH} Q44 ${padT + chartH - 14} 78 ${padT + chartH - 6} T154 ${padT + chartH - 8} T240 ${padT + chartH - 5} T330 ${padT + chartH - 12} T428 ${padT + chartH - 6} T528 ${padT + chartH} Z" fill="#E8BE67" opacity="0.09"/>
-    <line x1="${padX}" y1="${padT + chartH}" x2="${W - padX}" y2="${padT + chartH}" stroke="rgba(232,190,103,0.28)" stroke-width="1.2"/>
-    <line x1="${padX}" y1="${padT + chartH / 2}" x2="${W - padX}" y2="${padT + chartH / 2}" stroke="rgba(232,190,103,0.1)" stroke-dasharray="4 4" stroke-width="1"/>
-    ${bars}</svg></div>`;
+
+    <!-- Distant Auspicious Clouds / Mountain Horizon -->
+    <path d="M16 ${baseY} Q62 ${baseY - 20} 118 ${baseY - 9} T232 ${baseY - 14} T352 ${baseY - 18} T464 ${baseY - 10} T524 ${baseY} Z" fill="#E8BE67" opacity="0.07"/>
+    <!-- Golden Reference Gridlines -->
+    <line x1="${padX}" y1="${padT}" x2="${W - padX}" y2="${padT}" stroke="rgba(252,233,184,0.1)" stroke-dasharray="3 5" stroke-width="0.9"/>
+    <line x1="${padX}" y1="${padT + chartH / 2}" x2="${W - padX}" y2="${padT + chartH / 2}" stroke="rgba(252,233,184,0.12)" stroke-dasharray="3 5" stroke-width="0.9"/>
+    <!-- Smooth Golden Trend Ribbon Behind Pillars -->
+    ${trendArea ? `<path d="${trendArea}" fill="url(#${u}_area)"/>` : ''}
+    ${trendPath ? `<path d="${trendPath}" fill="none" stroke="#FDE078" stroke-opacity="0.34" stroke-width="1.3" stroke-dasharray="4 3"/>` : ''}
+    <!-- 24K Gold Stage Rail & End Diamonds -->
+    <line x1="${padX}" y1="${baseY}" x2="${W - padX}" y2="${baseY}" stroke="url(#${u}_rail)" stroke-width="1.4"/>
+    <path d="M${padX} ${baseY - 3} L${padX + 3} ${baseY} L${padX} ${baseY + 3} L${padX - 3} ${baseY} Z M${W - padX} ${baseY - 3} L${W - padX + 3} ${baseY} L${W - padX} ${baseY + 3} L${W - padX - 3} ${baseY} Z" fill="#FDE078" opacity="0.65"/>
+    ${bars}
+  </svg></div>`;
 }
 
-// ---------- Enlarged Silk Folding Fan Gauge ----------
+// ---------- Royal Lacquer & 24K Gold Silk Folding Fan Gauge (Quạt Tết) ----------
+let fanUidSeq = 0;
 function foldingFanHtml(score, happyPct) {
+  const uid = `tfan${++fanUidSeq}`;
   const s = Number(score || 0);
-  const ratio = Math.max(0, Math.min(1, s / 5)), segments = 10, litCount = Math.round(ratio * segments);
-  const cx = 110, cy = 98, rOut = 84, rIn = 46, startDeg = -170, endDeg = -10, step = (endDeg - startDeg) / segments;
+  const ratio = Math.max(0, Math.min(1, s / 5));
+  const segments = 10;
+  const litCount = Math.round(ratio * segments);
+  const cx = 130, cy = 114, rOut = 95, rTrim = 88.5, rIn = 46, rGuard = 101;
+  const startDeg = -168, endDeg = -12, span = endDeg - startDeg, step = span / segments;
   const toRad = d => (d * Math.PI) / 180;
-  const wedges = Array.from({ length: segments }, (_, i) => {
-    const a1 = toRad(startDeg + i * step + 1.2), a2 = toRad(startDeg + (i + 1) * step - 1.2);
-    const x1 = cx + rOut * Math.cos(a1), y1 = cy + rOut * Math.sin(a1), x2 = cx + rOut * Math.cos(a2), y2 = cy + rOut * Math.sin(a2);
-    const x3 = cx + rIn * Math.cos(a2), y3 = cy + rIn * Math.sin(a2), x4 = cx + rIn * Math.cos(a1), y4 = cy + rIn * Math.sin(a1);
-    const lit = i < litCount, fill = !lit ? '#2B1B19' : (i >= 7 ? '#2DC997' : i >= 4 ? '#E8BE67' : '#FF6B57');
-    return `<line x1="${cx}" y1="${cy}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#E8BE67" stroke-opacity="0.22" stroke-width="0.8"/><path class="fan-blade" style="--fd:${i * 42}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${rOut} ${rOut} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${x3.toFixed(1)} ${y3.toFixed(1)} A${rIn} ${rIn} 0 0 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z" fill="${fill}" stroke="#1B100F" stroke-width="1.2"/>`;
+  const pt = (r, deg) => [cx + r * Math.cos(toRad(deg)), cy + r * Math.sin(toRad(deg))];
+  const f = v => v.toFixed(1);
+
+  const tone = s >= 4.5 ? { lbl: 'Xuất sắc', cls: 'ok' } : s >= 4.0 ? { lbl: 'Rất tốt', cls: 'warn' } : s > 0 ? { lbl: 'Cần lưu ý', cls: 'bad' } : { lbl: 'Chưa có', cls: '' };
+
+  // Build scalloped full fan clip path & outer gold embroidery rim
+  const clipParts = [];
+  const rimPts = [];
+  const trimPts = [];
+  for (let i = 0; i < segments; i++) {
+    const d1 = startDeg + i * step, d2 = startDeg + (i + 1) * step, dM = (d1 + d2) / 2;
+    const [x1, y1] = pt(rOut, d1), [x2, y2] = pt(rOut, d2), [xM, yM] = pt(rOut + 4.4, dM);
+    const [t1x, t1y] = pt(rTrim, d1), [t2x, t2y] = pt(rTrim, d2), [tMx, tMy] = pt(rTrim + 3.2, dM);
+    if (i === 0) {
+      clipParts.push(`M${f(x1)} ${f(y1)}`);
+      rimPts.push(`M${f(x1)} ${f(y1)}`);
+      trimPts.push(`M${f(t1x)} ${f(t1y)}`);
+    }
+    clipParts.push(`Q${f(xM)} ${f(yM)} ${f(x2)} ${f(y2)}`);
+    rimPts.push(`Q${f(xM)} ${f(yM)} ${f(x2)} ${f(y2)}`);
+    trimPts.push(`Q${f(tMx)} ${f(tMy)} ${f(t2x)} ${f(t2y)}`);
+  }
+  const [inEndX, inEndY] = pt(rIn, endDeg), [inStartX, inStartY] = pt(rIn, startDeg);
+  const fanLeafPath = `${clipParts.join(' ')} L${f(inEndX)} ${f(inEndY)} A${rIn} ${rIn} 0 0 0 ${f(inStartX)} ${f(inStartY)} Z`;
+  const innerArchPath = `M${f(inStartX)} ${f(inStartY)} A${rIn} ${rIn} 0 0 1 ${f(inEndX)} ${f(inEndY)}`;
+
+  // Inner carved bamboo ribs (behind silk leaf from pivot to rIn)
+  const ribs = Array.from({ length: segments + 1 }, (_, i) => {
+    const deg = startDeg + i * step;
+    const [rx1, ry1] = pt(10, deg), [rx2, ry2] = pt(rIn + 2, deg);
+    const [dotX, dotY] = pt(rIn - 8, deg);
+    return `<line x1="${f(rx1)}" y1="${f(ry1)}" x2="${f(rx2)}" y2="${f(ry2)}" stroke="url(#${uid}-rib)" stroke-width="1.35" stroke-linecap="round"/><circle cx="${f(dotX)}" cy="${f(dotY)}" r="1.1" fill="#FDE078" opacity="0.55"/>`;
   }).join('');
+
+  // 10 pleated silk folding blades (sunlit half + shaded accordion fold + crease gold line)
+  const blades = Array.from({ length: segments }, (_, i) => {
+    const d1 = startDeg + i * step, d2 = startDeg + (i + 1) * step, dM = (d1 + d2) / 2;
+    const [x1, y1] = pt(rOut, d1), [x2, y2] = pt(rOut, d2), [xM, yM] = pt(rOut + 4.4, dM);
+    const [x3, y3] = pt(rIn, d2), [x4, y4] = pt(rIn, d1), [xIm, yIm] = pt(rIn, dM);
+    const lit = i < litCount;
+    const gradId = !lit ? `${uid}-off` : (i >= 7 ? `${uid}-jade` : i >= 4 ? `${uid}-gold` : `${uid}-red`);
+    const bladeD = `M${f(x1)} ${f(y1)} Q${f(xM)} ${f(yM)} ${f(x2)} ${f(y2)} L${f(x3)} ${f(y3)} A${rIn} ${rIn} 0 0 0 ${f(x4)} ${f(y4)} Z`;
+    const shadeD = `M${f(xM)} ${f(yM)} L${f(x2)} ${f(y2)} L${f(x3)} ${f(y3)} L${f(xIm)} ${f(yIm)} Z`;
+    const shineD = `M${f(x1)} ${f(y1)} L${f(xM)} ${f(yM)} L${f(xIm)} ${f(yIm)} L${f(x4)} ${f(y4)} Z`;
+    const [rTopX, rTopY] = pt(rOut - 1, d1), [rBotX, rBotY] = pt(rIn, d1);
+    return `<g class="fan-blade" style="--fd:${i * 44}ms">
+      <path d="${bladeD}" fill="url(#${gradId})" stroke="${lit ? 'rgba(255,244,200,0.42)' : 'rgba(232,190,103,0.16)'}" stroke-width="0.7"/>
+      <path d="${shineD}" fill="#FFF9E2" opacity="${lit ? '0.16' : '0.04'}"/>
+      <path d="${shadeD}" fill="#090202" opacity="${lit ? '0.26' : '0.32'}"/>
+      <line x1="${f(rBotX)}" y1="${f(rBotY)}" x2="${f(rTopX)}" y2="${f(rTopY)}" stroke="#FDE078" stroke-opacity="${lit ? '0.42' : '0.18'}" stroke-width="0.75"/>
+    </g>`;
+  }).join('');
+
+  // Sculpted 3D wooden-gold outer guard sticks (Nan Cái)
+  const makeGuard = (deg, side) => {
+    const rad = toRad(deg), nx = -Math.sin(rad) * side, ny = Math.cos(rad) * side;
+    const [bx, by] = pt(6, deg), [tx, ty] = pt(rGuard, deg);
+    const w0 = 2.6, w1 = 4.2;
+    const d = `M${f(bx - nx * w0)} ${f(by - ny * w0)} L${f(tx - nx * w1)} ${f(ty - ny * w1)} Q${f(tx + Math.cos(rad) * 4.5)} ${f(ty + Math.sin(rad) * 4.5)} ${f(tx + nx * w1)} ${f(ty + ny * w1)} L${f(bx + nx * w0)} ${f(by + ny * w0)} Z`;
+    const [i1x, i1y] = pt(34, deg), [i2x, i2y] = pt(62, deg), [i3x, i3y] = pt(86, deg);
+    return `<g class="fan-guard">
+      <path d="${d}" fill="url(#${uid}-guard)" stroke="#FFF3BE" stroke-opacity="0.65" stroke-width="0.7"/>
+      <circle cx="${f(i1x)}" cy="${f(i1y)}" r="1.4" fill="#FFF8D2" opacity="0.8"/>
+      <circle cx="${f(i2x)}" cy="${f(i2y)}" r="1.6" fill="#9E1620" stroke="#FDE078" stroke-width="0.6"/>
+      <circle cx="${f(i3x)}" cy="${f(i3y)}" r="1.5" fill="#FFF8D2" opacity="0.85"/>
+    </g>`;
+  };
+
+  // Exact score pointer jewel on outer rim
+  const scoreDeg = startDeg + ratio * span;
+  const [jx, jy] = pt(rOut + 2.6, scoreDeg);
+  const [jInX, jInY] = pt(rOut - 10, scoreDeg);
+
+  // Miniature painted Hoa Mai cluster helper for silk leaf decoration
+  const miniMai = (mx, my, sc = 1) => `<g transform="translate(${mx},${my}) scale(${sc})" opacity="0.62">
+    <circle cy="-3.2" r="2.2" fill="#FFF2B8"/><circle cx="3" cy="-1" r="2.2" fill="#FDE078"/>
+    <circle cx="1.9" cy="2.6" r="2.2" fill="#E8BE67"/><circle cx="-1.9" cy="2.6" r="2.2" fill="#FDE078"/>
+    <circle cx="-3" cy="-1" r="2.2" fill="#FFF2B8"/><circle r="1.4" fill="#B81420"/>
+  </g>`;
+
   return `<div data-scroll-fan class="fan-box">
-    <svg width="160" height="96" viewBox="0 0 220 112" style="flex-shrink:0" role="img" aria-label="Điểm khảo sát ${f1(s)} trên 5">
-      <path d="M22 83 A89 89 0 0 1 198 83" fill="none" stroke="#E8BE67" stroke-opacity="0.32" stroke-width="1.2"/>
-      ${wedges}
-      <circle cx="${cx}" cy="${cy}" r="6.5" fill="#9E1620" stroke="#FCE9B8" stroke-width="1.8"/>
-      <circle cx="${cx}" cy="${cy}" r="2.2" fill="#FCE9B8"/>
-      <text data-fan-score="${s.toFixed(2)}" x="${cx}" y="77" text-anchor="middle" fill="#FCE9B8" font-size="18" font-weight="800">${f1(s)}★</text>
+    <svg class="tet-fan-svg" viewBox="0 0 260 166" role="img" aria-label="Điểm khảo sát ${f1(s)} trên 5">
+      <defs>
+        <radialGradient id="${uid}-aura" cx="50%" cy="74%" r="54%">
+          <stop offset="0%" stop-color="#F6B948" stop-opacity="0.34"/>
+          <stop offset="55%" stop-color="#C6242E" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#0E0707" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="${uid}-red" cx="50%" cy="100%" r="96%">
+          <stop offset="0%" stop-color="#6B0A12"/>
+          <stop offset="48%" stop-color="#C9282E"/>
+          <stop offset="86%" stop-color="#FF7863"/>
+          <stop offset="100%" stop-color="#FFB29B"/>
+        </radialGradient>
+        <radialGradient id="${uid}-gold" cx="50%" cy="100%" r="96%">
+          <stop offset="0%" stop-color="#874F08"/>
+          <stop offset="45%" stop-color="#D99B26"/>
+          <stop offset="84%" stop-color="#F7CF63"/>
+          <stop offset="100%" stop-color="#FFF5C4"/>
+        </radialGradient>
+        <radialGradient id="${uid}-jade" cx="50%" cy="100%" r="96%">
+          <stop offset="0%" stop-color="#0A543B"/>
+          <stop offset="46%" stop-color="#1D9E74"/>
+          <stop offset="85%" stop-color="#3FE0AA"/>
+          <stop offset="100%" stop-color="#A8FCE0"/>
+        </radialGradient>
+        <radialGradient id="${uid}-off" cx="50%" cy="100%" r="95%">
+          <stop offset="0%" stop-color="#160909"/>
+          <stop offset="70%" stop-color="#281413"/>
+          <stop offset="100%" stop-color="#381E1B"/>
+        </radialGradient>
+        <linearGradient id="${uid}-guard" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#FFF6CC"/>
+          <stop offset="28%" stop-color="#E5AD3E"/>
+          <stop offset="68%" stop-color="#8A3E14"/>
+          <stop offset="100%" stop-color="#4A1708"/>
+        </linearGradient>
+        <linearGradient id="${uid}-rib" x1="0%" y1="100%" x2="0%" y2="0%">
+          <stop offset="0%" stop-color="#7A4414"/>
+          <stop offset="55%" stop-color="#D8A03C"/>
+          <stop offset="100%" stop-color="#FCE9B8"/>
+        </linearGradient>
+        <radialGradient id="${uid}-pivot" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#FFFCE6"/>
+          <stop offset="40%" stop-color="#F6C652"/>
+          <stop offset="82%" stop-color="#B06C10"/>
+          <stop offset="100%" stop-color="#5E3304"/>
+        </radialGradient>
+        <radialGradient id="${uid}-cab" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#FF7A6B"/>
+          <stop offset="42%" stop-color="#C6242E"/>
+          <stop offset="100%" stop-color="#52040B"/>
+        </radialGradient>
+        <linearGradient id="${uid}-tassel" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#E8333C"/>
+          <stop offset="65%" stop-color="#9E121B"/>
+          <stop offset="100%" stop-color="#F2B84B"/>
+        </linearGradient>
+        <clipPath id="${uid}-clip"><path d="${fanLeafPath}"/></clipPath>
+      </defs>
+
+      <!-- Warm golden aura behind open fan -->
+      <ellipse cx="${cx}" cy="84" rx="114" ry="70" fill="url(#${uid}-aura)"/>
+
+      <!-- Bamboo ribs behind leaf -->
+      <g class="fan-ribs">${ribs}</g>
+
+      <!-- 10 Pleated Silk Fan Panels -->
+      <g>${blades}</g>
+
+      <!-- Traditional hand-painted clouds & Hoa Mai silk motif -->
+      <g clip-path="url(#${uid}-clip)" pointer-events="none">
+        <path d="M46 84 Q70 52 108 62 T168 54 T218 82" fill="none" stroke="#FFF6D1" stroke-opacity="0.22" stroke-width="1.3"/>
+        <path d="M58 96 Q84 72 114 78" fill="none" stroke="#5E240E" stroke-opacity="0.34" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M168 68 Q190 58 208 78" fill="none" stroke="#5E240E" stroke-opacity="0.34" stroke-width="1.3" stroke-linecap="round"/>
+        ${miniMai(72, 68, 0.85)}
+        ${miniMai(92, 54, 0.68)}
+        ${miniMai(184, 58, 0.82)}
+        ${miniMai(201, 74, 0.65)}
+        <path d="${trimPts.join(' ')}" fill="none" stroke="#FFF4C2" stroke-opacity="0.46" stroke-width="0.9" stroke-dasharray="3.2 2.6"/>
+      </g>
+
+      <!-- Scalloped 24K Gold Rim & Inner Filigree Arch -->
+      <path d="${rimPts.join(' ')}" fill="none" stroke="url(#${uid}-pivot)" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="${innerArchPath}" fill="none" stroke="url(#${uid}-pivot)" stroke-width="1.6"/>
+
+      <!-- Left & Right Carved Outer Guard Sticks -->
+      ${makeGuard(startDeg - 1.5, -1)}
+      ${makeGuard(endDeg + 1.5, 1)}
+
+      <!-- Exact Score Jewel Pointer on Rim -->
+      ${s > 0 ? `<g class="fan-jewel">
+        <line x1="${f(jInX)}" y1="${f(jInY)}" x2="${f(jx)}" y2="${f(jy)}" stroke="#FFFCE6" stroke-width="1.4" stroke-linecap="round" opacity="0.88"/>
+        <circle cx="${f(jx)}" cy="${f(jy)}" r="6.8" fill="#FDE078" opacity="0.28"/>
+        <circle cx="${f(jx)}" cy="${f(jy)}" r="4.2" fill="url(#${uid}-pivot)" stroke="#FFFCE6" stroke-width="0.9"/>
+        <circle cx="${f(jx)}" cy="${f(jy)}" r="1.6" fill="#C6242E"/>
+      </g>` : ''}
+
+      <!-- Central Dark Lacquer Half-Moon Medallion for Crisp Score -->
+      <path d="M${cx - 43} ${cy} A43 43 0 0 1 ${cx + 43} ${cy} Z" fill="rgba(16,6,6,0.82)" stroke="rgba(232,190,103,0.28)" stroke-width="0.9"/>
+      <text data-fan-score="${s.toFixed(2)}" x="${cx}" y="94" text-anchor="middle" fill="#FFF3C8" font-size="22" font-weight="700" style="filter:drop-shadow(0 2px 6px rgba(0,0,0,0.85))">${f1(s)}★</text>
+
+      <!-- Hanging Silk Tassel (Tua Rua Quạt Tết) -->
+      <g class="fan-tassel" style="transform-origin:${cx}px ${cy + 7}px">
+        <line x1="${cx}" y1="${cy + 7}" x2="${cx}" y2="${cy + 16}" stroke="#F2BF49" stroke-width="1.6"/>
+        <path d="M${cx} ${cy + 13} L${cx + 4.4} ${cy + 17.5} L${cx} ${cy + 22} L${cx - 4.4} ${cy + 17.5} Z" fill="url(#${uid}-cab)" stroke="#FDE078" stroke-width="0.8"/>
+        <circle cx="${cx}" cy="${cy + 24.5}" r="2.6" fill="url(#${uid}-jade)" stroke="#FFF8D2" stroke-width="0.6"/>
+        <rect x="${cx - 3.6}" y="${cy + 27}" width="7.2" height="3" rx="1.2" fill="url(#${uid}-pivot)"/>
+        <path d="M${cx - 3} ${cy + 30} L${cx - 6.2} ${cy + 42} M${cx - 1.5} ${cy + 30} L${cx - 3} ${cy + 43.5} M${cx} ${cy + 30} L${cx} ${cy + 44} M${cx + 1.5} ${cy + 30} L${cx + 3} ${cy + 43.5} M${cx + 3} ${cy + 30} L${cx + 6.2} ${cy + 42}" stroke="url(#${uid}-tassel)" stroke-width="1.35" stroke-linecap="round"/>
+      </g>
+
+      <!-- Ornate 3D Cloisonné Pivot Rivet (Đinh Tán Đồng Xu) -->
+      <circle cx="${cx}" cy="${cy}" r="9.4" fill="url(#${uid}-pivot)" stroke="#FFFCE6" stroke-opacity="0.7" stroke-width="0.8" style="filter:drop-shadow(0 2px 4px rgba(0,0,0,0.75))"/>
+      <circle cx="${cx}" cy="${cy}" r="6.6" fill="url(#${uid}-cab)"/>
+      <rect x="${cx - 2.2}" y="${cy - 2.2}" width="4.4" height="4.4" rx="0.6" fill="#2A0506" stroke="#FDE078" stroke-width="0.9"/>
+      <circle cx="${cx - 2.8}" cy="${cy - 3}" r="1.2" fill="#FFFCE6" opacity="0.72"/>
     </svg>
-    <div style="min-width:0">
-      <div class="overline-label" style="color:var(--gold)">Hài lòng</div>
-      <div class="text-xs ink-muted" style="margin-top:4px"><strong class="text-jade tabular-nums">${happyPct != null ? happyPct + '%' : '—'}</strong> đạt ≥ 4★</div>
+    <div class="fan-meta">
+      <div class="flex-row" style="gap:6px"><span class="overline-label" style="color:var(--gold)">Hài lòng</span>${tone.cls ? `<span class="badge ${tone.cls}">${tone.lbl}</span>` : ''}</div>
+      <div class="fan-pct"><strong class="text-jade tabular-nums">${happyPct != null ? happyPct + '%' : '—'}</strong> <span class="ink-muted">đạt ≥ 4★</span></div>
+      <div class="text-xs ink-dim">Thang điểm 5★</div>
     </div>
   </div>`;
 }
@@ -259,119 +664,290 @@ const hbars = (list, max = 5) => list.length
 const avgOf = a => { const x = a.filter(v => v != null); return x.length ? Math.round(x.reduce((s, v) => s + v, 0) / x.length * 100) / 100 : null; };
 const groups = crit => [...new Set(crit.map(c => c.group))].map(g => ({ name: g, avg: avgOf(crit.filter(c => c.group === g).map(c => c.avg)) })).filter(g => g.avg != null);
 
-// ---------- Illuminated Night Vignette Branch Art (Vector SVG) ----------
+// ---------- Museum-Grade Vietnamese Lacquer Painting Branch Vignettes ----------
+let bvUidSeq = 0;
 function branchVigSvg(idx = 0, name = '', compact = false) {
   const isFirst = idx % 2 === 0;
   const lc = String(name || '').toLowerCase();
-  const sub = /h[òo]a\s*hưng/.test(lc) ? 'Quận 10' : /x[ôo]\s*viết/.test(lc) ? 'Bình Thạnh' : `Chi nhánh ${idx + 1}`;
-  const uid = 'bv' + idx + (compact ? 'c' : 'f');
-  const bg = isFirst
-    ? 'radial-gradient(circle at 78% 22%, rgba(252,233,184,0.22), transparent 52%), linear-gradient(155deg, #5A0B14 0%, #2A080C 58%, #140809 100%)'
-    : 'radial-gradient(circle at 24% 34%, rgba(252,233,184,0.2), transparent 52%), linear-gradient(155deg, #43160E 0%, #240D0B 58%, #130808 100%)';
+  const qm = /qu[ậa]n\s*\d+/i.exec(String(name || ''));
+  const sub = /h[òo]a\s*hưng/.test(lc) ? 'Quận 10' : /x[ôo]\s*viết/.test(lc) ? 'Bình Thạnh' : qm ? qm[0] : `Chi nhánh ${idx + 1}`;
+  const u = `bv${++bvUidSeq}`;
+
+  const mai = (x, y, s = 1, pink = false) => `<g transform="translate(${x},${y}) scale(${s})">
+    <circle cy="-3.6" r="2.5" fill="${pink ? '#F9C0C9' : `url(#${u}-gold)`}"/>
+    <circle cx="3.4" cy="-1.1" r="2.5" fill="${pink ? '#F295A5' : `url(#${u}-gold)`}"/>
+    <circle cx="2.1" cy="2.9" r="2.5" fill="${pink ? '#E57A8E' : `url(#${u}-gold)`}"/>
+    <circle cx="-2.1" cy="2.9" r="2.5" fill="${pink ? '#F295A5' : `url(#${u}-gold)`}"/>
+    <circle cx="-3.4" cy="-1.1" r="2.5" fill="${pink ? '#F9C0C9' : `url(#${u}-gold)`}"/>
+    <circle r="1.4" fill="${pink ? '#FCE9B8' : '#9E1620'}"/>
+  </g>`;
+
+  const lantern3d = (x, yTop, len, rx, ry, swing = false) => {
+    const cy = yTop + len + ry;
+    return `<g ${swing ? `class="lantern-swing" style="transform-origin:${x}px ${yTop}px"` : ''}>
+      <circle cx="${x}" cy="${cy}" r="${(ry * 1.9).toFixed(1)}" fill="url(#${u}-lhalo)"/>
+      <line x1="${x}" y1="${yTop}" x2="${x}" y2="${yTop + len}" stroke="#FDE078" stroke-width="1.3"/>
+      <rect x="${x - rx * 0.6}" y="${yTop + len - 1}" width="${(rx * 1.2).toFixed(1)}" height="3" rx="1.2" fill="url(#${u}-gold)"/>
+      <ellipse cx="${x}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${u}-lantern)" stroke="#FFF4C2" stroke-opacity="0.72" stroke-width="0.8"/>
+      <path d="M${(x - rx * 0.42).toFixed(1)} ${(cy - ry + 1).toFixed(1)} C${(x - rx * 0.72).toFixed(1)} ${cy} ${(x - rx * 0.72).toFixed(1)} ${cy} ${(x - rx * 0.42).toFixed(1)} ${(cy + ry - 1).toFixed(1)} M${(x + rx * 0.42).toFixed(1)} ${(cy - ry + 1).toFixed(1)} C${(x + rx * 0.72).toFixed(1)} ${cy} ${(x + rx * 0.72).toFixed(1)} ${cy} ${(x + rx * 0.42).toFixed(1)} ${(cy + ry - 1).toFixed(1)} M${x} ${(cy - ry).toFixed(1)} V${(cy + ry).toFixed(1)}" fill="none" stroke="#FFF6CC" stroke-opacity="0.45" stroke-width="0.75"/>
+      <ellipse cx="${(x - rx * 0.34).toFixed(1)}" cy="${(cy - ry * 0.28).toFixed(1)}" rx="${(rx * 0.26).toFixed(1)}" ry="${(ry * 0.36).toFixed(1)}" fill="#FFFFFF" opacity="0.28"/>
+      <rect x="${x - rx * 0.54}" y="${cy + ry - 1.5}" width="${(rx * 1.08).toFixed(1)}" height="2.8" rx="1.1" fill="url(#${u}-gold)"/>
+      <line x1="${x}" y1="${cy + ry + 1.2}" x2="${x}" y2="${cy + ry + 12}" stroke="#E02D35" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="${x}" cy="${cy + ry + 4}" r="1.5" fill="url(#${u}-gold)"/>
+    </g>`;
+  };
+
+  const sharedDefs = `<defs>
+    <radialGradient id="${u}-gold" cx="32%" cy="28%" r="72%"><stop offset="0%" stop-color="#FFFCE6"/><stop offset="45%" stop-color="#FDE078"/><stop offset="100%" stop-color="#C8821A"/></radialGradient>
+    <radialGradient id="${u}-moon" cx="38%" cy="34%" r="68%"><stop offset="0%" stop-color="#FFFFF4"/><stop offset="52%" stop-color="#FCE8B2"/><stop offset="100%" stop-color="#DDA23B"/></radialGradient>
+    <radialGradient id="${u}-mhalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFF8D8" stop-opacity="0.62"/><stop offset="48%" stop-color="#F2B84B" stop-opacity="0.22"/><stop offset="100%" stop-color="#F2B84B" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${u}-lantern" cx="44%" cy="38%" r="62%"><stop offset="0%" stop-color="#FFFFF2"/><stop offset="28%" stop-color="#FFE174"/><stop offset="65%" stop-color="#EE402A"/><stop offset="100%" stop-color="#8A0814"/></radialGradient>
+    <radialGradient id="${u}-lhalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFD96E" stop-opacity="0.58"/><stop offset="56%" stop-color="#E85332" stop-opacity="0.18"/><stop offset="100%" stop-color="#E85332" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${u}-warm" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFBE55" stop-opacity="0.72"/><stop offset="55%" stop-color="#E85D28" stop-opacity="0.22"/><stop offset="100%" stop-color="#E85D28" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${u}-sky1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6A101B"/><stop offset="52%" stop-color="#35080E"/><stop offset="100%" stop-color="#140406"/></linearGradient>
+    <linearGradient id="${u}-sky2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4F1810"/><stop offset="52%" stop-color="#290B0A"/><stop offset="100%" stop-color="#120405"/></linearGradient>
+    <linearGradient id="${u}-roof" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#8C1822"/><stop offset="100%" stop-color="#36070B"/></linearGradient>
+    <linearGradient id="${u}-hill" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#3E0E13"/><stop offset="100%" stop-color="#160406"/></linearGradient>
+  </defs>`;
+
+  const frameOverlay = `<rect x="4" y="4" width="312" height="116" rx="8" fill="none" stroke="#FDE078" stroke-opacity="0.26" stroke-width="0.9"/>
+    <path d="M9 17V9h8 M311 17V9h-8 M9 107v8h8 M311 107v8h-8" fill="none" stroke="#FDE078" stroke-opacity="0.65" stroke-width="1.2"/>`;
+
   const art = isFirst
-    ? `<svg class="card-media-zoom" style="width:100%;height:100%" viewBox="0 0 280 96" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <radialGradient id="${uid}M" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFF7D6" stop-opacity="0.52"/><stop offset="100%" stop-color="#FCE9B8" stop-opacity="0"/></radialGradient>
-          <radialGradient id="${uid}G" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FF9B40" stop-opacity="0.65"/><stop offset="100%" stop-color="#FF6B2B" stop-opacity="0"/></radialGradient>
-        </defs>
-        <circle cx="216" cy="28" r="34" fill="url(#${uid}M)"/><circle cx="216" cy="28" r="15" fill="#FCE9B8" opacity="0.45"/>
-        <path d="M0 78 Q58 46 124 66 T280 56 L280 96 L0 96 Z" fill="#2A080B"/>
-        <path d="M22 66 Q80 42 138 66 L126 70 L34 70 Z" fill="#7C121B" stroke="#E8BE67" stroke-opacity="0.72" stroke-width="1.1"/>
-        <rect x="44" y="70" width="72" height="26" fill="#46080E" stroke="#E8BE67" stroke-opacity="0.35" stroke-width="0.9"/>
-        <circle cx="80" cy="82" r="22" fill="url(#${uid}G)"/><rect x="64" y="78" width="32" height="10" rx="3" fill="#F5A623" opacity="0.82"/>
-        <circle cx="152" cy="40" r="1.8" fill="#FCE9B8" opacity="0.75"/><circle cx="164" cy="26" r="1.5" fill="#F5A623" opacity="0.8"/>
-        <line x1="186" y1="0" x2="186" y2="20" stroke="#E8BE67" stroke-width="1.3"/><rect x="177" y="20" width="18" height="22" rx="6" fill="#C6242E" stroke="#FCE9B8" stroke-width="1.1"/><circle cx="186" cy="31" r="6" fill="#FFE89C" opacity="0.78"/><line x1="186" y1="42" x2="186" y2="54" stroke="#E8BE67" stroke-width="1.2"/>
-        <line x1="242" y1="0" x2="242" y2="30" stroke="#E8BE67" stroke-width="1.1"/><rect x="235" y="30" width="14" height="18" rx="5" fill="#9E1620" stroke="#FCE9B8" stroke-width="1"/><circle cx="242" cy="39" r="4.5" fill="#FFE89C" opacity="0.72"/>
+    ? `<svg class="card-media-zoom" style="width:100%;height:100%" viewBox="0 0 320 124" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        ${sharedDefs}
+        <rect width="320" height="124" fill="url(#${u}-sky1)"/>
+        <!-- Twinkling stars & distant floating sky lanterns -->
+        <circle cx="144" cy="20" r="1.2" fill="#FFF8D2" opacity="0.8"/><circle cx="176" cy="34" r="1" fill="#FDE078" opacity="0.7"/><circle cx="294" cy="24" r="1.2" fill="#FFF8D2" opacity="0.75"/><circle cx="116" cy="36" r="0.9" fill="#FDE078" opacity="0.6"/>
+        <rect x="160" y="22" width="4.5" height="6" rx="1.6" fill="url(#${u}-lantern)" opacity="0.68"/>
+        <rect x="292" y="44" width="4" height="5.5" rx="1.5" fill="url(#${u}-lantern)" opacity="0.58"/>
+        <!-- Harvest Full Moon + Dong Son Halo + Clouds -->
+        <circle cx="250" cy="36" r="46" fill="url(#${u}-mhalo)"/>
+        <circle cx="250" cy="36" r="29" fill="none" stroke="#FDE078" stroke-opacity="0.24" stroke-width="0.9" stroke-dasharray="3 4"/>
+        <circle cx="250" cy="36" r="18" fill="url(#${u}-moon)"/>
+        <path d="M214 48 Q232 41 252 46 T292 43" fill="none" stroke="#FFF4CC" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round"/>
+        <path d="M226 56 Q244 51 264 55 T296 52" fill="none" stroke="#FDE078" stroke-opacity="0.26" stroke-width="1.3" stroke-linecap="round"/>
+        <!-- Misty Mountain Backdrop -->
+        <path d="M0 92 Q66 64 146 82 T320 74 L320 124 L0 124 Z" fill="#2A070B" stroke="#E8BE67" stroke-opacity="0.2" stroke-width="0.8"/>
+        <!-- Two-Tier Vietnamese Lacquer Pavilion (Lầu Nướng Đêm Xuân) -->
+        <g transform="translate(22,40)">
+          <circle cx="62" cy="54" r="44" fill="url(#${u}-warm)"/>
+          <!-- Upper Roof Tier -->
+          <path d="M24 22 Q48 16 62 6 Q76 16 100 22 Q90 26 82 25 L42 25 Q34 26 24 22 Z" fill="url(#${u}-roof)" stroke="#FDE078" stroke-opacity="0.72" stroke-width="1"/>
+          <circle cx="62" cy="5" r="2.2" fill="url(#${u}-gold)"/>
+          <!-- Lower Sweeping Curved Eaves -->
+          <path d="M6 39 Q40 31 62 24 Q84 31 118 39 Q106 44 96 42 L28 42 Q18 44 6 39 Z" fill="url(#${u}-roof)" stroke="#FDE078" stroke-opacity="0.82" stroke-width="1.1"/>
+          <!-- Pavilion Body & Warm Illuminated Windows -->
+          <rect x="26" y="42" width="72" height="36" fill="#2B0609" stroke="#E8BE67" stroke-opacity="0.4" stroke-width="0.9"/>
+          <rect x="36" y="49" width="12" height="14" rx="2" fill="#FFE38A" opacity="0.88"/>
+          <rect x="76" y="49" width="12" height="14" rx="2" fill="#FFE38A" opacity="0.88"/>
+          <path d="M54 78 V55 A8 8 0 0 1 70 55 V78 Z" fill="#FFD166" opacity="0.92"/>
+          <line x1="42" y1="49" x2="42" y2="63" stroke="#5A1412" stroke-width="0.8"/>
+          <line x1="82" y1="49" x2="82" y2="63" stroke="#5A1412" stroke-width="0.8"/>
+          <line x1="62" y1="47" x2="62" y2="78" stroke="#6E1614" stroke-width="0.9"/>
+        </g>
+        <!-- Foreground Silk Water & Warm Reflections -->
+        <path d="M0 106 Q74 96 154 106 T320 102 L320 124 L0 124 Z" fill="url(#${u}-hill)" stroke="#FDE078" stroke-opacity="0.4" stroke-width="0.9"/>
+        <path d="M56 112 Q84 110 112 112 M68 117 Q84 116 100 117" stroke="#FFE282" stroke-opacity="0.42" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Sweeping Hoa Mai Branch from Upper Left -->
+        <path d="M0 16 Q46 12 88 26" fill="none" stroke="#9E6226" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M0 16 Q46 12 88 26" fill="none" stroke="#F6CA5E" stroke-opacity="0.65" stroke-width="1" stroke-linecap="round"/>
+        ${mai(48, 16, 0.85)}${mai(86, 26, 0.72)}${mai(22, 13, 0.62)}
+        <!-- Swaying 3D Hoi An Silk Lanterns -->
+        ${lantern3d(206, 0, 22, 11, 14, true)}
+        ${lantern3d(282, 0, 34, 8, 10.5, false)}
+        ${frameOverlay}
       </svg>`
-    : `<svg class="card-media-zoom" style="width:100%;height:100%" viewBox="0 0 280 96" preserveAspectRatio="xMidYMid slice">
-        <defs><radialGradient id="${uid}G" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FCE9B8" stop-opacity="0.48"/><stop offset="100%" stop-color="#E8BE67" stop-opacity="0"/></radialGradient></defs>
-        <circle cx="68" cy="48" r="42" fill="url(#${uid}G)"/><circle cx="68" cy="48" r="30" fill="none" stroke="#E8BE67" stroke-opacity="0.65" stroke-width="1.5"/><circle cx="68" cy="48" r="24" fill="#FCE9B8" opacity="0.14"/>
-        <path d="M0 78 Q66 56 138 70 T280 64 L280 96 L0 96 Z" fill="#2A0D0B"/>
-        <path d="M126 16 Q178 32 224 20 T278 28" stroke="#E8BE67" stroke-width="1.6" fill="none" opacity="0.82"/>
-        <circle cx="154" cy="24" r="4.5" fill="#F6C952"/><circle cx="154" cy="24" r="1.6" fill="#9E1620"/>
-        <circle cx="188" cy="27" r="3.8" fill="#FCE9B8"/><circle cx="188" cy="27" r="1.4" fill="#9E1620"/>
-        <circle cx="222" cy="21" r="4.2" fill="#F6C952"/><circle cx="222" cy="21" r="1.5" fill="#9E1620"/>
-        <line x1="204" y1="0" x2="204" y2="28" stroke="#E8BE67" stroke-width="1.2"/><rect x="196" y="28" width="16" height="20" rx="5.5" fill="#A61822" stroke="#FCE9B8" stroke-width="1.1"/><circle cx="204" cy="38" r="5" fill="#FFE89C" opacity="0.74"/><line x1="204" y1="48" x2="204" y2="59" stroke="#E8BE67" stroke-width="1.1"/>
-        <line x1="128" y1="0" x2="128" y2="18" stroke="#E8BE67" stroke-width="1"/><rect x="122" y="18" width="12" height="15" rx="4" fill="#C6242E" stroke="#FCE9B8" stroke-width="0.9"/><circle cx="128" cy="25.5" r="3.8" fill="#FFE89C" opacity="0.65"/>
+    : `<svg class="card-media-zoom" style="width:100%;height:100%" viewBox="0 0 320 124" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        ${sharedDefs}
+        <rect width="320" height="124" fill="url(#${u}-sky2)"/>
+        <!-- Illuminated Moon-Gate Medallion on Left -->
+        <circle cx="78" cy="58" r="52" fill="url(#${u}-mhalo)"/>
+        <circle cx="78" cy="58" r="34" fill="none" stroke="#FDE078" stroke-opacity="0.45" stroke-width="1.2"/>
+        <circle cx="78" cy="58" r="39" fill="none" stroke="#FDE078" stroke-opacity="0.22" stroke-width="0.8" stroke-dasharray="3 4"/>
+        <circle cx="78" cy="58" r="24" fill="url(#${u}-moon)" opacity="0.88"/>
+        <path d="M36 68 Q62 60 88 66 T132 62" fill="none" stroke="#FFF4CC" stroke-opacity="0.45" stroke-width="2.1" stroke-linecap="round"/>
+        <!-- Back Misty Ridge & Graceful Garden Pavilion Silhouette -->
+        <path d="M0 90 Q80 68 172 84 T320 76 L320 124 L0 124 Z" fill="#2A0B0A" stroke="#E8BE67" stroke-opacity="0.22" stroke-width="0.8"/>
+        <g transform="translate(34,62)">
+          <path d="M4 22 Q26 16 44 8 Q62 16 84 22 Q74 26 66 25 L22 25 Q14 26 4 22 Z" fill="url(#${u}-roof)" stroke="#FDE078" stroke-opacity="0.68" stroke-width="1"/>
+          <rect x="24" y="25" width="40" height="24" fill="#250708" stroke="#E8BE67" stroke-opacity="0.32" stroke-width="0.8"/>
+          <rect x="33" y="30" width="8" height="11" rx="1.4" fill="#FFE282" opacity="0.85"/>
+          <rect x="47" y="30" width="8" height="11" rx="1.4" fill="#FFE282" opacity="0.72"/>
+        </g>
+        <!-- Foreground Silk Hill & Shimmer -->
+        <path d="M0 105 Q92 92 184 105 T320 98 L320 124 L0 124 Z" fill="url(#${u}-hill)" stroke="#FDE078" stroke-opacity="0.42" stroke-width="0.9"/>
+        <!-- Lush Sweeping Hoa Mai & Hoa Dao Spring Canopy -->
+        <path d="M126 10 Q188 32 246 18 T320 26" fill="none" stroke="#9E6226" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M126 10 Q188 32 246 18 T320 26" fill="none" stroke="#F6CA5E" stroke-opacity="0.7" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M210 24 Q236 38 264 36" fill="none" stroke="#A66A2A" stroke-width="1.6" stroke-linecap="round"/>
+        ${mai(156, 20, 0.95, false)}${mai(192, 26, 0.85, true)}${mai(234, 19, 1.05, false)}${mai(262, 36, 0.78, true)}${mai(298, 22, 0.88, false)}
+        <!-- 3 Staggered 3D Hoi An Lanterns -->
+        ${lantern3d(172, 22, 14, 7.5, 9.5, false)}
+        ${lantern3d(244, 0, 28, 10.5, 13.5, true)}
+        ${lantern3d(294, 22, 18, 7, 9, false)}
+        <!-- Drifting Golden Petals -->
+        <ellipse cx="140" cy="56" rx="2.4" ry="1.3" transform="rotate(-24 140 56)" fill="#FDE078" opacity="0.78"/>
+        <ellipse cx="206" cy="64" rx="2.1" ry="1.2" transform="rotate(20 206 64)" fill="#F9C0C9" opacity="0.72"/>
+        ${frameOverlay}
       </svg>`;
-  return `<div class="card-media-frame br-vig ${compact ? 'is-compact' : ''}" style="background:${bg}">${art}<span class="br-vig-pill">${esc(sub)}</span></div>`;
+  return `<div class="card-media-frame br-vig ${compact ? 'is-compact' : ''}"><span class="br-vig-pill">${MAI_ICON()}<span>${esc(sub)}</span></span>${art}</div>`;
 }
 
-// ---------- Double Counter-Scrolling Marquee ----------
+// ---------- Imperial Lacquer Silk Scroll Double Marquee ----------
 function marqueeHtml() {
-  const a = ['KẺNG BBQ · ĐÊM NƯỚNG SUM VẦY', 'ĐÓN KHÁCH VƯỢNG LỘC', 'THAN HOA KHAI XUÂN']
-    .map(t => `<span class="marquee-item-a">${MAI_ICON()}<span>${t}</span></span>`).join('');
-  const b = ['TẾT ĐOÀN VIÊN', 'PHỤC VỤ TẬN TÂM', 'KHÔNG GIAN ẤM CÚNG', 'ĐẮC TÀI ĐẮC LỘC']
-    .map(t => `<span class="marquee-item-b">${SPARK_ICON()}<span>${t}</span></span>`).join('');
-  return `<div id="kineticMarquee" class="double-marquee-wrap"><div id="marqueeTrackA" class="marquee-track">${a}${a}${a}</div><div id="marqueeTrackB" class="marquee-track">${b}${b}${b}</div></div>`;
+  const rowA = [
+    ['Kẻng BBQ · Đêm Nướng Sum Vầy', MAI_ICON()],
+    ['Đón Khách Vượng Lộc', ic('chat')],
+    ['Than Hoa Khai Xuân', MAI_ICON()],
+    ['Bính Ngọ · Phú Quý Bình An', ic('trend')],
+  ];
+  const rowB = [
+    ['Tết Đoàn Viên', LIXI_ICON()],
+    ['Phục Vụ Tận Tâm', SPARK_ICON()],
+    ['Không Gian Ấm Cúng', LIXI_ICON()],
+    ['Đắc Tài Đắc Lộc', SPARK_ICON()],
+    ['An Khang Thịnh Vượng', MAI_ICON()],
+  ];
+  const a = rowA.map(([t, ico]) => `<span class="marquee-item-a"><span class="mq-orn">${ico}</span><span class="mq-gold-text">${t}</span></span>`).join('');
+  const b = rowB.map(([t, ico]) => `<span class="marquee-item-b">${ico}<span>${t}</span></span>`).join('');
+  const cornerSvg = `<svg class="scroll-corner" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 22V6a4 4 0 014-4h16M7 22V10a3 3 0 013-3h12M12 15h4v-4h-4z" stroke="#FDE078" stroke-width="1.2" stroke-opacity="0.55"/></svg>`;
+  return `<div id="kineticMarquee" class="double-marquee-wrap">
+    <span class="scroll-rod scroll-rod-left" aria-hidden="true"><span class="rod-cap rod-cap-t"></span><span class="rod-cap rod-cap-b"></span></span>
+    <span class="scroll-rod scroll-rod-right" aria-hidden="true"><span class="rod-cap rod-cap-t"></span><span class="rod-cap rod-cap-b"></span></span>
+    <div class="scroll-silk-body">
+      <span class="scroll-c-tl" aria-hidden="true">${cornerSvg}</span>
+      <span class="scroll-c-tr" aria-hidden="true">${cornerSvg}</span>
+      <span class="scroll-c-bl" aria-hidden="true">${cornerSvg}</span>
+      <span class="scroll-c-br" aria-hidden="true">${cornerSvg}</span>
+      <div class="scroll-viewport">
+        <div id="marqueeTrackA" class="marquee-track">${a}${a}${a}</div>
+        <div class="scroll-mid-seam" aria-hidden="true"><span class="seam-diamond"></span></div>
+        <div id="marqueeTrackB" class="marquee-track">${b}${b}${b}</div>
+      </div>
+    </div>
+  </div>`;
 }
 
-// ---------- Pure-SVG 6-Layer Theater Hero Right Scene (NO kim_ma_medallion!) ----------
+// ---------- Museum-Grade 6-Layer Royal Lacquer Hero Right Scene ----------
 function heroPureSvgScene() {
+  const b3d = (x, y, s = 1, pink = false) => `<g transform="translate(${x} ${y}) scale(${s})">
+    <circle cx="0" cy="-6.2" r="4.1" fill="${pink ? '#F9C0C9' : 'url(#hMaiG)'}"/>
+    <circle cx="5.9" cy="-1.9" r="4.1" fill="${pink ? '#F295A5' : 'url(#hMaiG)'}"/>
+    <circle cx="3.6" cy="5" r="4.1" fill="${pink ? '#E3788C' : 'url(#hMaiG)'}"/>
+    <circle cx="-3.6" cy="5" r="4.1" fill="${pink ? '#F295A5' : 'url(#hMaiG)'}"/>
+    <circle cx="-5.9" cy="-1.9" r="4.1" fill="${pink ? '#F9C0C9' : 'url(#hMaiG)'}"/>
+    <circle cx="0" cy="0" r="2.5" fill="${pink ? '#FCE9B8' : '#9E1620'}"/>
+    <circle cx="0" cy="0" r="0.9" fill="#FFFCE6"/>
+  </g>`;
+
   return `<div class="hero-scene" aria-hidden="true">
-    <div class="papercut-layer" data-depth="0.55" style="position:absolute;top:24px;right:48px;width:224px;height:224px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-      <span style="position:absolute;width:192px;height:192px;border-radius:9999px;background:radial-gradient(circle,rgba(255,244,196,0.68) 0%,rgba(232,190,103,0.28) 46%,transparent 74%);"></span>
-      <svg class="dongson-spin-med" style="position:absolute;width:224px;height:224px;opacity:0.8;" viewBox="0 0 200 200" fill="none">
-        <circle cx="100" cy="100" r="95" stroke="#FCE9B8" stroke-width="1" stroke-dasharray="4 6"/>
-        <circle cx="100" cy="100" r="83" stroke="#E8BE67" stroke-width="1.2"/>
-        <circle cx="100" cy="100" r="72" stroke="#FCE9B8" stroke-width="0.8" stroke-dasharray="2 5"/>
-        <path d="M100 5 L105 24 L100 31 L95 24 Z M100 195 L105 176 L100 169 L95 176 Z M5 100 L24 105 L31 100 L24 95 Z M195 100 L176 105 L169 100 L176 95 Z M33 33 L49 42 L46 49 L39 46 Z M167 33 L158 49 L151 46 L154 39 Z M33 167 L42 151 L49 154 L46 161 Z M167 167 L151 158 L154 151 L161 154 Z" fill="#FCE9B8"/>
+    <!-- Harvest Full Moon + Dong Son Halo + Clouds + Imperial Year Ribbon -->
+    <div class="papercut-layer" data-depth="0.55" style="position:absolute;top:18px;right:78px;width:232px;height:232px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+      <span style="position:absolute;width:214px;height:214px;border-radius:9999px;background:radial-gradient(circle,rgba(255,248,214,0.72) 0%,rgba(242,190,82,0.28) 44%,transparent 74%);"></span>
+      <svg class="dongson-spin-med" style="position:absolute;width:232px;height:232px;opacity:0.82;" viewBox="0 0 200 200" fill="none">
+        <circle cx="100" cy="100" r="95" stroke="#FCE9B8" stroke-opacity="0.7" stroke-width="0.9" stroke-dasharray="3 5"/>
+        <circle cx="100" cy="100" r="84" stroke="#FDE078" stroke-opacity="0.88" stroke-width="1.3"/>
+        <circle cx="100" cy="100" r="73" stroke="#FCE9B8" stroke-opacity="0.55" stroke-width="0.8" stroke-dasharray="2 5"/>
+        <path d="M100 5 L105 24 L100 31 L95 24 Z M100 195 L105 176 L100 169 L95 176 Z M5 100 L24 105 L31 100 L24 95 Z M195 100 L176 105 L169 100 L176 95 Z M33 33 L49 42 L46 49 L39 46 Z M167 33 L158 49 L151 46 L154 39 Z M33 167 L42 151 L49 154 L46 161 Z M167 167 L151 158 L154 151 L161 154 Z" fill="#FFF3C4"/>
       </svg>
-      <span style="position:relative;width:112px;height:112px;border-radius:9999px;background:radial-gradient(circle,rgba(255,248,214,0.82) 0%,rgba(232,190,103,0.34) 52%,transparent 78%);box-shadow:0 0 42px rgba(252,233,184,0.28);"></span>
-      <span style="position:relative;margin-top:-16px;padding:3px 14px;border-radius:999px;background:rgba(61,6,11,0.95);border:1px solid rgba(252,233,184,0.8);font-size:12px;font-weight:700;letter-spacing:0.18em;color:#FCE9B8;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,0.65);">BÍNH NGỌ · 2026</span>
+      <span style="position:relative;width:116px;height:116px;border-radius:9999px;background:radial-gradient(circle at 38% 34%,#FFFFF4 0%,#FCE8B2 48%,rgba(232,190,103,0.34) 76%,transparent 100%);box-shadow:0 0 48px rgba(252,233,184,0.38);"></span>
+      <svg style="position:absolute;bottom:56px;width:190px;height:38px;pointer-events:none;" viewBox="0 0 190 38" fill="none">
+        <path d="M10 24 Q42 10 78 19 T144 16 T182 24" stroke="#FFF6D4" stroke-opacity="0.46" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M28 32 Q62 24 98 30 T166 26" stroke="#FDE078" stroke-opacity="0.32" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span class="hero-year-ribbon"><span class="yr-dia"></span><span>Bính Ngọ · 2026</span><span class="yr-dia"></span></span>
     </div>
-    <svg class="papercut-layer card-media-zoom" data-depth="0.75" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:158px;" viewBox="0 0 460 160" preserveAspectRatio="none">
-      <defs><radialGradient id="tetPagG" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#FFE899" stop-opacity="0.95"/><stop offset="55%" stop-color="#F5A623" stop-opacity="0.65"/><stop offset="100%" stop-color="#F5A623" stop-opacity="0"/></radialGradient></defs>
-      <path d="M0 160 L0 120 Q80 76 168 108 T334 90 Q396 66 460 100 L460 160 Z" fill="#240306"/>
-      <ellipse cx="238" cy="149" rx="92" ry="11" fill="url(#tetPagG)" opacity="0.28"/>
-      <path d="M168 106 H308 V158 H168 Z" fill="#320408" stroke="#E8BE67" stroke-opacity="0.38" stroke-width="0.9"/>
-      <g><circle cx="198" cy="128" r="18" fill="url(#tetPagG)" opacity="0.45"/><rect x="187" y="116" width="22" height="24" rx="4" fill="#FFE184" fill-opacity="0.82" stroke="#FCE9B8" stroke-width="1"/><line x1="198" y1="116" x2="198" y2="140" stroke="#54080F" stroke-width="1.2"/><line x1="187" y1="128" x2="209" y2="128" stroke="#54080F" stroke-width="1.2"/></g>
-      <g><circle cx="238" cy="128" r="22" fill="url(#tetPagG)" opacity="0.58"/><path d="M224 142 V124 Q238 112 252 124 V142 Z" fill="#FFE89C" fill-opacity="0.9" stroke="#FCE9B8" stroke-width="1.1"/><line x1="238" y1="117" x2="238" y2="142" stroke="#54080F" stroke-width="1.2"/></g>
-      <g><circle cx="278" cy="128" r="18" fill="url(#tetPagG)" opacity="0.45"/><rect x="267" y="116" width="22" height="24" rx="4" fill="#FFE184" fill-opacity="0.82" stroke="#FCE9B8" stroke-width="1"/><line x1="278" y1="116" x2="278" y2="140" stroke="#54080F" stroke-width="1.2"/><line x1="267" y1="128" x2="289" y2="128" stroke="#54080F" stroke-width="1.2"/></g>
-      <path d="M138 108 Q238 72 338 108 L316 113 L160 113 Z" fill="#54080F" stroke="#FCE9B8" stroke-opacity="0.72" stroke-width="1.15"/>
-      <path d="M174 88 Q238 56 302 88 L286 93 L190 93 Z" fill="#7D0E17" stroke="#FCE9B8" stroke-opacity="0.86" stroke-width="1.25"/>
-      <path d="M238 58 L242 66 L234 66 Z" fill="#FCE9B8"/>
-      <path class="svg-draw-line" d="M0 132 Q112 96 232 120 T460 110" fill="none" stroke="#E8BE67" stroke-opacity="0.62" stroke-width="1.2"/>
-      <path d="M18 144 Q138 118 258 136 T456 128" fill="none" stroke="#FCE9B8" stroke-opacity="0.36" stroke-width="1"/>
+
+    <!-- 3-Tier Traditional Royal Lacquer Pagoda & Silk Water Reflections (shifted cleanly left of 3D Lion!) -->
+    <svg class="papercut-layer card-media-zoom" data-depth="0.75" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:172px;" viewBox="0 0 500 172" preserveAspectRatio="none">
+      <defs>
+        <radialGradient id="tetPagG" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#FFF0A8" stop-opacity="0.95"/><stop offset="55%" stop-color="#F5A623" stop-opacity="0.58"/><stop offset="100%" stop-color="#F5A623" stop-opacity="0"/></radialGradient>
+        <linearGradient id="tetRoofG" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#9A1722"/><stop offset="100%" stop-color="#3E060B"/></linearGradient>
+        <linearGradient id="tetHillG" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#38090E"/><stop offset="100%" stop-color="#180305"/></linearGradient>
+      </defs>
+      <!-- Back Misty Mountain Ridge -->
+      <path d="M0 172 L0 124 Q86 80 186 112 T364 94 Q432 72 500 106 L500 172 Z" fill="#2A0508" stroke="#E8BE67" stroke-opacity="0.22" stroke-width="0.9"/>
+      <!-- Royal 3-Tier Lacquer Pavilion (Centered at x=196 so 3D Lion at far right has its own stage!) -->
+      <g transform="translate(88, 22)">
+        <ellipse cx="108" cy="134" rx="102" ry="18" fill="url(#tetPagG)" opacity="0.34"/>
+        <!-- Ground Pavilion Hall -->
+        <rect x="44" y="92" width="128" height="46" fill="#2D0408" stroke="#FDE078" stroke-opacity="0.45" stroke-width="1"/>
+        <!-- Warm Illuminated Lattice Windows & Central Arch Doorway -->
+        <g><circle cx="70" cy="114" r="18" fill="url(#tetPagG)" opacity="0.48"/><rect x="59" y="102" width="22" height="24" rx="3" fill="#FFE590" fill-opacity="0.86" stroke="#FCE9B8" stroke-width="0.9"/><line x1="70" y1="102" x2="70" y2="126" stroke="#54080F" stroke-width="1.1"/><line x1="59" y1="114" x2="81" y2="114" stroke="#54080F" stroke-width="1.1"/></g>
+        <g><circle cx="108" cy="114" r="24" fill="url(#tetPagG)" opacity="0.64"/><path d="M93 132 V110 Q108 96 123 110 V132 Z" fill="#FFEEA8" fill-opacity="0.92" stroke="#FFF8D2" stroke-width="1.1"/><line x1="108" y1="102" x2="108" y2="132" stroke="#54080F" stroke-width="1.2"/></g>
+        <g><circle cx="146" cy="114" r="18" fill="url(#tetPagG)" opacity="0.48"/><rect x="135" y="102" width="22" height="24" rx="3" fill="#FFE590" fill-opacity="0.86" stroke="#FCE9B8" stroke-width="0.9"/><line x1="146" y1="102" x2="146" y2="126" stroke="#54080F" stroke-width="1.1"/><line x1="135" y1="114" x2="157" y2="114" stroke="#54080F" stroke-width="1.1"/></g>
+        <!-- Lower Sweeping Curved Eaves -->
+        <path d="M10 92 Q68 78 108 64 Q148 78 206 92 Q188 99 172 97 L44 97 Q28 99 10 92 Z" fill="url(#tetRoofG)" stroke="#FCE9B8" stroke-opacity="0.82" stroke-width="1.2"/>
+        <!-- Middle Upper Story -->
+        <rect x="74" y="64" width="68" height="16" fill="#3B060B" stroke="#E8BE67" stroke-opacity="0.38" stroke-width="0.8"/>
+        <rect x="92" y="68" width="10" height="8" rx="1.2" fill="#FFE590" opacity="0.78"/><rect x="114" y="68" width="10" height="8" rx="1.2" fill="#FFE590" opacity="0.78"/>
+        <!-- Upper Sweeping Curved Eaves -->
+        <path d="M40 66 Q80 54 108 40 Q136 54 176 66 Q160 72 146 70 L70 70 Q56 72 40 66 Z" fill="url(#tetRoofG)" stroke="#FFF5C8" stroke-opacity="0.92" stroke-width="1.3"/>
+        <!-- Golden Finial Spire -->
+        <path d="M108 26 L112 41 L104 41 Z" fill="#FDE078"/><circle cx="108" cy="24" r="3" fill="#FFFCE6"/>
+      </g>
+      <!-- Foreground Silk Hills & Golden Water Reflections -->
+      <path d="M0 152 Q112 132 238 150 T500 138 L500 172 L0 172 Z" fill="url(#tetHillG)" stroke="#FDE078" stroke-opacity="0.46" stroke-width="1"/>
+      <path class="svg-draw-line" d="M0 144 Q126 118 258 138 T500 128" fill="none" stroke="#E8BE67" stroke-opacity="0.52" stroke-width="1.1"/>
+      <path d="M142 158 Q196 154 252 158 M164 165 Q196 163 230 165" stroke="#FFE590" stroke-opacity="0.45" stroke-width="1.8" stroke-linecap="round"/>
     </svg>
+
+    <!-- Lush Sweeping Golden Hoa Mai & Hoa Dao Spring Branch -->
     <div class="papercut-layer card-media-zoom" data-depth="1.1" style="position:absolute;top:-4px;right:0;">
-      <svg width="288" height="176" viewBox="0 0 288 176" style="overflow:visible"><g class="branch-sway">
-        <path d="M290 16 Q226 24 166 50 Q124 68 80 58 Q48 50 22 64" stroke="#E8BE67" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.92"/>
-        <path d="M196 36 Q172 18 148 14" stroke="#E8BE67" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.76"/>
-        <g transform="translate(166 50) scale(1.04)"><circle cx="0" cy="-7" r="4.2" fill="#FFF0B8"/><circle cx="6.7" cy="-2.2" r="4.2" fill="#F5C954"/><circle cx="4.1" cy="5.7" r="4.2" fill="#DF9F26"/><circle cx="-4.1" cy="5.7" r="4.2" fill="#F0BC42"/><circle cx="-6.7" cy="-2.2" r="4.2" fill="#FBE085"/><circle cx="0" cy="0" r="2.5" fill="#9E1620"/></g>
-        <g transform="translate(116 61) scale(0.84)"><circle cx="0" cy="-7" r="4" fill="#FFF0B8"/><circle cx="6.7" cy="-2.2" r="4" fill="#F5C954"/><circle cx="4.1" cy="5.7" r="4" fill="#DF9F26"/><circle cx="-4.1" cy="5.7" r="4" fill="#F0BC42"/><circle cx="-6.7" cy="-2.2" r="4" fill="#FBE085"/><circle cx="0" cy="0" r="2.3" fill="#9E1620"/></g>
-        <g transform="translate(148 14) scale(0.76)"><circle cx="0" cy="-7" r="4" fill="#FFF0B8"/><circle cx="6.7" cy="-2.2" r="4" fill="#F5C954"/><circle cx="4.1" cy="5.7" r="4" fill="#DF9F26"/><circle cx="-4.1" cy="5.7" r="4" fill="#F0BC42"/><circle cx="-6.7" cy="-2.2" r="4" fill="#FBE085"/><circle cx="0" cy="0" r="2.2" fill="#9E1620"/></g>
-        <g transform="translate(72 58) scale(0.7)"><circle cx="0" cy="-7" r="4" fill="#FFF0B8"/><circle cx="6.7" cy="-2.2" r="4" fill="#F5C954"/><circle cx="4.1" cy="5.7" r="4" fill="#DF9F26"/><circle cx="-4.1" cy="5.7" r="4" fill="#F0BC42"/><circle cx="-6.7" cy="-2.2" r="4" fill="#FBE085"/><circle cx="0" cy="0" r="2.1" fill="#9E1620"/></g>
-        <g transform="translate(36 58) scale(0.62)"><circle cx="0" cy="-7" r="4" fill="#FFF0B8"/><circle cx="6.7" cy="-2.2" r="4" fill="#F5C954"/><circle cx="4.1" cy="5.7" r="4" fill="#DF9F26"/><circle cx="-4.1" cy="5.7" r="4" fill="#F0BC42"/><circle cx="-6.7" cy="-2.2" r="4" fill="#FBE085"/><circle cx="0" cy="0" r="2" fill="#9E1620"/></g>
-        <g transform="translate(106 34) scale(0.66)"><circle cx="0" cy="-7" r="4" fill="#FFF0B8"/><circle cx="6.7" cy="-2.2" r="4" fill="#F5C954"/><circle cx="4.1" cy="5.7" r="4" fill="#DF9F26"/><circle cx="-4.1" cy="5.7" r="4" fill="#F0BC42"/><circle cx="-6.7" cy="-2.2" r="4" fill="#FBE085"/><circle cx="0" cy="0" r="2.1" fill="#9E1620"/></g>
-        <g transform="translate(226 28) scale(0.92)"><circle cx="0" cy="-7" r="4" fill="#FFF0B8"/><circle cx="6.7" cy="-2.2" r="4" fill="#F5C954"/><circle cx="4.1" cy="5.7" r="4" fill="#DF9F26"/><circle cx="-4.1" cy="5.7" r="4" fill="#F0BC42"/><circle cx="-6.7" cy="-2.2" r="4" fill="#FBE085"/><circle cx="0" cy="0" r="2.3" fill="#9E1620"/></g>
-      </g></svg>
-    </div>
-    <div class="papercut-layer" data-depth="1.95" style="position:absolute;top:0;right:12px;">
-      <svg width="112" height="160" viewBox="0 0 112 160" style="overflow:visible">
-        <defs>
-          <radialGradient id="tetLanC" cx="46%" cy="44%" r="54%"><stop offset="0%" stop-color="#FFFBD6"/><stop offset="38%" stop-color="#FAC356" stop-opacity="0.95"/><stop offset="76%" stop-color="#C6242E" stop-opacity="0.88"/><stop offset="100%" stop-color="#630B12" stop-opacity="0.96"/></radialGradient>
-          <radialGradient id="tetLanH" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFE692" stop-opacity="0.72"/><stop offset="100%" stop-color="#FFE692" stop-opacity="0"/></radialGradient>
-        </defs>
-        <g id="heroLanternSwingGroup" style="transform-origin:62px 0px;">
-          <g class="lantern-swing" style="transform-origin:62px 0px;">
-            <circle cx="62" cy="64" r="46" fill="url(#tetLanH)" class="lantern-glow"/>
-            <line x1="62" y1="0" x2="62" y2="34" stroke="#FCE9B8" stroke-width="1.6"/>
-            <polygon points="48,34 76,34 72,39 52,39" fill="#E8BE67"/>
-            <path d="M49 39 L75 39 L83 64 L75 89 L49 89 L41 64 Z" fill="url(#tetLanC)" stroke="#FFF5CF" stroke-width="1.3"/>
-            <polygon points="52,89 72,89 76,94 48,94" fill="#E8BE67"/>
-            <g class="tassel-swing" style="transform-origin:62px 94px;"><circle cx="62" cy="97" r="2.5" fill="#E8BE67"/><line x1="62" y1="99" x2="62" y2="128" stroke="#FCE9B8" stroke-width="1.7"/><line x1="59" y1="104" x2="57" y2="123" stroke="#C6242E" stroke-width="1.3"/><line x1="65" y1="104" x2="67" y2="123" stroke="#C6242E" stroke-width="1.3"/></g>
-          </g>
+      <svg width="310" height="176" viewBox="0 0 310 176" style="overflow:visible">
+        <defs><radialGradient id="hMaiG" cx="34%" cy="28%" r="72%"><stop offset="0%" stop-color="#FFFCE6"/><stop offset="44%" stop-color="#FDE078"/><stop offset="100%" stop-color="#D18E1E"/></radialGradient></defs>
+        <g class="branch-sway">
+          <path d="M312 14 Q244 22 182 48 Q134 68 88 56 Q52 48 20 64" stroke="#8C531E" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+          <path d="M312 14 Q244 22 182 48 Q134 68 88 56 Q52 48 20 64" stroke="#FDE078" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="0.88"/>
+          <path d="M214 34 Q188 16 160 12" stroke="#B6772C" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+          ${b3d(182, 48, 1.05, false)}
+          ${b3d(130, 59, 0.86, true)}
+          ${b3d(160, 12, 0.78, false)}
+          ${b3d(82, 56, 0.74, false)}
+          ${b3d(42, 56, 0.64, true)}
+          ${b3d(118, 32, 0.68, false)}
+          ${b3d(244, 26, 0.94, false)}
         </g>
       </svg>
     </div>
-    <div class="papercut-layer" data-depth="1.45" style="position:absolute;top:0;right:192px;opacity:0.9;">
+
+    <!-- Primary Verlet-Physics 3D Ribbed Hoi An Silk Lantern (y=34..94 bodyH=60 exact) -->
+    <div class="papercut-layer" data-depth="1.95" style="position:absolute;top:0;right:14px;">
+      <svg width="112" height="162" viewBox="0 0 112 162" style="overflow:visible">
+        <defs>
+          <radialGradient id="tetLanC" cx="44%" cy="38%" r="60%"><stop offset="0%" stop-color="#FFFFF2"/><stop offset="28%" stop-color="#FFE174"/><stop offset="68%" stop-color="#DF282D"/><stop offset="100%" stop-color="#6B0710"/></radialGradient>
+          <radialGradient id="tetLanH" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFE692" stop-opacity="0.72"/><stop offset="100%" stop-color="#FFE692" stop-opacity="0"/></radialGradient>
+          <linearGradient id="tetLanCap" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#8C540B"/><stop offset="50%" stop-color="#FFF6CC"/><stop offset="100%" stop-color="#7D4806"/></linearGradient>
+        </defs>
+        <g id="heroLanternSwingGroup" style="transform-origin:62px 0px;">
+          <path id="heroVerletCord" d="M 62 0 L 62 34" fill="none" stroke="#FCE9B8" stroke-width="1.6" stroke-linecap="round"/>
+          <g id="heroVerletLantern">
+            <circle cx="62" cy="64" r="48" fill="url(#tetLanH)" class="lantern-glow"/>
+            <rect x="48" y="34" width="28" height="5.5" rx="2" fill="url(#tetLanCap)" stroke="#FFF8D2" stroke-opacity="0.55" stroke-width="0.6"/>
+            <ellipse cx="62" cy="64" rx="21.5" ry="26" fill="url(#tetLanC)" stroke="#FFF5CF" stroke-opacity="0.82" stroke-width="1.2"/>
+            <path d="M52 40c-6 14-6 34 0 48M72 40c6 14 6 34 0 48M62 38v52" fill="none" stroke="#FFF6CC" stroke-opacity="0.48" stroke-width="1"/>
+            <ellipse cx="53.5" cy="54" rx="5.5" ry="9" transform="rotate(-14 53.5 54)" fill="#FFFFFF" opacity="0.28"/>
+            <rect x="50" y="88.5" width="24" height="5.5" rx="2" fill="url(#tetLanCap)" stroke="#FFF8D2" stroke-opacity="0.55" stroke-width="0.6"/>
+            <circle cx="62" cy="95.5" r="3" fill="url(#tetLanCap)"/>
+          </g>
+          <path id="heroVerletTassel" d="M 62 94 L 62 126" fill="none" stroke="#E8333B" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Secondary Swaying 3D Silk Lantern -->
+    <div class="papercut-layer" data-depth="1.45" style="position:absolute;top:0;right:218px;opacity:0.92;">
       <svg width="64" height="96" viewBox="0 0 64 96" style="overflow:visible">
         <g class="lantern-swing" style="transform-origin:32px 0px;">
-          <circle cx="32" cy="40" r="26" fill="url(#tetLanH)" class="lantern-glow"/>
-          <line x1="32" y1="0" x2="32" y2="24" stroke="#FCE9B8" stroke-width="1.2"/>
-          <rect x="20" y="24" width="24" height="30" rx="9" fill="url(#tetLanC)" stroke="#FFF5CF" stroke-width="1"/>
-          <line x1="32" y1="54" x2="32" y2="76" stroke="#E8BE67" stroke-width="1.3"/>
+          <circle cx="32" cy="40" r="28" fill="url(#tetLanH)" class="lantern-glow"/>
+          <line x1="32" y1="0" x2="32" y2="23" stroke="#FCE9B8" stroke-width="1.3"/>
+          <rect x="24" y="22" width="16" height="3.2" rx="1.2" fill="url(#tetLanCap)"/>
+          <ellipse cx="32" cy="39" rx="12" ry="15" fill="url(#tetLanC)" stroke="#FFF5CF" stroke-opacity="0.78" stroke-width="1"/>
+          <path d="M27 25c-3 8-3 20 0 28M37 25c3 8 3 20 0 28M32 24v30" fill="none" stroke="#FFF6CC" stroke-opacity="0.42" stroke-width="0.8"/>
+          <rect x="25" y="53" width="14" height="3" rx="1.1" fill="url(#tetLanCap)"/>
+          <line x1="32" y1="56" x2="32" y2="74" stroke="#E8333B" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="32" cy="58.5" r="1.9" fill="url(#tetLanCap)"/>
         </g>
       </svg>
     </div>
@@ -393,7 +969,7 @@ const rangeBar = (redraw, box) => {
   const opts = [['7', '7 ngày qua'], ['thang', 'Tháng này'], ['30', '30 ngày qua'], ['90', '90 ngày qua'], ['tuy', 'Tùy chọn']].map(([value, label]) => ({ value, label }));
   const html = `<div class="flex-row">
     ${customDropdownHtml({ id: 'rg', value: range, options: opts, alignRight: true, ariaLabel: 'Khoảng ngày' })}
-    ${range === 'tuy' ? `<input type="date" id="f1" value="${from}" style="width:auto"><input type="date" id="f2" value="${to}" max="${today()}" style="width:auto">` : `<span class="text-xs ink-muted tabular-nums">${dmyFull(from)} – ${dmyFull(to)}</span>`}
+    ${range === 'tuy' ? `${dateWrapHtml(`<input type="date" id="f1" value="${from}">`, true)}${dateWrapHtml(`<input type="date" id="f2" value="${to}" max="${today()}">`, true)}` : `<span class="text-xs ink-muted tabular-nums">${dmyFull(from)} – ${dmyFull(to)}</span>`}
   </div>`;
   return {
     html, from, to,
@@ -407,7 +983,7 @@ const rangeBar = (redraw, box) => {
 
 // ---------- Shared Booking Row Card (2-Tier Accordion + Popover + Live Rails + Chop Stamp) ----------
 const expandedBk = new Set();
-let justStampedId = null;
+let justStampedId = null, justUpdatedBkId = null;
 let dashBkView = 'list', dashBkChip = 'all', dashBkSearch = '', dashShowAll = false, dashChartTab = 'rev', dashVoiceTab = 'che', dashDays = 7;
 let heroPeakOpen = false, heroFortune = null;
 
@@ -427,10 +1003,24 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
   const timing = bkTimingState(b);
   const isActive = ['moi', 'xacnhan'].includes(b.status);
   const slapCls = justStampedId === b.id ? 'chop-slap' : '';
-  const railCls = timing === 'late' ? 'rail-late' : timing === 'soon' ? 'rail-soon' : '';
-  const pillStateCls = timing === 'late' ? 'is-late' : timing === 'soon' ? 'is-soon' : (dim || b.status === 'daden' ? 'is-done' : '');
+  const updCls = justUpdatedBkId === b.id ? 'card-spring-bounce just-saved-pulse' : '';
+  const popBtnCls = justUpdatedBkId === b.id ? 'btn-pop-in' : '';
+  const railCls = timing === 'late' ? 'rail-late'
+    : timing === 'soon' ? 'rail-soon'
+    : b.status === 'moi' ? 'rail-new'
+    : b.status === 'xacnhan' ? 'rail-confirmed'
+    : b.status === 'daden' ? 'rail-arrived' : '';
+  const pillStateCls = timing === 'late' ? 'is-late'
+    : timing === 'soon' ? 'is-soon'
+    : b.status === 'moi' ? 'is-new'
+    : b.status === 'xacnhan' ? 'is-confirmed'
+    : b.status === 'daden' ? 'is-arrived'
+    : 'is-done';
 
-  const cardInner = `<div class="bk-card row-scroll-item ${timeline ? 'is-timeline-card' : ''} ${railCls} ${dim ? 'is-dim' : ''}" data-bk-id="${b.id}">
+  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${meta.depositAmount > 0 ? 'Cọc ' + esc(fmtShortVnd(meta.depositAmount)) : 'Cọc'}</span>` : '';
+  const flipAttr = timeline ? '' : `data-flip-id="bk-${b.id}"`;
+
+  const cardInner = `<div class="bk-card row-scroll-item ${timeline ? 'is-timeline-card card-interactive spotlight-card' : ''} ${railCls} ${dim ? 'is-dim' : ''} ${timeline ? (justUpdatedBkId === b.id ? 'just-saved-pulse' : '') : updCls}" data-bk-id="${b.id}" ${flipAttr}>
     <div class="bk-card-top">
       <div class="bk-time-pill ${pillStateCls} ${timeline ? 'hide-sm-up' : ''}">
         <div class="tm">${esc(b.time)}</div>
@@ -441,23 +1031,22 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
           <span class="bk-name">${esc(b.name)}</span>
           ${b.status === 'daden' ? `<span class="chop-stamp ${slapCls}">ĐÃ ĐÓN</span>` : `<span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span>`}
           ${timing === 'late' ? `<span class="badge bad">${ic('alert')}Quá giờ</span>` : timing === 'soon' ? '<span class="badge warn">Sắp lên than</span>' : ''}
-          ${showBranch && b.branch ? `<span class="badge">${esc(b.branch)}</span>` : ''}
         </div>
         <div class="bk-meta-row">
           ${showBranch && b.branch ? `<span>${esc(b.branch)}</span>` : ''}
           ${meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}Decor</span>` : ''}
-          ${meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}Cọc ${esc(fmtShortVnd(meta.depositAmount))}</span>` : ''}
+          ${depPill}
         </div>
       </div>
       <div class="bk-actions">
-        ${b.status === 'moi' ? `<button class="sm primary" data-s="${b.id}:xacnhan">Xác nhận</button>` : isActive ? `<button class="sm btn-jade" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary" data-s="${b.id}:moi">Mở lại</button>`}
+        ${b.status === 'moi' ? `<button class="sm primary ${popBtnCls}" data-s="${b.id}:xacnhan">Xác nhận</button>` : isActive ? `<button class="sm btn-jade ${popBtnCls}" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary ${popBtnCls}" data-s="${b.id}:moi">Mở lại</button>`}
         <button class="sm btn-secondary" type="button" data-exp="${b.id}" aria-expanded="${isExp}"><span>Chi tiết</span><span class="exp-chev" style="${isExp ? 'transform:rotate(180deg)' : ''}">${CHEV_D()}</span></button>
         ${(canBkCrud() || isActive) ? `<div class="bk-menu-anchor">
           <button type="button" class="sm btn-secondary bk-menu-btn" data-menu-btn="${b.id}" aria-label="Thao tác khác" aria-expanded="false">${MORE_ICON()}</button>
           <div class="bk-menu-popover" role="menu">
-            ${canBkCrud() ? `<button type="button" role="menuitem" style="--mi:0" data-e="${b.id}">${ic('pencil')}<span>Sửa booking</span></button>` : ''}
-            ${isActive ? `<button type="button" role="menuitem" style="--mi:${canBkCrud() ? 1 : 0}" data-s="${b.id}:khongden">${ic('user')}<span>Không đến</span></button>
-              <button type="button" role="menuitem" style="--mi:${canBkCrud() ? 2 : 1}" class="is-danger" data-s="${b.id}:huy">${ic('trash')}<span>Hủy booking</span></button>` : ''}
+            ${canBkCrud() ? `<button type="button" role="menuitem" style="--mi:0" data-e="${b.id}"><span class="ico-gold">${ic('pencil')}</span><span>Sửa booking</span></button>` : ''}
+            ${isActive ? `<button type="button" role="menuitem" style="--mi:${canBkCrud() ? 1 : 0}" data-s="${b.id}:khongden"><span class="ico-amber">${ic('userx')}</span><span>Không đến</span></button>
+              <button type="button" role="menuitem" style="--mi:${canBkCrud() ? 2 : 1}" class="is-danger" data-s="${b.id}:huy"><span class="ico-coral">${ic('trash')}</span><span>Hủy booking</span></button>` : ''}
           </div>
         </div>` : ''}
       </div>
@@ -465,20 +1054,30 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
     <div class="bk-detail-drawer ${isExp ? 'is-open' : ''}" data-bk-drawer="${b.id}">
       <div class="accordion-inner">
         <div class="bk-detail">
-          <div><span class="ink-dim">Số lượng:</span> <strong class="ink-main tabular-nums">${b.guests} khách</strong></div>
-          <div><span class="ink-dim">Điện thoại:</span> ${b.phone ? `<a href="tel:${esc(b.phone)}" class="text-gold fw-bold tabular-nums">${esc(b.phone)}</a>` : '<span class="ink-dim">—</span>'}</div>
-          ${meta.hasDecor ? `<div style="grid-column:1/-1" class="text-gold">${MAI_ICON()} <strong>Decor:</strong> ${esc(meta.decorNote || 'Có chuẩn bị decor')}</div>` : ''}
-          ${meta.hasDeposit ? `<div style="grid-column:1/-1" class="text-jade">${LIXI_ICON()} <strong>Đặt cọc:</strong> ${vnd(meta.depositAmount)}${meta.depositItem ? ' · ' + esc(meta.depositItem) : ''}</div>` : ''}
-          ${meta.note ? `<div style="grid-column:1/-1"><strong class="ink-main">Ghi chú:</strong> ${esc(meta.note)}</div>` : ''}
-          ${canBkCrud() ? `<div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:6px"><button class="sm btn-secondary" type="button" data-e="${b.id}">${ic('pencil')} Sửa</button></div>` : ''}
+          <div class="bk-detail-bar">
+            <div class="bk-detail-chips">
+              <div class="bk-info-chip is-gold">
+                <span class="bk-chip-ico">${ic('call')}</span>
+                <span class="bk-chip-body"><span class="bk-chip-lbl">Số điện thoại</span>${b.phone ? `<a href="tel:${esc(b.phone)}" class="detail-phone-link text-gold fw-bold tabular-nums">${esc(b.phone)}</a>` : '<span class="ink-dim">Chưa có SĐT</span>'}</span>
+              </div>
+              <div class="bk-info-chip is-crimson">
+                <span class="bk-chip-ico">${ic('users')}</span>
+                <span class="bk-chip-body"><span class="bk-chip-lbl">Số lượng</span><strong class="ink-main tabular-nums">${b.guests} khách</strong></span>
+              </div>
+              ${meta.hasDecor ? `<div class="bk-info-chip is-amber"><span class="bk-chip-ico">${MAI_ICON()}</span><span class="bk-chip-body"><span class="bk-chip-lbl">Decor bàn tiệc</span><strong class="text-gold">${esc(meta.decorNote || 'Có chuẩn bị decor')}</strong></span></div>` : ''}
+              ${meta.hasDeposit ? `<div class="bk-info-chip is-jade"><span class="bk-chip-ico">${LIXI_ICON()}</span><span class="bk-chip-body"><span class="bk-chip-lbl">Đặt cọc</span><strong class="text-jade tabular-nums">${meta.depositItem ? esc(meta.depositItem) + ' · ' : ''}${vnd(meta.depositAmount)}</strong></span></div>` : ''}
+            </div>
+            ${canBkCrud() ? `<button class="sm bk-edit-btn" type="button" data-e="${b.id}">${ic('pencil')}<span>Chỉnh sửa thông tin</span></button>` : ''}
+          </div>
+          ${meta.note ? `<div class="bk-note-strip"><span class="bk-note-ico">${ic('clipboard')}</span><span><strong class="text-gold">Ghi chú ca trực:</strong> ${esc(meta.note)}</span></div>` : ''}
         </div>
       </div>
     </div>
   </div>`;
 
   if (!timeline) return cardInner;
-  return `<div class="bk-timeline-row">
-    <div class="lantern-time-node ${timing === 'late' ? 'is-late' : timing === 'soon' ? 'is-soon' : ''}"><span class="tm">${esc(b.time)}</span><span class="gs">${b.guests}k</span></div>
+  return `<div class="bk-timeline-row ${justUpdatedBkId === b.id ? 'card-spring-bounce' : ''}" data-flip-id="bk-${b.id}">
+    <div class="lantern-time-node ${pillStateCls}"><span class="tm">${esc(b.time)}</span><span class="gs" title="${b.guests} khách" aria-label="${b.guests} khách">${b.guests}<svg class="gs-ico" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;margin-left:2px;fill:currentColor"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z"/></svg></span></div>
     ${cardInner}
   </div>`;
 }
@@ -488,11 +1087,16 @@ function renderBkHCard(b) {
   const timing = bkTimingState(b);
   const accentCls = timing === 'late' ? 'accent-late' : timing === 'soon' ? 'accent-soon' : b.status === 'daden' ? 'accent-done' : 'accent-norm';
   const dim = b.status === 'huy' || b.status === 'khongden';
-  return `<article class="hscroll-card card-interactive card-media-frame ${accentCls}" style="${dim ? 'opacity:0.58' : ''}">
+  const slapCls = justStampedId === b.id ? 'chop-slap' : '';
+  const updCls = justUpdatedBkId === b.id ? 'card-spring-bounce just-saved-pulse' : '';
+  const popBtnCls = justUpdatedBkId === b.id ? 'btn-pop-in' : '';
+  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${meta.depositAmount > 0 ? 'Cọc ' + esc(fmtShortVnd(meta.depositAmount)) : 'Cọc'}</span>` : '';
+  return `<article class="hscroll-card card-interactive card-media-frame ${accentCls} ${updCls}" data-bk-id="${b.id}" data-flip-id="bk-${b.id}" style="${dim ? 'opacity:0.58' : ''}">
     <span class="foil-glare" aria-hidden="true"></span>
+    <span class="abs-deco card-media-zoom" aria-hidden="true" style="top:-22px;right:-22px;width:88px;height:88px;border-radius:9999px;background:radial-gradient(circle,rgba(232,190,103,0.18),transparent 70%)"></span>
     <div class="flex-between">
-      <div style="display:flex;align-items:baseline;gap:5px"><span class="font-editorial text-gold fw-bold tabular-nums" style="font-size:20px;line-height:1">${esc(b.time)}</span><span class="text-xs ink-muted tabular-nums">· ${b.guests}k</span></div>
-      ${b.status === 'daden' ? '<span class="chop-stamp">ĐÃ ĐÓN</span>' : `<span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span>`}
+      <div style="display:flex;align-items:baseline;gap:5px"><span class="font-editorial text-gold fw-bold tabular-nums" style="font-size:20px;line-height:1">${esc(b.time)}</span><span class="text-xs ink-muted tabular-nums">· ${b.guests}<svg class="gs-ico" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;margin-left:2px;fill:currentColor"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z"/></svg></span></div>
+      ${b.status === 'daden' ? `<span class="chop-stamp ${slapCls}">ĐÃ ĐÓN</span>` : `<span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span>`}
     </div>
     <div>
       <div class="bk-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.name)}</div>
@@ -500,12 +1104,11 @@ function renderBkHCard(b) {
     </div>
     <div class="flex-row" style="min-height:24px">
       ${meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}Decor</span>` : ''}
-      ${meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}Cọc ${esc(fmtShortVnd(meta.depositAmount))}</span>` : ''}
+      ${depPill}
       ${timing === 'late' ? '<span class="text-xs text-coral fw-bold">Quá giờ</span>' : timing === 'soon' ? '<span class="text-xs text-gold fw-bold">Sắp lên than</span>' : ''}
     </div>
     <div class="flex-row" style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line)">
-      ${b.status === 'moi' ? `<button class="sm primary" style="flex:1" data-s="${b.id}:xacnhan">Xác nhận</button>` : ''}
-      ${['moi', 'xacnhan'].includes(b.status) ? `<button class="sm btn-jade" style="flex:1" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : ''}
+      ${b.status === 'moi' ? `<button class="sm primary ${popBtnCls}" style="flex:1" data-s="${b.id}:xacnhan">Xác nhận</button>` : b.status === 'xacnhan' ? `<button class="sm btn-jade ${popBtnCls}" style="flex:1" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<a href="#/booking" class="sm btn-secondary ${popBtnCls}" style="flex:1;justify-content:center;text-decoration:none">Chi tiết</a>`}
       ${canBkCrud() ? `<button class="sm btn-secondary" data-e="${b.id}">Sửa</button>` : ''}
     </div>
   </article>`;
@@ -517,23 +1120,55 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
     closeAllPopovers();
     const [idStr, status] = x.dataset.s.split(':'), id = Number(idStr);
     const btnRect = x.getBoundingClientRect();
-    if (status === 'huy' && !await confirmBox('Hủy booking này?')) return;
-    if (status === 'khongden' && !await confirmBox('Đánh dấu khách KHÔNG ĐẾN?')) return;
     const item = all.find(b => b.id === id), prev = item?.status;
+    const who = item ? `${item.name} (${item.time})` : 'booking này';
+    if (status === 'huy' && !await tetConfirm({ title: 'Xác nhận hủy booking', message: `Bạn có chắc muốn hủy booking của ${who}?`, confirmLabel: 'Hủy booking', danger: true })) return;
+    if (status === 'khongden' && !await tetConfirm({ title: 'Đánh dấu không đến', message: `Xác nhận khách ${who} không đến?`, confirmLabel: 'Đánh dấu không đến', danger: true })) return;
+    justUpdatedBkId = id;
     if (status === 'daden') {
       justStampedId = id;
       SoundFX.stamp();
       FW.burst(btnRect.left + btnRect.width / 2, btnRect.top + btnRect.height / 2, 1.12);
+      triggerCinemaBurst('mai', btnRect.left + btnRect.width / 2, btnRect.top + btnRect.height / 2);
+      celebrateCinemaLion();
       setTimeout(() => FW.burst(btnRect.left + btnRect.width / 2 + 28, btnRect.top - 16, 0.78), 140);
     } else if (status === 'xacnhan') {
       SoundFX.spark();
       FW.burst(btnRect.left + btnRect.width / 2, btnRect.top + btnRect.height / 2, 0.88);
+    } else if (status === 'moi') {
+      SoundFX.spark();
+      FW.burst(btnRect.left + btnRect.width / 2, btnRect.top + btnRect.height / 2, 0.56);
     }
-    if (item && optimisticRepaint) { item.status = status; optimisticRepaint(all); }
+    const flipSel = el.querySelector('.bk-timeline-row') ? '.bk-timeline-row' : '.bk-card, .hscroll-card';
+    if (item && optimisticRepaint) {
+      item.status = status;
+      withFlip(flipSel, () => optimisticRepaint(all), el);
+    }
     justStampedId = null;
+    justUpdatedBkId = null;
     try {
       await post(`/api/bookings/${id}/status`, { status });
-      toast(`${item ? item.name + ' → ' : ''}${ST[status] || status}`);
+      const pendingToday = all.filter(b => b.date === today() && ['moi', 'xacnhan'].includes(b.status)).length;
+      const undoOpts = prev && prev !== status ? {
+        onUndo: safe(async () => {
+          if (item && optimisticRepaint) {
+            item.status = prev;
+            justUpdatedBkId = id;
+            withFlip(flipSel, () => optimisticRepaint(all), el);
+            justUpdatedBkId = null;
+          }
+          await post(`/api/bookings/${id}/status`, { status: prev });
+          toast(`Đã hoàn tác ${item ? item.name : 'booking'} → ${ST[prev] || prev}`);
+          if (!optimisticRepaint) redraw();
+        }),
+      } : null;
+      if (status === 'daden' && item?.date === today() && pendingToday === 0) {
+        FW.rocket(window.innerWidth * 0.36, window.innerHeight * 0.22);
+        setTimeout(() => FW.rocket(window.innerWidth * 0.64, window.innerHeight * 0.25), 160);
+        toast('Toàn bộ booking hôm nay đã hoàn tất!', false, undoOpts);
+      } else {
+        toast(`${item ? item.name + ' → ' : ''}${ST[status] || status}`, false, undoOpts);
+      }
       if (!optimisticRepaint) redraw();
     } catch (err) {
       if (item && optimisticRepaint) { item.status = prev; optimisticRepaint(all); }
@@ -552,6 +1187,14 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
     const isOpen = !expandedBk.has(id);
     if (isOpen) expandedBk.add(id); else expandedBk.delete(id);
     $$(`[data-bk-drawer="${id}"]`, el).forEach(dr => dr.classList.toggle('is-open', isOpen));
+    const hostCard = x.closest('.bk-timeline-row') || x.closest('.bk-card');
+    if (hostCard) {
+      hostCard.classList.remove('card-spring-bounce');
+      requestAnimationFrame(() => {
+        hostCard.classList.add('card-spring-bounce');
+        hostCard.addEventListener('animationend', () => hostCard.classList.remove('card-spring-bounce'), { once: true });
+      });
+    }
     $$(`[data-exp="${id}"]`, el).forEach(btn => {
       btn.setAttribute('aria-expanded', String(isOpen));
       const chev = btn.querySelector('.exp-chev');
@@ -577,17 +1220,17 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
 async function tongQuan(el, mySeq = routeSeq, signal) {
   let draw, lastD = null, lastBk = null, lastSig = '', firstPaint = true;
 
-  const filterTodayBk = list => list.filter(x => x.status !== 'huy').filter(bk => {
+  const filterTodayBk = list => list.filter(bk => {
     const m = parseBookingMeta(bk.note);
     if (dashBkChip === 'moi' && bk.status !== 'moi') return false;
     if (dashBkChip === 'decor' && !m.hasDecor) return false;
     if (dashBkChip === 'deposit' && !m.hasDeposit) return false;
     if (dashBkSearch.trim()) {
       const q = dashBkSearch.trim().toLowerCase();
-      if (!bk.name.toLowerCase().includes(q) && !(bk.phone || '').includes(q)) return false;
+      if (!bk.name.toLowerCase().includes(q) && !(bk.phone || '').includes(q) && !m.note.toLowerCase().includes(q)) return false;
     }
     return true;
-  });
+  }).sort((a, b) => ((a.status === 'huy' || a.status === 'khongden') ? 1 : 0) - ((b.status === 'huy' || b.status === 'khongden') ? 1 : 0));
 
   const buildDashBkStage = todayBk => {
     const filteredBk = filterTodayBk(todayBk);
@@ -600,9 +1243,9 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     const visibleBk = dashShowAll ? filteredBk : filteredBk.slice(0, 4);
     const hasFilter = dashBkChip !== 'all' || dashBkSearch.trim() !== '';
     const chipLabel = { moi: 'Chờ xác nhận', decor: 'Có decor', deposit: 'Có cọc' };
-    const filterBar = hasFilter ? `<div class="active-filter-bar" style="border-radius:0;border-left:0;border-right:0;border-top:0;margin:0"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${dashBkChip !== 'all' ? `<span class="badge pill-decor">${chipLabel[dashBkChip]}</span>` : ''}${dashBkSearch.trim() ? `<span class="badge pill-decor">"${esc(dashBkSearch.trim())}"</span>` : ''}<span class="ink-muted tabular-nums">· ${filteredBk.length} kết quả</span></div><button type="button" id="resetDashBkFilt" class="sm btn-secondary">${ic('x')} Đặt lại</button></div>` : '';
+    const filterBar = hasFilter ? `<div class="active-filter-bar" style="border-radius:0;border-left:0;border-right:0;border-top:0;margin:0"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${dashBkChip !== 'all' ? `<span class="badge pill-decor">${chipLabel[dashBkChip]}</span>` : ''}${dashBkSearch.trim() ? `<span class="badge pill-decor">"${esc(dashBkSearch.trim())}"</span>` : ''}<span class="ink-muted tabular-nums">· ${filteredBk.length} kết quả</span></div><button type="button" id="resetDashBkFilt" class="btn-link-gold">${ic('x')} Đặt lại</button></div>` : '';
     return `${filterBar}<div class="bk-list">${visibleBk.length ? visibleBk.map(x => renderBkCard(x)).join('') : moonGateEmptyHtml('Bếp than đã sẵn sàng', 'Hôm nay chưa có booking khớp bộ lọc.')}</div>
-      ${filteredBk.length > 4 ? `<div style="padding:10px;text-align:center;border-top:1px solid var(--line)"><button type="button" id="toggleDashAllBk" class="sm btn-secondary">${dashShowAll ? 'Thu gọn' : `Xem thêm ${filteredBk.length - 4} booking`}</button></div>` : ''}`;
+      ${filteredBk.length > 4 ? `<div class="dash-bk-more"><button type="button" id="toggleDashAllBk" class="sm btn-secondary dash-bk-more-btn">${MAI_ICON()}<span>${dashShowAll ? 'Thu gọn danh sách' : `Xem thêm ${filteredBk.length - 4} booking`}</span>${CHEV_D()}</button></div>` : ''}`;
   };
 
   const buildDashChartStage = d => dashChartTab === 'rev'
@@ -666,7 +1309,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
       <div id="chapter1" class="chapter-block" data-chapter="1">
         <div class="page-head-tet">
           <div>
-            <h1 class="page-h1">${revealWords('Tổng quan')}</h1>
+            <h1 class="page-h1" aria-label="Tổng quan">${revealChars('Tổng quan')}</h1>
             <div class="hero-sub-line">${revealLine(`<span class="hero-sub-dot"></span><span>${dow(today())}, ${dmyFull(today())} · <strong class="text-gold tabular-nums">${soonCount} bàn sắp đến</strong></span>`)}</div>
           </div>
           <div class="pill-track" data-pill-group="dashDays" role="group" aria-label="Khoảng thời gian">
@@ -675,15 +1318,16 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
         </div>
         ${notice(d.errors)}
 
-        <!-- PANORAMIC PURE-SVG 6-LAYER THEATER HERO -->
+        <!-- PANORAMIC 3D ROYAL LACQUER HERO -->
         <section id="heroPlaque3D" class="lacquer-hero-3d gold-beam-border spotlight-card stagger-item">
           <div id="heroGongMeter" aria-hidden="true"></div>
           <span class="gold-beam-track" aria-hidden="true"></span>
           <div class="hero-specular" aria-hidden="true"></div>
-          <svg class="hero-flap-svg" viewBox="0 0 920 56" preserveAspectRatio="none"><path d="M0 0 L920 0 L920 12 Q460 52 0 12 Z" fill="#A81822" opacity="0.46"/><path id="heroFlapSeam" class="svg-draw-line" d="M0 12 Q460 52 920 12" fill="none" stroke="#E8BE67" stroke-width="1.4" stroke-opacity="0.72"/></svg>
-          <button id="heroGongBtn" type="button" class="gong-hit-wrap" aria-label="Gõ Kẻng"><span class="gong-seal-inner"><span class="font-editorial" style="font-size:14px;font-weight:800;color:#380509;line-height:1">K</span></span></button>
-          <div class="lien-doc">XUÂN VƯỢNG</div>
+          <svg class="hero-flap-svg" viewBox="0 0 920 62" preserveAspectRatio="none"><path d="M0 0 L920 0 L920 14 Q460 56 0 14 Z" fill="#A81822" opacity="0.54"/><path id="heroFlapSeam" class="svg-draw-line" d="M0 14 Q460 56 920 14" fill="none" stroke="#FDE078" stroke-width="1.6" stroke-opacity="0.82"/><path d="M0 10 Q460 51 920 10" fill="none" stroke="#FFF4C8" stroke-width="0.8" stroke-dasharray="5 4" stroke-opacity="0.45"/></svg>
+          <button id="heroGongBtn" type="button" class="gong-hit-wrap" aria-label="Gõ Kẻng"><span class="gong-seal-inner"><img src="/favicon.svg" alt="" class="gong-logo-img"></span></button>
+          <div class="lien-doc"><span class="lien-word">Xuân</span><span class="lien-dia" aria-hidden="true"></span><span class="lien-word">Vượng</span></div>
           ${heroPureSvgScene()}
+          <div id="heroLion3D" class="hero-lion-slot"></div>
           <span class="ember-dot abs-deco" style="width:6px;height:6px;left:16%;bottom:8%;--dx:16px;animation-duration:4.8s;animation-delay:0.2s;"></span>
           <span class="ember-dot abs-deco" style="width:8px;height:8px;left:36%;bottom:4%;--dx:-16px;animation-duration:6s;animation-delay:1.4s;"></span>
           <span class="ember-dot abs-deco" style="width:6px;height:6px;left:58%;bottom:10%;--dx:20px;animation-duration:5.2s;animation-delay:2.6s;"></span>
@@ -691,10 +1335,16 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
           <span class="ember-dot abs-deco" style="width:4px;height:4px;left:86%;bottom:12%;--dx:14px;animation-duration:5.5s;animation-delay:1.8s;"></span>
 
           <div class="hero-left">
-            <div class="overline-label" style="color:rgba(252,233,184,0.9)">${revealLine(`Doanh thu ${d.days} ngày · ${esc(activeBranchName())}`)}</div>
-            <div style="margin-top:8px">${revealLine(`<span data-count="${cur.revenue || 0}" data-kind="vnd" class="hero-kpi-gold-shimmer">${vnd(cur.revenue)}</span>`)}</div>
-            <div class="text-xs" style="color:#F3D8B8;margin-top:6px;">${revealLine(`Bình quân <strong class="text-gold tabular-nums">${cur.per_guest_rev ? vnd(cur.per_guest_rev) : '—'}</strong> / khách ${delta(cur.revenue, prev.revenue)}`)}</div>
-            <button type="button" id="heroCueBtn" class="hero-cue-btn">${SPARK_ICON()}<span id="heroGongCueText">${heroFortune ? `Đã khai tiệc · ${esc(heroFortune.title)}` : 'Gõ Kẻng · Giờ vàng'}</span></button>
+            <div class="hero-kicker">${revealLine(`<span class="hero-kicker-in">${MAI_ICON()}<span>Doanh thu ${d.days} ngày · ${esc(activeBranchName())}</span></span>`)}</div>
+            <div style="margin-top:6px">${revealLine(`<span data-count="${cur.revenue || 0}" data-kind="vnd" class="hero-kpi-gold-shimmer">${vnd(cur.revenue)}</span>`)}</div>
+            <div class="hero-avg-line">${revealLine(`Bình quân <strong class="text-gold tabular-nums">${cur.per_guest_rev ? vnd(cur.per_guest_rev) : '—'}</strong> / khách ${delta(cur.revenue, prev.revenue)}`)}</div>
+            <div class="flex-row" style="margin-top:13px;gap:10px">
+              <button type="button" id="heroCueBtn" class="hero-cue-btn" style="margin-top:0">${SPARK_ICON()}<span id="heroGongCueText">${heroFortune ? `Đã khai tiệc · ${esc(heroFortune.title)}` : 'Gõ Kẻng · Giờ vàng'}</span></button>
+              <button type="button" id="heroMorphBtn" class="hero-morph-btn" data-cursor-hint="BIẾN" title="Đổi hình thái biểu tượng Tết">
+                <svg class="hero-morph-svg" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mCrestG" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF5CF"/><stop offset="55%" stop-color="#E8BE67"/><stop offset="100%" stop-color="#C6242E"/></linearGradient></defs><path id="heroMorphPath" fill="url(#mCrestG)" stroke="#FCE9B8" stroke-width="2.5"/></svg>
+                <span id="heroMorphLabel">Hoa Mai</span>
+              </button>
+            </div>
 
             <div class="accordion-body ${heroPeakOpen ? 'is-open' : ''}" id="heroPeakRibbon" style="margin-top:12px;">
               <div class="accordion-inner">
@@ -717,38 +1367,42 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
             </div>
 
             <div class="hero-caps">
-              <a href="#/thong-ke" data-magnetic class="hero-cap" style="text-decoration:none"><span class="mag-inner" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="overline-label">Số khách</span><span data-count="${cur.guests || 0}" data-kind="num" class="val">${num(cur.guests)}</span></span></a>
-              <a href="#/thong-ke" data-magnetic class="hero-cap" style="text-decoration:none"><span class="mag-inner" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="overline-label">Lượt bàn</span><span data-count="${cur.tables || 0}" data-kind="num" class="val">${num(cur.tables)}</span></span></a>
-              <a href="#/thong-ke" data-magnetic class="hero-cap" style="text-decoration:none"><span class="mag-inner" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="overline-label">Khách / bàn</span><span class="val">${cur.tables ? f1(cur.guests / cur.tables) : '—'}</span></span></a>
+              <a href="#/thong-ke" data-magnetic class="hero-cap" style="text-decoration:none"><span class="mag-inner" style="flex-direction:column;align-items:flex-start;gap:4px;width:100%"><span class="hero-cap-head">${ic('users')}<span>Số khách</span></span><span data-count="${cur.guests || 0}" data-kind="num" class="val">${num(cur.guests)}</span></span></a>
+              <a href="#/thong-ke" data-magnetic class="hero-cap" style="text-decoration:none"><span class="mag-inner" style="flex-direction:column;align-items:flex-start;gap:4px;width:100%"><span class="hero-cap-head">${ic('table')}<span>Lượt bàn</span></span><span data-count="${cur.tables || 0}" data-kind="num" class="val">${num(cur.tables)}</span></span></a>
+              <a href="#/thong-ke" data-magnetic class="hero-cap" style="text-decoration:none"><span class="mag-inner" style="flex-direction:column;align-items:flex-start;gap:4px;width:100%"><span class="hero-cap-head">${MAI_ICON()}<span>Khách / bàn</span></span><span class="val">${cur.tables ? f1(cur.guests / cur.tables) : '—'}</span></span></a>
             </div>
           </div>
         </section>
 
-        <!-- 4-COLUMN FLOATING KPI PODIUM WITH 3D TILT & CORNER WATERMARKS -->
+        <!-- 4-COLUMN ROYAL LACQUER KPI PODIUM -->
         <div class="kpi-podium">
-          <a href="#/booking" data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card" style="text-decoration:none">
+          <a href="#/booking" data-tilt-3d class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-crimson" style="text-decoration:none">
+            <span class="kpi-cap-line" aria-hidden="true"></span>
             <span class="foil-glare" aria-hidden="true"></span>
-            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.1" viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="#E8BE67" stroke-width="2" stroke-dasharray="6 6"/></svg>
-            <div class="kpi-top"><div class="tilt-pop"><div class="overline-label">Lượt đặt hôm nay</div><div data-count="${b.today.count || 0}" data-kind="num" class="kpi-num">${b.today.count}</div></div>${kpiMed('calendar')}</div>
-            <div class="kpi-foot">${b.today.guests} khách · Mai: <strong class="text-gold">${b.tomorrow.count}</strong></div>
+            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.13" viewBox="0 0 100 100" fill="none" stroke="#E8BE67" stroke-width="1.8"><rect x="18" y="18" width="64" height="64" rx="10"/><path d="M18 50h64M50 18v64"/><path d="M50 38L62 50 50 62 38 50z"/></svg>
+            <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl">Lượt đặt hôm nay</div><div data-count="${b.today.count || 0}" data-kind="num" class="kpi-num kpi-num-gold">${b.today.count}</div></div>${kpiMed('calendar', 'kpi-medallion-crimson')}</div>
+            <div class="kpi-foot"><span class="tabular-nums">${b.today.guests} khách</span><span class="kpi-dot" aria-hidden="true">·</span><span class="tabular-nums">Mai: <strong class="text-gold">${b.tomorrow.count}</strong></span></div>
           </a>
-          <a href="#/booking" data-tilt-3d data-go-pending="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card ${b.pending ? 'signal-amber gold-beam-border gold-beam-amber' : 'signal-jade'}" style="text-decoration:none">
+          <a href="#/booking" data-tilt-3d data-go-pending="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card ${b.pending ? 'kpi-tone-amber signal-amber gold-beam-border gold-beam-amber' : 'kpi-tone-jade signal-jade'}" style="text-decoration:none">
+            <span class="kpi-cap-line" aria-hidden="true"></span>
             <span class="foil-glare" aria-hidden="true"></span>${b.pending ? '<span class="gold-beam-track" aria-hidden="true"></span>' : ''}
-            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="${b.pending ? '#F5A623' : '#2DC997'}" opacity="0.25"/></svg>
-            <div class="kpi-top"><div class="tilt-pop"><div class="overline-label" style="color:${b.pending ? 'var(--amber-hi)' : 'var(--jade-hi)'}">Chờ xác nhận</div><div data-count="${b.pending || 0}" data-kind="num" class="kpi-num" style="color:${b.pending ? 'var(--amber-hi)' : 'var(--jade-hi)'}">${b.pending}</div></div>${kpiMed(b.pending ? 'bell' : 'checkc', b.pending ? 'kpi-medallion-amber' : 'kpi-medallion-jade', { ring: b.pending > 0, bell: b.pending > 0 })}</div>
-            <div class="kpi-foot" style="color:${b.pending ? 'var(--amber-hi)' : 'var(--jade-hi)'};font-weight:600">${b.pending ? 'Xác nhận ngay →' : 'Đã xác nhận đủ'}</div>
+            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.16" viewBox="0 0 100 100" fill="none" stroke="${b.pending ? '#F5A623' : '#2DC997'}" stroke-width="1.8"><circle cx="50" cy="50" r="36"/><circle cx="50" cy="50" r="24" stroke-dasharray="5 5"/><rect x="42" y="42" width="16" height="16" rx="2"/></svg>
+            <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:${b.pending ? 'var(--amber-hi)' : 'var(--jade-hi)'}">Chờ xác nhận</div><div data-count="${b.pending || 0}" data-kind="num" class="kpi-num" style="color:${b.pending ? 'var(--amber-hi)' : 'var(--jade-hi)'}">${b.pending}</div></div>${kpiMed(b.pending ? 'bell' : 'checkc', b.pending ? 'kpi-medallion-amber' : 'kpi-medallion-jade', { ring: b.pending > 0, bell: b.pending > 0 })}</div>
+            <div class="kpi-foot">${b.pending ? '<span class="kpi-cta-pill">Xác nhận ngay →</span>' : '<span class="text-jade fw-bold">Đã xác nhận đủ</span>'}</div>
           </a>
-          <a href="#/feedback" data-tilt-3d data-go-sv="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card" style="text-decoration:none">
+          <a href="#/feedback" data-tilt-3d data-go-sv="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-jade" style="text-decoration:none">
+            <span class="kpi-cap-line" aria-hidden="true"></span>
             <span class="foil-glare" aria-hidden="true"></span>
-            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100"><circle cx="50" cy="50" r="36" fill="none" stroke="#2DC997" stroke-width="1.5"/></svg>
-            <div class="kpi-top"><div class="tilt-pop"><div class="overline-label">Khảo sát hài lòng</div><div class="kpi-num" style="color:var(--jade)"><span data-count="${sv.cur.overall || 0}" data-kind="f1">${f1(sv.cur.overall)}</span><span style="font-size:14px;color:var(--gold)"> / 5★</span></div></div>${kpiMed('star', '', { star: true })}</div>
-            <div class="kpi-foot">${sv.cur.happy_pct != null ? sv.cur.happy_pct + '% đạt ≥ 4★ · ' : ''}${sv.cur.n} phiếu</div>
+            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100" fill="none" stroke="#2DC997" stroke-width="1.8"><circle cx="50" cy="24" r="14"/><circle cx="75" cy="42" r="14"/><circle cx="65" cy="72" r="14"/><circle cx="35" cy="72" r="14"/><circle cx="25" cy="42" r="14"/><circle cx="50" cy="50" r="9"/></svg>
+            <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:var(--jade-hi)">Khảo sát hài lòng</div><div class="kpi-num kpi-num-jade"><span data-count="${sv.cur.overall || 0}" data-kind="f1">${f1(sv.cur.overall)}</span><span class="kpi-unit"> / 5★</span></div></div>${kpiMed('star', 'kpi-medallion-jade', { star: true })}</div>
+            <div class="kpi-foot"><span class="tabular-nums">${sv.cur.happy_pct != null ? `<strong class="text-jade">${sv.cur.happy_pct}%</strong> đạt ≥ 4★ · ` : ''}${sv.cur.n} phiếu</span></div>
           </a>
-          <a href="#/feedback" data-tilt-3d data-go-nv="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card ${f.che_open ? 'signal-coral gold-beam-border gold-beam-coral' : ''}" style="text-decoration:none">
+          <a href="#/feedback" data-tilt-3d data-go-nv="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card ${f.che_open ? 'kpi-tone-coral signal-coral gold-beam-border gold-beam-coral' : 'kpi-tone-gold'}" style="text-decoration:none">
+            <span class="kpi-cap-line" aria-hidden="true"></span>
             <span class="foil-glare" aria-hidden="true"></span>${f.che_open ? '<span class="gold-beam-track" aria-hidden="true"></span>' : ''}
-            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="${f.che_open ? '#FF6B57' : '#E8BE67'}" opacity="0.2"/></svg>
-            <div class="kpi-top"><div class="tilt-pop"><div class="overline-label" style="${f.che_open ? 'color:var(--coral-hi)' : ''}">Feedback nhân viên</div><div data-count="${(f.khen || 0) + (f.che || 0) + (f.dong_gop || 0)}" data-kind="num" class="kpi-num">${(f.khen || 0) + (f.che || 0) + (f.dong_gop || 0)}</div></div>${kpiMed('clipboard', f.che_open ? 'kpi-medallion-coral' : '')}</div>
-            <div class="kpi-foot">${f.che_open ? `<span class="text-coral fw-bold">${f.che_open} chê chưa xử lý</span>` : `${f.khen} khen · ${f.che} chê · ${f.dong_gop} góp ý`}</div>
+            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.15" viewBox="0 0 100 100" fill="none" stroke="${f.che_open ? '#FF6B57' : '#E8BE67'}" stroke-width="1.8"><ellipse cx="50" cy="48" rx="26" ry="28"/><path d="M50 12v8M36 20h28M50 20v56M38 76h24M50 76v14"/></svg>
+            <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="${f.che_open ? 'color:var(--coral-hi)' : ''}">Feedback nhân viên</div><div data-count="${(f.khen || 0) + (f.che || 0) + (f.dong_gop || 0)}" data-kind="num" class="kpi-num kpi-num-gold">${(f.khen || 0) + (f.che || 0) + (f.dong_gop || 0)}</div></div>${kpiMed('clipboard', f.che_open ? 'kpi-medallion-coral' : 'kpi-medallion-gold')}</div>
+            <div class="kpi-foot">${f.che_open ? `<span class="kpi-cta-pill is-coral">${f.che_open} chê chưa xử lý →</span>` : `<span class="tabular-nums">${f.khen} khen · ${f.che} chê · ${f.dong_gop} góp ý</span>`}</div>
           </a>
         </div>
       </div>
@@ -757,19 +1411,19 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
       <div id="chapter2" class="chapter-block" data-chapter="2">
         ${maiDivider('Đón khách')}
         <div class="ch2-grid">
-          <section data-scroll-scrub="unfold" class="panel-flat stagger-item" style="overflow:visible">
-            <div class="flex-between" style="padding:14px 16px;border-bottom:1px solid var(--line);background:rgba(18,9,9,0.6);border-radius:20px 20px 0 0">
-              <div class="flex-row"><h2 class="mb-0">Booking hôm nay</h2><span class="badge accent tabular-nums">${activeToday.length}</span></div>
+          <section data-scroll-scrub="unfold" class="panel-flat dash-bk-panel stagger-item" style="overflow:visible">
+            <div class="dash-bk-head flex-between">
+              <div class="flex-row" style="gap:10px"><span class="dash-bk-ico">${ic('calendar')}</span><h2 class="dash-bk-title mb-0">Booking hôm nay</h2><span class="dash-bk-seal tabular-nums">${activeToday.length}</span></div>
               <div class="flex-row">
                 <div class="pill-track" data-pill-group="dashBkView">
-                  <button type="button" data-bkview="list" data-pill-active="${dashBkView === 'list'}" class="pill-btn ${dashBkView === 'list' ? 'on' : ''}">Danh sách</button>
-                  <button type="button" data-bkview="cards" data-pill-active="${dashBkView === 'cards'}" class="pill-btn ${dashBkView === 'cards' ? 'on' : ''}">Thẻ 3D</button>
+                  <button type="button" data-bkview="list" data-pill-active="${dashBkView === 'list'}" class="pill-btn ${dashBkView === 'list' ? 'on' : ''}">${ic('list')}<span>Danh sách</span></button>
+                  <button type="button" data-bkview="cards" data-pill-active="${dashBkView === 'cards'}" class="pill-btn ${dashBkView === 'cards' ? 'on' : ''}">${ic('cards')}<span>Thẻ 3D</span></button>
                 </div>
                 <a href="#/booking" class="btn-link">Timeline →</a>
               </div>
             </div>
-            <div class="flex-row" style="padding:10px 14px;border-bottom:1px solid var(--line);background:#140B0A;">
-              <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="dashBkSearch" type="search" value="${esc(dashBkSearch)}" placeholder="Tìm tên, SĐT..."></div>
+            <div class="dash-bk-filters flex-row">
+              <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="dashBkSearch" type="search" value="${esc(dashBkSearch)}" placeholder="Tìm tên khách, SĐT..."></div>
               <div class="pill-track" data-pill-group="dashBkChip">
                 ${[['all', 'Tất cả'], ['moi', 'Chờ xác nhận'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-chip="${k}" data-pill-active="${dashBkChip === k}" class="pill-btn ${dashBkChip === k ? 'on' : ''}">${l}</button>`).join('')}
               </div>
@@ -778,7 +1432,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
           </section>
 
           <div class="stack-4">
-            <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item" style="padding:18px">
+            <section data-scroll-scrub="unfold" data-reveal="right" class="panel-flat spotlight-card stagger-item clip-scroll-unroll" style="padding:18px">
               <div class="flex-between mb-3">
                 <div class="pill-track" data-pill-group="dashChart">
                   <button type="button" data-ctab="rev" data-pill-active="${dashChartTab === 'rev'}" class="pill-btn ${dashChartTab === 'rev' ? 'on' : ''}">Doanh thu</button>
@@ -788,25 +1442,41 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
               </div>
               <div id="dashChartStage" class="subpanel-stage">${buildDashChartStage(d)}</div>
               <div class="flex-between text-xs ink-muted" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-                <span class="flex-row" style="gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:#C6242E;display:inline-block"></span>Ngày thường</span>
-                <span class="text-gold fw-bold" style="display:inline-flex;align-items:center;gap:5px">${SPARK_ICON()}<span>Cao điểm</span></span>
+                <span class="flex-row" style="gap:7px"><span style="width:12px;height:14px;border-radius:3px;background:linear-gradient(90deg,#F0464D,#8A0E17);border:1px solid rgba(253,224,120,0.65);box-shadow:inset 0 3px 0 rgba(253,224,120,0.55),inset 0 -3px 0 rgba(253,224,120,0.45);display:inline-block"></span><span>Ngày thường</span></span>
+                <span class="text-gold fw-bold" style="display:inline-flex;align-items:center;gap:6px">${MAI_ICON()}<span>Ngày cao điểm</span></span>
               </div>
             </section>
 
-            ${d.compare.length ? `<section data-scroll-scrub="unfold" class="panel-flat stagger-item" style="padding:18px">
-              <h2 class="mb-3">Theo chi nhánh (${d.days}N)</h2>
+            ${d.compare.length ? (() => {
+              const brTotRev = d.compare.slice(0, 2).reduce((sum, x) => sum + Number(x.revenue || 0), 0) || 1;
+              return `<section data-scroll-scrub="unfold" class="panel-flat stagger-item" style="padding:18px">
+              <div class="flex-between mb-3"><h2 class="mb-0">Theo chi nhánh (${d.days}N)</h2><span class="text-xs ink-muted">Chọn xem nhanh</span></div>
               <div class="branch-vignette-grid">
-                ${d.compare.slice(0, 2).map((c, idx) => `<button type="button" data-tilt-3d data-pick-br="${esc(c.id || c.name)}" class="card-interactive spotlight-card plaque-tet br-vig-card">
+                ${d.compare.slice(0, 2).map((c, idx) => {
+                  const pct = Math.max(8, Math.min(100, Math.round((Number(c.revenue || 0) / brTotRev) * 100)));
+                  return `<button type="button" data-tilt-3d data-pick-br="${esc(c.id || c.name)}" class="card-interactive spotlight-card plaque-tet br-vig-card">
                   <span class="foil-glare" aria-hidden="true"></span>
                   ${branchVigSvg(idx, c.name)}
-                  <div class="tilt-pop" style="width:100%">
-                    <div class="flex-between" style="width:100%"><strong class="ink-main text-xs">${esc(c.name)}</strong><span class="text-jade text-xs fw-bold tabular-nums">${c.survey_overall != null ? f1(c.survey_overall) + '★' : '—'}</span></div>
-                    <div class="text-gold fw-extra tabular-nums" style="font-size:20px;margin-top:4px">${tr(c.revenue)}</div>
-                    <div class="text-xs ink-muted tabular-nums">${c.upcoming} sắp tới</div>
+                  <div class="br-vig-body">
+                    <div class="flex-between" style="width:100%;gap:6px">
+                      <strong class="br-vig-name">${esc(c.name)}</strong>
+                      <span class="br-vig-star tabular-nums">${c.survey_overall != null ? f1(c.survey_overall) + '★' : '—'}</span>
+                    </div>
+                    <div class="br-vig-rev-row">
+                      <span class="br-vig-rev tabular-nums">${tr(c.revenue)}</span>
+                      <span class="br-vig-share tabular-nums">${pct}%</span>
+                    </div>
+                    <div class="br-vig-meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
+                    <div class="br-vig-foot">
+                      <span class="br-vig-up tabular-nums">${ic('calendar')}<span>${c.upcoming} sắp tới</span></span>
+                      <span class="br-vig-go">Xem →</span>
+                    </div>
                   </div>
-                </button>`).join('')}
+                </button>`;
+                }).join('')}
               </div>
-            </section>` : ''}
+            </section>`;
+            })() : ''}
           </div>
         </div>
       </div>
@@ -816,7 +1486,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
         ${marqueeHtml()}
         ${maiDivider('Chất lượng')}
         <div class="ch3-grid">
-          <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item" style="padding:18px">
+          <section data-scroll-scrub="unfold" data-reveal="left" class="panel-flat spotlight-card stagger-item clip-scroll-unroll" style="padding:18px">
             <div class="flex-between mb-3"><h2 class="mb-0">Khảo sát theo nhóm</h2><a href="#/feedback" data-go-sv="1" class="btn-link">12 tiêu chí →</a></div>
             ${foldingFanHtml(sv.cur.overall, sv.cur.happy_pct)}${hbars(brGroups)}
           </section>
@@ -844,7 +1514,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
       dashDays = next;
       $$('[data-n]', el).forEach(b => { const on = Number(b.dataset.n) === next; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
       syncAllSlidingPills(el);
-      stopLive(); tongQuan(el, mySeq, signal);
+      stopLive(); tongQuan(el, mySeq, signal).catch(e => { if (e?.name !== 'AbortError') toast(e.message, true); });
     });
     $$('[data-bkview]', el).forEach(x => x.onclick = () => {
       const next = x.dataset.bkview;
@@ -870,7 +1540,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
       $$('[data-ctab]', el).forEach(b => { const on = b.dataset.ctab === next; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
       const lnk = $('#dashChartLink', el); if (lnk) lnk.setAttribute('href', `#/${next === 'rev' ? 'thong-ke' : 'booking'}`);
       syncAllSlidingPills(el);
-      switchSubPanel('dashChartStage', dir, () => { dashChartTab = next; }, () => buildDashChartStage(lastD), st => triggerVisualsNow(st), el);
+      switchSubPanel('dashChartStage', dir, () => { dashChartTab = next; }, () => buildDashChartStage(lastD).replace('data-scroll-chart class="table-wrap"', 'data-scroll-chart class="table-wrap chart-triggered"'), st => triggerVisualsNow(st), el);
     });
     $$('[data-vtab]', el).forEach(x => x.onclick = () => {
       const order = ['che', 'low', 'cmt'];
@@ -910,18 +1580,21 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     $$('[data-go-nv]', el).forEach(a => a.addEventListener('click', () => { fbTab = 'nv'; }));
     $$('[data-pick-br]', el).forEach(btn => btn.onclick = () => {
       const target = me.branches.find(x => String(x.id) === btn.dataset.pickBr || x.name === btn.dataset.pickBr);
-      if (target) { clearSwrCache(); localStorage.setItem('nv-branch', String(target.id)); syncBranchBar(); tongQuan(el, mySeq, signal); }
+      if (target) { clearSwrCache(); localStorage.setItem('nv-branch', String(target.id)); syncBranchBar(); tongQuan(el, mySeq, signal).catch(e => { if (e?.name !== 'AbortError') toast(e.message, true); }); }
     });
 
     animateView(el, { quiet: !firstPaint, routeId: 'tong-quan' });
     firstPaint = false;
   };
   draw = async () => {
-    await Promise.all([
-      swrGet('/api/dashboard?days=' + dashDays, { freshMs: 10_000, signal, onData: d => { if (mySeq !== routeSeq) return; lastD = d; render(lastD, lastBk); } }),
-      swrGet(`/api/bookings?from=${today()}&to=${today()}`, { freshMs: 0, signal, onData: b => { if (mySeq !== routeSeq) return; lastBk = b; render(lastD, lastBk); } }),
-    ]);
+    try {
+      await Promise.all([
+        swrGet('/api/dashboard?days=' + dashDays, { freshMs: 10_000, signal, onData: d => { if (mySeq !== routeSeq) return; lastD = d; render(lastD, lastBk); } }),
+        swrGet(`/api/bookings?from=${today()}&to=${today()}`, { freshMs: 0, signal, onData: b => { if (mySeq !== routeSeq) return; lastBk = b; render(lastD, lastBk); } }),
+      ]);
+    } catch (e) { if (e?.name !== 'AbortError') throw e; }
   };
+  activeRedraw = draw;
   await draw();
   if (mySeq === routeSeq) live(draw, mySeq);
 }
@@ -947,10 +1620,12 @@ async function booking(el, mySeq = routeSeq, signal) {
     if (bkMinGuests > 1 && b.guests < bkMinGuests) return false;
     if (bkSearch.trim()) {
       const q = bkSearch.trim().toLowerCase();
-      if (!b.name.toLowerCase().includes(q) && !(b.phone || '').includes(q) && !m.decorNote.toLowerCase().includes(q) && !m.depositItem.toLowerCase().includes(q)) return false;
+      if (!b.name.toLowerCase().includes(q) && !(b.phone || '').includes(q) && !m.note.toLowerCase().includes(q) && !m.decorNote.toLowerCase().includes(q) && !m.depositItem.toLowerCase().includes(q)) return false;
     }
     return true;
   });
+
+  const hasActiveFilter = () => !!(bkStatus || bkQuick !== 'all' || bkMinGuests > 1 || bkSearch.trim());
 
   const buildFilterBar = list => {
     const pills = [];
@@ -960,24 +1635,44 @@ async function booking(el, mySeq = routeSeq, signal) {
     if (bkMinGuests > 1) pills.push(`Từ ${bkMinGuests} khách`);
     if (bkSearch.trim()) pills.push(`"${bkSearch.trim()}"`);
     if (!pills.length) return '';
-    return `<div class="active-filter-bar"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${pills.map(p => `<span class="badge pill-decor">${esc(p)}</span>`).join('')}<span class="ink-muted tabular-nums">· ${list.length} kết quả</span></div><button type="button" id="resetBkFilt" class="sm btn-secondary">${ic('x')} Xóa lọc</button></div>`;
+    return `<div class="active-filter-bar"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${pills.map(p => `<span class="badge pill-decor">${esc(p)}</span>`).join('')}<span class="ink-muted tabular-nums">· ${list.length} kết quả</span></div><button type="button" id="resetBkFilt" class="btn-link-gold">${ic('x')} Xóa tất cả</button></div>`;
   };
 
   const buildListStage = all => {
     const list = filterOf(all), days = [...new Set(list.map(b => b.date))];
-    return `${buildFilterBar(list)}${days.length ? days.map((d, idx) => {
+    const emptyBtns = `<div class="flex-row" style="justify-content:center;gap:8px;margin-top:4px">${hasActiveFilter() ? `<button type="button" id="emptyResetBkFilt" class="sm btn-secondary">Đặt lại lọc</button>` : ''}<button type="button" data-add-bk data-magnetic class="sm primary"><span class="mag-inner">${ic('plus')} Thêm booking</span></button></div>`;
+    return `${days.length ? days.map((d, idx) => {
       const rows = list.filter(b => b.date === d);
       const act = rows.filter(x => x.status !== 'huy');
       const tag = d === today() ? 'Hôm nay' : d === addDays(today(), 1) ? 'Ngày mai' : dow(d);
-      return `${idx ? maiDivider(dmyFull(d)) : ''}
-        <div class="mb-4">
+      return `${idx ? maiDivider() : ''}
+        <div class="mb-4" data-reveal="up">
           <div class="flex-between mb-3" style="padding:0 4px;">
             <div class="flex-row"><span class="badge ${d === today() ? 'pill-decor' : ''}">${tag}</span><strong class="tabular-nums">${dmyFull(d)}</strong></div>
             <span class="text-xs ink-muted tabular-nums">${act.length} lượt · ${act.reduce((s, x) => s + x.guests, 0)} khách</span>
           </div>
-          <div class="timeline-silk silk-drawn">${rows.map(b => renderBkCard(b, multi(), { timeline: true })).join('')}</div>
+          <div class="timeline-silk">${rows.map(b => renderBkCard(b, multi(), { timeline: true })).join('')}</div>
         </div>`;
-    }).join('') : `<div class="panel-flat">${moonGateEmptyHtml('Không có booking', 'Chưa có lượt đặt khớp bộ lọc.', canBkCrud() ? `<button type="button" data-add-bk class="sm primary">${ic('plus')} Thêm booking</button>` : '')}</div>`}`;
+    }).join('') : `<div class="panel-flat">${moonGateEmptyHtml('Không có booking', 'Chưa có lượt đặt khớp bộ lọc.', emptyBtns)}</div>`}`;
+  };
+
+  const resetFilters = () => {
+    bkStatus = ''; bkQuick = 'all'; bkSearch = ''; bkMinGuests = 1;
+    withFlip('.bk-timeline-row', () => paintBooking(cachedAll, true), el);
+  };
+
+  const wireListAndFilter = () => {
+    const st = $('#bkListStage', el);
+    const af = $('#bkActiveFilterWrap', el);
+    if (af) {
+      af.innerHTML = buildFilterBar(filterOf(cachedAll));
+      $('#resetBkFilt', af)?.addEventListener('click', resetFilters);
+    }
+    if (!st) return;
+    $('#emptyResetBkFilt', st)?.addEventListener('click', resetFilters);
+    bindBk(st, cachedAll, draw, updateInPlace);
+    bindMagnetic(st);
+    revealTimelineSilk(st);
   };
 
   const updateInPlace = () => {
@@ -987,11 +1682,7 @@ async function booking(el, mySeq = routeSeq, signal) {
     const st = $('#bkListStage', el);
     if (!st) return;
     st.innerHTML = buildListStage(cachedAll);
-    $('#resetBkFilt', st)?.addEventListener('click', () => {
-      bkStatus = ''; bkQuick = 'all'; bkSearch = ''; bkMinGuests = 1;
-      paintBooking(cachedAll, true);
-    });
-    bindBk(st, cachedAll, draw, updateInPlace);
+    wireListAndFilter();
   };
 
   const paintBooking = (all, force = false) => {
@@ -1003,7 +1694,7 @@ async function booking(el, mySeq = routeSeq, signal) {
     el.innerHTML = `
       <div class="page-head-tet">
         <div>
-          <h1 class="page-h1">${revealWords('Booking')}</h1>
+          <h1 class="page-h1" aria-label="Booking">${revealChars('Booking')}</h1>
           <div id="bkReadout" class="text-xs ink-muted tabular-nums" style="margin-top:4px">${revealLine(`<strong class="text-gold">${list.length} lượt</strong> · ${live_.reduce((s, b) => s + b.guests, 0)} khách`)}</div>
         </div>
         <div class="pill-track" data-pill-group="bkRange">
@@ -1011,9 +1702,9 @@ async function booking(el, mySeq = routeSeq, signal) {
         </div>
       </div>
 
-      ${bkRange === 'tuy' ? `<div class="panel-flat flex-row" style="padding:12px 16px;margin-bottom:14px;">
-        <div class="flex-row"><label for="bkF1" style="margin:0">Từ ngày</label><input type="date" id="bkF1" value="${curFrom}" style="width:auto"></div>
-        <div class="flex-row"><label for="bkF2" style="margin:0">Đến ngày</label><input type="date" id="bkF2" value="${curTo}" style="width:auto"></div>
+      ${bkRange === 'tuy' ? `<div class="panel-flat flex-row bk-date-bar">
+        <div class="flex-row"><label for="bkF1" style="margin:0">Từ ngày</label>${dateWrapHtml(`<input type="date" id="bkF1" value="${curFrom}">`, true)}</div>
+        <div class="flex-row"><label for="bkF2" style="margin:0">Đến ngày</label>${dateWrapHtml(`<input type="date" id="bkF2" value="${curTo}">`, true)}</div>
       </div>` : ''}
 
       <div class="panel-flat toolbar-tet stagger-item" style="flex-direction:column;align-items:stretch;gap:12px;">
@@ -1022,15 +1713,16 @@ async function booking(el, mySeq = routeSeq, signal) {
           ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
           <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
-        <div class="flex-row" style="padding-top:10px;border-top:1px solid var(--line);gap:14px;">
+        <div class="bk-slider-row">
           <span class="text-xs fw-bold ink-muted" style="white-space:nowrap">Khách tối thiểu:</span>
-          <div class="keng-slider-wrap" style="flex:1;max-width:300px;--pct:${Math.round(((bkMinGuests - 1) / 14) * 100)}%;">
+          <div class="keng-slider-wrap" style="--pct:${Math.round(((bkMinGuests - 1) / 14) * 100)}%;">
             <span id="bkMinBubble" class="slider-bubble">${bkMinGuests <= 1 ? 'Tất cả' : `≥ ${bkMinGuests} khách`}</span>
             <input id="bkMinSlider" type="range" min="1" max="15" step="1" value="${bkMinGuests}" class="keng-slider" aria-label="Khách tối thiểu">
           </div>
         </div>
       </div>
 
+      <div id="bkActiveFilterWrap"></div>
       <div id="bkListStage">${buildListStage(all)}</div>`;
 
     $$('[data-r]', el).forEach(x => x.onclick = () => {
@@ -1043,12 +1735,12 @@ async function booking(el, mySeq = routeSeq, signal) {
     });
     $('#bkF1', el)?.addEventListener('change', e => { bkFrom = e.target.value; draw(); });
     $('#bkF2', el)?.addEventListener('change', e => { bkTo = e.target.value; draw(); });
-    bindCustomDropdown(el, 'bkStatus', val => { bkStatus = val; withFlip('.bk-card', updateInPlace, el); });
+    bindCustomDropdown(el, 'bkStatus', val => { bkStatus = val; withFlip('.bk-timeline-row', updateInPlace, el); });
     $$('[data-q]', el).forEach(x => x.onclick = () => {
       bkQuick = x.dataset.q;
       $$('[data-q]', el).forEach(b => { const on = b.dataset.q === bkQuick; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
       syncAllSlidingPills(el);
-      withFlip('.bk-card', updateInPlace, el);
+      withFlip('.bk-timeline-row', updateInPlace, el);
     });
     $('#bkSearchInput', el).oninput = e => { bkSearch = e.target.value; updateInPlace(); };
     const sl = $('#bkMinSlider', el), bb = $('#bkMinBubble', el);
@@ -1060,89 +1752,97 @@ async function booking(el, mySeq = routeSeq, signal) {
       bb.textContent = bkMinGuests <= 1 ? 'Tất cả' : `≥ ${bkMinGuests} khách`;
       updateInPlace();
     };
-    $('#resetBkFilt', el)?.addEventListener('click', () => {
-      bkStatus = ''; bkQuick = 'all'; bkSearch = ''; bkMinGuests = 1;
-      paintBooking(cachedAll, true);
-    });
-    bindBk($('#bkListStage', el), cachedAll, draw, updateInPlace);
+    wireListAndFilter();
     animateView(el, { quiet: !firstPaint, routeId: 'booking' });
     firstPaint = false;
   };
   draw = async () => {
     const [from, to] = bkDates(); curFrom = from; curTo = to;
-    await swrGet(`/api/bookings?from=${from}&to=${to}`, { freshMs: 0, signal, onData: all => { if (mySeq === routeSeq) paintBooking(all); } });
+    try {
+      await swrGet(`/api/bookings?from=${from}&to=${to}`, { freshMs: 0, signal, onData: all => { if (mySeq === routeSeq) paintBooking(all); } });
+    } catch (e) { if (e?.name !== 'AbortError') throw e; }
   };
+  activeRedraw = draw;
   await draw();
   if (mySeq === routeSeq) live(draw, mySeq);
 }
 
-// ---------- Booking Modal (Loading Bar + Jade Success Seal + Deposit Slider + Chips Flash) ----------
+// ---------- Booking Modal (Fixed Header/Footer + Loading Bar + Jade Success Seal + Deposit Slider + Chips Flash) ----------
 function form(b, redraw) {
   const meta = parseBookingMeta(b?.note || '');
-  const sel = localStorage.getItem('nv-branch'), need = !me.user.branch_id, def = b?.branch_id ?? (sel && sel !== 'all' ? Number(sel) : '');
+  const sel = localStorage.getItem('nv-branch'), need = !me.user.branch_id;
+  const def = b?.branch_id ?? (sel && sel !== 'all' ? Number(sel) : (me.branches[0]?.id ?? ''));
+  const initGuests = b?.guests || 4;
   const depInit = meta.depositAmount || 500000;
   const depPctInit = Math.round((Math.min(5000000, depInit) / 5000000) * 100);
-  const d = modal(`<div class="modal-loading-bar" aria-hidden="true"></div>
+  const depChips = [
+    ['Giữ bàn', 'Cọc giữ bàn'],
+    ['Cọc món', 'Cọc món đặt trước'],
+    ['Cọc decor', 'Cọc decor'],
+    ['Bàn + Decor', 'Cọc bàn + Decor'],
+  ];
+  const d = openTetDialog(`<div class="modal-loading-bar" aria-hidden="true"></div>
     <div class="form-success-overlay" aria-hidden="true"><div class="success-seal-ring">${CHECK_SVG()}</div><div class="font-editorial text-gold" style="font-size:20px;font-weight:700">${b ? 'Đã cập nhật booking' : 'Đã giữ bàn thành công'}</div></div>
     <div class="sheet-handle" aria-hidden="true"></div>
     ${dlgHeadHtml(b ? 'Sửa booking' : 'Thêm booking')}
-    <form id="f" class="stack-3" novalidate>
-      ${need ? `<div><label for="br">Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : `<div class="text-xs ink-muted">${esc(me.branches[0]?.name || '')}</div>`}
-      <div class="form-2col">
-        <div><label for="dt">Ngày</label><input type="date" id="dt" value="${b?.date || today()}" required></div>
-        <div><label for="tm">Giờ</label><input type="time" id="tm" value="${b?.time || '19:00'}" required></div>
-      </div>
-      <div><label for="nm">Tên khách</label><input id="nm" value="${esc(b?.name || '')}" maxlength="80" required></div>
-      <div class="form-2col">
-        <div><label for="ph">Số điện thoại</label><input id="ph" inputmode="tel" value="${esc(b?.phone || '')}" maxlength="50" placeholder="09xx xxx xxx"></div>
-        <div><label for="gs">Số khách</label><input id="gs" type="number" min="1" max="500" value="${b?.guests || 2}" required></div>
-      </div>
-      <div class="dlg-switch-box">
-        <div class="text-xs ink-muted fw-bold">Số khách</div>
-        <div class="keng-slider-wrap" style="--pct:${Math.round((((Math.min(40, b?.guests || 2)) - 1) / 39) * 100)}%">
-          <span id="gsBubble" class="slider-bubble">${b?.guests || 2} khách</span>
-          <input id="gsSlider" type="range" min="1" max="40" step="1" value="${Math.min(40, b?.guests || 2)}" class="keng-slider" aria-label="Số khách">
+    <form id="f" class="dlg-form-shell" novalidate>
+      <div class="dlg-scroll-body stack-3">
+        ${need ? `<div><label for="br">Chi nhánh<span class="req-star">*</span></label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : `<div class="text-xs ink-muted">${esc(me.branches[0]?.name || '')}</div>`}
+        <div class="form-2col">
+          <div><label for="dt">Ngày<span class="req-star">*</span></label><div class="dlg-picker-wrap"><input type="date" id="dt" value="${b?.date || today()}" required><span class="dlg-picker-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg></span></div></div>
+          <div><label for="tm">Giờ<span class="req-star">*</span></label><div class="dlg-picker-wrap"><input type="time" id="tm" value="${b?.time || '19:00'}" required><span class="dlg-picker-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span></div></div>
         </div>
-      </div>
-      <div class="dlg-switch-box">
-        <div class="dlg-switch-head">
-          <strong class="text-xs ink-main">Có decor bàn tiệc</strong>
-          <button type="button" id="decTog" role="switch" aria-checked="${meta.hasDecor}" class="toggle-track"><span class="toggle-knob"></span></button>
+        <div><label for="nm">Tên khách<span class="req-star">*</span></label><input id="nm" value="${esc(b?.name || '')}" maxlength="80" placeholder="VD: Chị Nguyễn Thảo Vy" required></div>
+        <div class="form-2col">
+          <div><label for="ph">Số điện thoại</label><input id="ph" inputmode="tel" value="${esc(b?.phone || '')}" maxlength="50" placeholder="09xx xxx xxx"></div>
+          <div><label for="gs">Số khách<span class="req-star">*</span></label><input id="gs" type="number" min="1" max="500" value="${initGuests}" required></div>
         </div>
-        <div id="decAcc" class="accordion-body ${meta.hasDecor ? 'is-open' : ''}">
-          <div class="accordion-inner"><div style="padding-top:10px"><label for="decNote">Chi tiết decor</label><input id="decNote" value="${esc(meta.decorNote)}" placeholder="Sinh nhật, bóng bay..."></div></div>
+        <div class="dlg-switch-box dlg-slider-box">
+          <div class="dlg-box-label">${ic('users')}<span>Chọn nhanh số khách</span></div>
+          <div class="keng-slider-wrap" style="--pct:${Math.round((((Math.min(40, initGuests)) - 1) / 39) * 100)}%">
+            <span id="gsBubble" class="slider-bubble">${initGuests} khách</span>
+            <input id="gsSlider" type="range" min="1" max="40" step="1" value="${Math.min(40, initGuests)}" class="keng-slider" aria-label="Số khách">
+          </div>
         </div>
-      </div>
-      <div class="dlg-switch-box">
-        <div class="dlg-switch-head">
-          <strong class="text-xs ink-main">Khách có đặt cọc</strong>
-          <button type="button" id="depTog" role="switch" aria-checked="${meta.hasDeposit}" class="toggle-track"><span class="toggle-knob"></span></button>
+        <div class="dlg-switch-box ${meta.hasDecor ? 'is-on' : ''}" id="decBox">
+          <div class="dlg-switch-head">
+            <span class="dlg-switch-title"><span class="dlg-sw-ico is-gold">${MAI_ICON()}</span><strong class="text-xs ink-main">Có decor bàn tiệc</strong></span>
+            <button type="button" id="decTog" role="switch" aria-checked="${meta.hasDecor}" class="toggle-track"><span class="toggle-knob"></span></button>
+          </div>
+          <div id="decAcc" class="accordion-body ${meta.hasDecor ? 'is-open' : ''}">
+            <div class="accordion-inner"><div style="padding-top:10px"><label for="decNote">Chi tiết decor</label><input id="decNote" value="${esc(meta.decorNote)}" placeholder="Sinh nhật, bóng bay..."></div></div>
+          </div>
         </div>
-        <div id="depAcc" class="accordion-body ${meta.hasDeposit ? 'is-open' : ''}">
-          <div class="accordion-inner"><div class="stack-3" style="padding-top:10px">
-            <div><label for="depAmt">Số tiền cọc (₫)</label><input id="depAmt" type="number" min="0" step="50000" value="${depInit}">
-              <div class="keng-slider-wrap" style="--pct:${depPctInit}%">
-                <span id="depBubble" class="slider-bubble">${depInit ? fmtShortVnd(depInit) : '0₫'}</span>
-                <input id="depSlider" type="range" min="0" max="5000000" step="100000" value="${Math.min(5000000, depInit)}" class="keng-slider" aria-label="Số tiền cọc">
+        <div class="dlg-switch-box ${meta.hasDeposit ? 'is-on is-on-jade' : ''}" id="depBox">
+          <div class="dlg-switch-head">
+            <span class="dlg-switch-title"><span class="dlg-sw-ico is-jade">${LIXI_ICON()}</span><strong class="text-xs ink-main">Khách có đặt cọc</strong></span>
+            <button type="button" id="depTog" role="switch" aria-checked="${meta.hasDeposit}" class="toggle-track"><span class="toggle-knob"></span></button>
+          </div>
+          <div id="depAcc" class="accordion-body ${meta.hasDeposit ? 'is-open' : ''}">
+            <div class="accordion-inner"><div class="stack-3" style="padding-top:10px">
+              <div>
+                <div class="dep-amt-row"><label for="depAmt" style="margin:0">Số tiền cọc (₫)</label><input id="depAmt" type="number" min="0" step="50000" value="${depInit}"></div>
+                <div class="keng-slider-wrap" style="--pct:${depPctInit}%">
+                  <span id="depBubble" class="slider-bubble">${depInit ? fmtShortVnd(depInit) : '0₫'}</span>
+                  <input id="depSlider" type="range" min="0" max="5000000" step="100000" value="${Math.min(5000000, depInit)}" class="keng-slider" aria-label="Số tiền cọc">
+                </div>
               </div>
-            </div>
-            <div><label for="depItem">Cọc cái gì?</label><input id="depItem" value="${esc(meta.depositItem)}" placeholder="Cọc bàn, món, decor...">
-              <div class="deposit-chips">
-                ${['Cọc giữ bàn', 'Cọc món', 'Cọc decor', 'Bàn + Decor'].map(c => `<button type="button" data-depchip="${c}" class="sm btn-secondary">${c}</button>`).join('')}
+              <div><label for="depItem">Cọc cái gì?<span class="req-star">*</span></label><input id="depItem" value="${esc(meta.depositItem)}" placeholder="Cọc bàn, món, decor...">
+                <div class="deposit-chips">
+                  ${depChips.map(([lbl, val]) => `<button type="button" data-depchip="${esc(val)}" class="sm btn-secondary ${meta.depositItem === val ? 'chip-active-gold' : ''}">${esc(lbl)}</button>`).join('')}
+                </div>
               </div>
-            </div>
-          </div></div>
+            </div></div>
+          </div>
         </div>
+        <div><label for="nt">Ghi chú</label><textarea id="nt" rows="2" maxlength="300" placeholder="Ghi chú thêm...">${esc(meta.note)}</textarea></div>
       </div>
-      <div><label for="nt">Ghi chú</label><input id="nt" value="${esc(meta.note)}" maxlength="300" placeholder="Ghi chú thêm..."></div>
-      <div class="row sticky-row">
+      <div class="dlg-foot-row">
         ${b && canBkCrud() ? '<button type="button" class="danger" id="del" style="margin-right:auto">Xóa</button>' : ''}
-        <button type="button" class="btn-secondary" data-close>Hủy</button>
-        <button class="primary" data-magnetic id="bkSaveBtn"><span class="mag-inner">Lưu</span></button>
+        <button type="button" class="btn-secondary dlg-cancel-btn" data-close>Hủy</button>
+        <button class="primary dlg-save-btn" data-magnetic id="bkSaveBtn"><span class="mag-inner">${MAI_ICON()}<span>${b ? 'Cập nhật' : 'Lưu'}</span></span></button>
       </div>
-    </form>`, 'dlg-sm dlg-bk');
-  bindModalSheetDrag(d);
-  bindMagnetic(d);
+    </form>`, 'dlg-sm dlg-bk dlg-flex');
 
   let hasDecor = meta.hasDecor, hasDeposit = meta.hasDeposit;
   const gs = $('#gs', d), sl = $('#gsSlider', d), bb = $('#gsBubble', d);
@@ -1169,8 +1869,27 @@ function form(b, redraw) {
   ds.oninput = () => { da.value = ds.value; syncDep(ds.value); };
   da.oninput = () => syncDep(da.value);
 
-  $('#decTog', d).onclick = e => { hasDecor = !hasDecor; e.currentTarget.setAttribute('aria-checked', String(hasDecor)); $('#decAcc', d).classList.toggle('is-open', hasDecor); };
-  $('#depTog', d).onclick = e => { hasDeposit = !hasDeposit; e.currentTarget.setAttribute('aria-checked', String(hasDeposit)); $('#depAcc', d).classList.toggle('is-open', hasDeposit); };
+  $('#decTog', d).onclick = e => {
+    hasDecor = !hasDecor;
+    e.currentTarget.setAttribute('aria-checked', String(hasDecor));
+    $('#decAcc', d).classList.toggle('is-open', hasDecor);
+    const bx = $('#decBox', d);
+    bx?.classList.toggle('is-on', hasDecor);
+    if (hasDecor) setTimeout(() => bx?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 140);
+  };
+  $('#depTog', d).onclick = e => {
+    hasDeposit = !hasDeposit;
+    e.currentTarget.setAttribute('aria-checked', String(hasDeposit));
+    $('#depAcc', d).classList.toggle('is-open', hasDeposit);
+    const bx = $('#depBox', d);
+    bx?.classList.toggle('is-on', hasDeposit);
+    bx?.classList.toggle('is-on-jade', hasDeposit);
+    if (hasDeposit) setTimeout(() => bx?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 140);
+  };
+  $$('.dlg-switch-head', d).forEach(hd => hd.addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    hd.querySelector('[role="switch"]')?.click();
+  }));
   $$('[data-depchip]', d).forEach(btn => btn.onclick = () => {
     const inp = $('#depItem', d);
     inp.value = btn.dataset.depchip;
@@ -1191,7 +1910,8 @@ function form(b, redraw) {
       shakeField(depEl); toast('Vui lòng ghi rõ khách cọc cái gì', true); return;
     }
     const saveBtn = $('#bkSaveBtn', d), origTxt = saveBtn.innerHTML;
-    saveBtn.innerHTML = `<span class="keng-spinner"></span><span>Đang lưu...</span>`;
+    saveBtn.style.minWidth = saveBtn.offsetWidth + 'px';
+    saveBtn.innerHTML = `<span class="keng-spinner"></span><span>${b ? 'Đang cập nhật...' : 'Đang giữ bàn...'}</span>`;
     d.classList.add('is-submitting');
     const packedNote = encodeBookingMeta({
       note: $('#nt', d).value,
@@ -1204,26 +1924,33 @@ function form(b, redraw) {
         name: nmEl.value.trim(), phone: $('#ph', d).value, guests: Number(gs.value), note: packedNote,
       });
       d.classList.remove('is-submitting');
+      saveBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px">${ic('check')}<span>Hoàn tất</span></span>`;
       $('.form-success-overlay', d)?.classList.add('is-visible');
       SoundFX.spark();
       if (!b) {
         FW.rocket(window.innerWidth * 0.42, window.innerHeight * 0.24);
         setTimeout(() => FW.rocket(window.innerWidth * 0.62, window.innerHeight * 0.28), 140);
       }
-      await new Promise(r => setTimeout(r, 520));
-      d.close();
+      await new Promise(r => setTimeout(r, 740));
+      d.closeSmooth();
       toast(b ? 'Đã cập nhật booking' : `Đã giữ bàn cho ${nmEl.value.trim()}`);
       await redraw();
       const savedId = b?.id || res?.id;
       if (savedId) highlightSavedRow(`[data-bk-id="${savedId}"]`);
     } catch (err) {
       d.classList.remove('is-submitting');
+      saveBtn.style.minWidth = '';
       saveBtn.innerHTML = origTxt;
       throw err;
     }
   });
   $('#del', d)?.addEventListener('click', safe(async () => {
-    if (await confirmBox('Xóa booking này?')) { await post(`/api/bookings/${b.id}/delete`); d.close(); toast('Đã xóa'); redraw(); }
+    if (await tetConfirm({ title: 'Xóa booking', message: `Bạn có chắc muốn xóa vĩnh viễn booking của ${b.name} (${b.time})?`, confirmLabel: 'Xóa booking', danger: true })) {
+      await post(`/api/bookings/${b.id}/delete`);
+      d.closeSmooth();
+      toast('Đã xóa booking');
+      redraw();
+    }
   }));
 }
 
@@ -1239,10 +1966,10 @@ async function feedback(el, mySeq = routeSeq, signal) {
       const n = k => d.list.filter(r => r.kind === k).length, open = d.list.filter(r => r.kind === 'Chê' && !r.solution).length;
       stage.innerHTML = `${notice([d.error].filter(Boolean))}
         <div class="fb-kpis">
-          <div class="panel-flat stats-kpi-card"><div class="overline-label">Khen</div><div data-count="${n('Khen')}" data-kind="num" class="stats-kpi-val text-jade">${n('Khen')}</div></div>
-          <div class="panel-flat stats-kpi-card ${open ? 'signal-coral gold-beam-border gold-beam-coral' : ''}">${open ? '<span class="gold-beam-track" aria-hidden="true"></span>' : ''}<div class="overline-label" style="${open ? 'color:var(--coral-hi)' : ''}">Chê</div><div data-count="${n('Chê')}" data-kind="num" class="stats-kpi-val text-coral">${n('Chê')}</div><div class="text-xs ink-muted" style="margin-top:4px">${open ? `${open} chưa xử lý` : 'Đã xử lý'}</div></div>
-          <div class="panel-flat stats-kpi-card"><div class="overline-label">Đóng góp</div><div data-count="${n('Đóng góp')}" data-kind="num" class="stats-kpi-val text-gold">${n('Đóng góp')}</div></div>
-          <div class="panel-flat stats-kpi-card"><div class="overline-label">Đã cảm ơn</div><div class="stats-kpi-val">${d.list.filter(r => r.thanked).length} / ${d.list.length}</div></div>
+          <div data-tilt-3d class="panel-flat card-interactive stats-kpi-card"><div class="overline-label">Khen</div><div data-count="${n('Khen')}" data-kind="num" class="stats-kpi-val text-jade">${n('Khen')}</div></div>
+          <div data-tilt-3d class="panel-flat card-interactive stats-kpi-card ${open ? 'signal-coral gold-beam-border gold-beam-coral' : ''}">${open ? '<span class="gold-beam-track" aria-hidden="true"></span>' : ''}<div class="overline-label" style="${open ? 'color:var(--coral-hi)' : ''}">Chê</div><div data-count="${n('Chê')}" data-kind="num" class="stats-kpi-val text-coral">${n('Chê')}</div><div class="text-xs ink-muted" style="margin-top:4px">${open ? `${open} chưa xử lý` : 'Đã xử lý'}</div></div>
+          <div data-tilt-3d class="panel-flat card-interactive stats-kpi-card"><div class="overline-label">Đóng góp</div><div data-count="${n('Đóng góp')}" data-kind="num" class="stats-kpi-val text-gold">${n('Đóng góp')}</div></div>
+          <div data-tilt-3d class="panel-flat card-interactive stats-kpi-card"><div class="overline-label">Đã cảm ơn</div><div class="stats-kpi-val">${d.list.filter(r => r.thanked).length} / ${d.list.length}</div></div>
         </div>
         <div class="pill-track mb-4" data-pill-group="fbKind">${[['', 'Tất cả'], ['Khen', 'Khen'], ['Chê', 'Chê'], ['Đóng góp', 'Đóng góp']].map(([k, l]) => `<button type="button" data-fk="${k}" data-pill-active="${fbKind === k}" class="pill-btn ${fbKind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div id="fbNvRows" class="stack-3"></div>`;
@@ -1316,6 +2043,8 @@ async function feedback(el, mySeq = routeSeq, signal) {
             nextBtn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
             setTimeout(() => { if (nextBtn.isConnected) nextBtn.innerHTML = `${ic('undo')} Tải lại từ Sheet`; }, 1400);
           }
+          const r = nextBtn ? nextBtn.getBoundingClientRect() : btn.getBoundingClientRect();
+          FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
           SoundFX.spark();
           toast('Đã đồng bộ khảo sát mới nhất');
         } catch {
@@ -1344,7 +2073,7 @@ async function feedback(el, mySeq = routeSeq, signal) {
   rb = rangeBar(() => feedback(el, mySeq, signal), el);
   el.innerHTML = `
     <div class="page-head-tet">
-      <h1 class="page-h1">${revealWords('Feedback khách')}</h1>
+      <h1 class="page-h1" aria-label="Feedback khách">${revealChars('Feedback khách')}</h1>
       ${rb.html}
     </div>
     <div class="pill-track mb-4" data-pill-group="fbTab">
@@ -1371,17 +2100,15 @@ const pickedBranch = () => me.user.branch_id || Number(localStorage.getItem('nv-
 const branchField = def => me.user.branch_id ? '' : `<div><label for="br">Chi nhánh</label><select id="br" required><option value="">— Chọn chi nhánh —</option>${me.branches.map(x => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`;
 function statForm(s, d0, done) {
   const opts = (list, cur) => `<option value="">Chưa chọn</option>${list.map(x => `<option ${cur === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}`, v = x => x ?? '';
-  const d = modal(`<div class="modal-loading-bar" aria-hidden="true"></div>
+  const d = openTetDialog(`<div class="modal-loading-bar" aria-hidden="true"></div>
     <div class="form-success-overlay" aria-hidden="true"><div class="success-seal-ring">${CHECK_SVG()}</div><div class="font-editorial text-gold" style="font-size:20px;font-weight:700">Đã lưu số liệu ngày</div></div>
     <div class="sheet-handle" aria-hidden="true"></div>
-    ${dlgHeadHtml('Thống kê khách ngày')}<form id="f" class="stack-3" novalidate>${branchField(s.branch_id || pickedBranch())}
-    <div><label for="d">Ngày</label><input id="d" type="date" max="${today()}" value="${s.date}" required></div>
-    <div><label for="rv">Doanh thu (₫)</label><input id="rv" inputmode="numeric" value="${v(s.revenue)}" placeholder="11729150" required></div>
+    ${dlgHeadHtml('Thống kê khách ngày')}<form id="f" class="dlg-form-shell" novalidate><div class="dlg-scroll-body stack-3">${branchField(s.branch_id || pickedBranch())}
+    <div><label for="d">Ngày<span class="req-star">*</span></label>${dateWrapHtml(`<input id="d" type="date" max="${today()}" value="${s.date}" required>`)}</div>
+    <div><label for="rv">Doanh thu (₫)<span class="req-star">*</span></label><input id="rv" inputmode="numeric" value="${v(s.revenue)}" placeholder="11729150" required></div>
     <div class="form-2col"><div><label for="tb">Số lượt bàn</label><input id="tb" inputmode="numeric" value="${v(s.tables)}"></div><div><label for="gu">Số lượng khách</label><input id="gu" inputmode="numeric" value="${v(s.guests)}"></div></div>
-    <div class="form-2col"><div><label for="ge">Tỉ lệ nam/nữ</label><select id="ge">${opts(d0.gender, s.gender)}</select></div><div><label for="cr">Phần đông khách</label><select id="cr">${opts(d0.crowd, s.crowd)}</select></div></div>
-    <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="statSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm');
-  bindModalSheetDrag(d);
-  bindMagnetic(d);
+    <div class="form-2col"><div><label for="ge">Tỉ lệ nam/nữ</label><select id="ge">${opts(d0.gender, s.gender)}</select></div><div><label for="cr">Phần đông khách</label><select id="cr">${opts(d0.crowd, s.crowd)}</select></div></div></div>
+    <div class="dlg-foot-row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="statSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm dlg-flex');
   $('#f', d).onsubmit = safe(async e => {
     e.preventDefault();
     const dtEl = $('#d', d), rvEl = $('#rv', d), saveBtn = $('#statSaveBtn', d), origTxt = saveBtn.innerHTML;
@@ -1395,7 +2122,7 @@ function statForm(s, d0, done) {
       $('.form-success-overlay', d)?.classList.add('is-visible');
       SoundFX.spark();
       await new Promise(r => setTimeout(r, 480));
-      d.close(); toast('Đã lưu'); done();
+      d.closeSmooth(); toast('Đã lưu'); done();
     } catch (err) { d.classList.remove('is-submitting'); saveBtn.innerHTML = origTxt; throw err; }
   });
 }
@@ -1409,13 +2136,25 @@ const loadXlsx = () => window.XLSX ? Promise.resolve() : new Promise((ok, fail) 
 function statImport(done) {
   const bid = pickedBranch(); if (!bid) return toast('Chọn một chi nhánh ở đầu trang trước khi nhập', true);
   const name = me.branches.find(b => b.id === bid)?.name || '';
-  const d = modal(`<div class="sheet-handle" aria-hidden="true"></div><h2>Nhập từ Excel · ${esc(name)}</h2><div class="stack-3">
-    <input type="file" id="fl" accept=".xlsx,.xls,.csv">
-    <div id="shw" hidden><label for="sh">Sheet</label><select id="sh"></select></div>
-    <div id="prev"></div>
-    <button type="button" class="btn-secondary" data-close style="width:100%">Đóng</button></div>`, 'dlg-sm');
+  const d = openTetDialog(`<div class="sheet-handle" aria-hidden="true"></div>
+    ${dlgHeadHtml('Nhập từ Excel · ' + name)}
+    <div class="dlg-scroll-body stack-3">
+      <label class="tet-file-drop" for="fl">
+        <span class="tet-file-ico">${ic('upload')}</span>
+        <span class="tet-file-meta">
+          <span class="tet-file-title">Chọn tệp Excel (.xlsx, .xls, .csv)</span>
+          <span class="tet-file-name" id="flName">Chưa chọn tệp nào</span>
+        </span>
+        <input type="file" id="fl" accept=".xlsx,.xls,.csv">
+      </label>
+      <div id="shw" hidden><label for="sh">Sheet</label><select id="sh"></select></div>
+      <div id="prev"></div>
+    </div>
+    <div class="dlg-foot-row"><button type="button" class="btn-secondary dlg-cancel-btn" data-close>Đóng</button></div>`, 'dlg-sm dlg-flex');
   $('#fl', d).onchange = safe(async e => {
-    const f = e.target.files[0]; if (!f) return; await loadXlsx(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), sel = $('#sh', d), prev = $('#prev', d);
+    const f = e.target.files[0]; if (!f) return;
+    const nmEl = $('#flName', d); if (nmEl) { nmEl.textContent = f.name; nmEl.style.color = 'var(--gold-hi)'; }
+    await loadXlsx(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), sel = $('#sh', d), prev = $('#prev', d);
     sel.innerHTML = wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join(''); $('#shw', d).hidden = wb.SheetNames.length < 2;
     const show = () => {
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sel.value], { header: 1, raw: false, defval: '' }).map(r => ({ date: toIso(r[0]), revenue: r[1], tables: r[2], guests: r[3], gender: r[4], crowd: r[5] })).filter(r => r.date && String(r.revenue).replace(/\D/g, ''));
@@ -1423,7 +2162,7 @@ function statImport(done) {
       $('#go', prev)?.addEventListener('click', safe(async () => {
         const tot = { imported: 0, updated: 0, invalid: 0 };
         for (let i = 0; i < rows.length; i += 200) { const r = await post('/api/stats/import', { branch_id: bid, rows: rows.slice(i, i + 200) }); for (const k in tot) tot[k] += r[k]; }
-        d.close(); toast(`Đã nhập ${tot.imported} mới, cập nhật ${tot.updated}`); done();
+        d.closeSmooth(); toast(`Đã nhập ${tot.imported} mới, cập nhật ${tot.updated}`); done();
       }));
     };
     sel.onchange = show; show();
@@ -1439,7 +2178,7 @@ async function thongKe(el) {
   const money = v => v == null ? '—' : vnd(v), rowKey = r => `${r.branch_id}|${r.date}`;
   el.innerHTML = `
     <div class="page-head-tet">
-      <div><h1 class="page-h1">${revealWords('Thống kê khách')}</h1><div style="margin-top:8px">${rb.html}</div></div>
+      <div><h1 class="page-h1" aria-label="Thống kê khách">${revealChars('Thống kê khách')}</h1><div style="margin-top:8px">${rb.html}</div></div>
       <div class="flex-row">
         <button class="sm btn-secondary" id="xl">${ic('upload')} Xuất Excel</button>
         ${me.user.role === 'quanly' ? `<button class="sm btn-secondary" id="imp">${ic('upload')} Nhập từ Excel</button>` : ''}
@@ -1447,10 +2186,10 @@ async function thongKe(el) {
       </div>
     </div>
     <div class="stats-kpis">
-      <div class="stagger-item panel-flat stats-kpi-card stats-kpi-wide"><div class="overline-label">Doanh thu</div><div data-count="${t.revenue || 0}" data-kind="vnd" class="stats-kpi-val stat-gold-num">${vnd(t.revenue)}</div></div>
-      <div class="stagger-item panel-flat stats-kpi-card"><div class="overline-label">Số khách</div><div data-count="${t.guests || 0}" data-kind="num" class="stats-kpi-val">${num(t.guests)}</div></div>
-      <div class="stagger-item panel-flat stats-kpi-card"><div class="overline-label">Lượt bàn</div><div data-count="${t.tables || 0}" data-kind="num" class="stats-kpi-val">${num(t.tables)}</div><div class="text-xs ink-dim tabular-nums" style="margin-top:4px">${div(t.guests, t.tables, 1) ? f1(div(t.guests, t.tables, 1)) + ' khách/bàn' : ''}</div></div>
-      <div class="stagger-item panel-flat stats-kpi-card stats-kpi-wide"><div class="overline-label">Doanh thu / khách</div><div data-count="${t.per_guest_rev || 0}" data-kind="vnd" class="stats-kpi-val text-gold">${t.per_guest_rev ? vnd(t.per_guest_rev) : '—'}</div></div>
+      <div data-tilt-3d class="stagger-item card-interactive panel-flat stats-kpi-card stats-kpi-wide"><div class="overline-label">Doanh thu</div><div data-count="${t.revenue || 0}" data-kind="vnd" class="stats-kpi-val stat-gold-num">${vnd(t.revenue)}</div></div>
+      <div data-tilt-3d class="stagger-item card-interactive panel-flat stats-kpi-card"><div class="overline-label">Số khách</div><div data-count="${t.guests || 0}" data-kind="num" class="stats-kpi-val">${num(t.guests)}</div></div>
+      <div data-tilt-3d class="stagger-item card-interactive panel-flat stats-kpi-card"><div class="overline-label">Lượt bàn</div><div data-count="${t.tables || 0}" data-kind="num" class="stats-kpi-val">${num(t.tables)}</div><div class="text-xs ink-dim tabular-nums" style="margin-top:4px">${div(t.guests, t.tables, 1) ? f1(div(t.guests, t.tables, 1)) + ' khách/bàn' : ''}</div></div>
+      <div data-tilt-3d class="stagger-item card-interactive panel-flat stats-kpi-card stats-kpi-wide"><div class="overline-label">Doanh thu / khách</div><div data-count="${t.per_guest_rev || 0}" data-kind="vnd" class="stats-kpi-val text-gold">${t.per_guest_rev ? vnd(t.per_guest_rev) : '—'}</div></div>
     </div>
     <div class="form-2col mb-4">
       <div class="stagger-item panel-flat text-xs" style="padding:12px 16px"><span class="text-gold fw-bold">Phần đông khách:</span> <strong class="ink-main">${top('crowd')}</strong></div>
@@ -1460,23 +2199,37 @@ async function thongKe(el) {
       <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item" style="padding:18px"><h2 class="mb-3">Doanh thu theo ngày</h2>${barChart3D(byDay, { fmt: tr, fullFmt: vnd })}</section>
       ${d.by_branch.length > 1 ? `<section data-scroll-scrub="unfold" class="panel-flat stagger-item" style="padding:18px"><h2 class="mb-3">Theo chi nhánh</h2>
         <div class="table-wrap mb-3"><table class="br-summary-table"><thead><tr><th>Chi nhánh</th><th class="num">Doanh thu</th><th class="num">Khách</th><th class="num">DT/khách</th></tr></thead><tbody>${d.by_branch.map(b => `<tr><td title="${esc(b.name)}"><strong>${esc(b.name)}</strong></td><td class="num text-gold fw-bold">${vnd(b.revenue)}</td><td class="num">${num(b.guests)}</td><td class="num">${money(b.per_guest_rev)}</td></tr>`).join('')}</tbody></table></div>
-        <div class="branch-vignette-grid">${d.by_branch.slice(0, 2).map((b, i) => `<button type="button" data-tilt-3d data-stat-br="${b.id}" class="card-interactive" style="padding:8px;border-radius:12px;border:1px solid var(--line);cursor:pointer;text-align:left">${branchVigSvg(i, b.name, true)}<span class="text-xs text-gold fw-bold" style="display:block;margin-top:4px">Xem ${esc(b.name.replace(/^Kẻng\s+/i, ''))}</span></button>`).join('')}</div>
+        <div class="branch-vignette-grid">${d.by_branch.slice(0, 2).map((b, i) => `<button type="button" data-tilt-3d data-stat-br="${b.id}" class="card-interactive br-vig-card" style="padding:0;cursor:pointer;text-align:left">${branchVigSvg(i, b.name, true)}<div class="br-vig-body" style="padding:10px 12px"><div class="flex-between" style="width:100%;gap:6px"><strong class="br-vig-name" style="font-size:14.5px">${esc(b.name.replace(/^Kẻng\s+BBQ\s+/i, ''))}</strong><span class="br-vig-go">Xem →</span></div></div></button>`).join('')}</div>
       </section>` : ''}
     </div>
     <section class="panel-flat stagger-item" style="overflow:hidden">
-      <div style="padding:14px 16px;border-bottom:1px solid var(--line)"><h2 class="mb-0">Chi tiết theo ngày</h2></div>
+      <div class="flex-between" style="padding:14px 16px;border-bottom:1px solid var(--line)"><h2 class="mb-0">Chi tiết theo ngày</h2><span class="text-xs ink-muted tabular-nums">${d.list.length} dòng</span></div>
       <div class="table-wrap"><table><thead><tr><th>Ngày</th>${multi() ? '<th>Chi nhánh</th>' : ''}<th class="num">Doanh thu</th><th class="num">Bàn</th><th class="num">Khách</th><th>Nam/nữ</th><th>Phần đông</th><th class="num">DT/bàn</th><th class="num">DT/khách</th><th></th></tr></thead>
-        <tbody>${d.list.map(r => `<tr class="row-scroll-item"><td class="tabular-nums">${dow(r.date)} ${dmy(r.date)}</td>${multi() ? `<td>${esc(r.branch)}</td>` : ''}<td class="num text-gold fw-bold">${money(r.revenue)}</td><td class="num">${r.tables ?? '—'}</td><td class="num">${r.guests ?? '—'}</td><td>${esc(r.gender || '—')}</td><td>${esc(r.crowd || '—')}</td><td class="num">${money(div(r.revenue, r.tables))}</td><td class="num">${money(div(r.revenue, r.guests))}</td><td style="white-space:nowrap"><button class="sm btn-secondary" data-se="${rowKey(r)}">Sửa</button> <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">Chưa có số liệu.</td></tr>'}</tbody></table></div>
+        <tbody id="statDailyBody"></tbody></table></div>
+      ${d.list.length > 15 ? `<div class="dash-bk-more"><button type="button" id="toggleAllStatsBtn" class="sm btn-secondary dash-bk-more-btn">${MAI_ICON()}<span>Xem thêm ${d.list.length - 15} ngày</span>${CHEV_D()}</button></div>` : ''}
     </section>`;
   rb.bind();
   const find = k => d.list.find(r => rowKey(r) === k);
+  let statsExpanded = false;
+  const renderStatRows = () => {
+    const shown = statsExpanded ? d.list : d.list.slice(0, 15);
+    const body = $('#statDailyBody', el);
+    body.innerHTML = shown.map(r => `<tr class="row-scroll-item"><td class="tabular-nums">${dow(r.date)} ${dmy(r.date)}</td>${multi() ? `<td>${esc(r.branch)}</td>` : ''}<td class="num text-gold fw-bold">${money(r.revenue)}</td><td class="num">${r.tables ?? '—'}</td><td class="num">${r.guests ?? '—'}</td><td>${esc(r.gender || '—')}</td><td>${esc(r.crowd || '—')}</td><td class="num">${money(div(r.revenue, r.tables))}</td><td class="num">${money(div(r.revenue, r.guests))}</td><td style="white-space:nowrap"><button class="sm btn-secondary" data-se="${rowKey(r)}">Sửa</button> <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">Chưa có số liệu.</td></tr>';
+    $$('[data-se]', body).forEach(b => b.onclick = () => statForm(find(b.dataset.se), d, redraw));
+    $$('[data-x]', body).forEach(b => b.onclick = safe(async () => { const r = find(b.dataset.x); if (!await tetConfirm({ title: 'Xóa số liệu ngày', message: `Bạn có chắc muốn xóa số liệu ngày ${dmyFull(r.date)}?`, confirmLabel: 'Xóa số liệu', danger: true })) return; await post('/api/stats/delete', { branch_id: r.branch_id, date: r.date }); toast('Đã xóa'); redraw(); }));
+  };
+  renderStatRows();
+  $('#toggleAllStatsBtn', el)?.addEventListener('click', e => {
+    statsExpanded = !statsExpanded;
+    renderStatRows();
+    const sp = e.currentTarget.querySelector('span');
+    if (sp) sp.textContent = statsExpanded ? 'Thu gọn danh sách' : `Xem thêm ${d.list.length - 15} ngày`;
+  });
   $('#add', el).onclick = () => statForm({ date: today() }, d, redraw);
   $('#imp', el)?.addEventListener('click', () => statImport(redraw));
   $$('[data-stat-br]', el).forEach(btn => btn.onclick = () => {
     clearSwrCache(); localStorage.setItem('nv-branch', btn.dataset.statBr); syncBranchBar(); redraw();
   });
-  $$('[data-se]', el).forEach(b => b.onclick = () => statForm(find(b.dataset.se), d, redraw));
-  $$('[data-x]', el).forEach(b => b.onclick = safe(async () => { const r = find(b.dataset.x); if (!await confirmBox(`Xóa số liệu ngày ${dmyFull(r.date)}?`)) return; await post('/api/stats/delete', { branch_id: r.branch_id, date: r.date }); toast('Đã xóa'); redraw(); }));
   $('#xl', el).onclick = safe(async e => {
     const btn = e.currentTarget;
     btn.classList.add('btn-export-sweep');
@@ -1500,11 +2253,12 @@ async function caiDat(el) {
   ]);
   const prefs = getTetPrefs();
   const perf = getPerfInfo();
-  const fpsLbl = perf.fps ? `${perf.fps}fps ${perf.tier === 'cinema' ? 'Cinema' : 'Smooth-Lite'}` : 'Cinema';
+  const tierLabel = { cinema: 'Cinema 3D', balanced: 'Cân bằng', lite: 'Tối giản', minimal: 'Tối giản' }[prefs.fxLevel || perf.tier] || 'Cinema 3D';
+  const fpsLbl = perf.fps ? `${perf.fps}fps · ${tierLabel}` : tierLabel;
   const maiLbl = prefs.maiIntensity === 0 ? 'Tắt' : prefs.maiIntensity <= 30 ? `Nhẹ ${prefs.maiIntensity}%` : prefs.maiIntensity <= 70 ? `${prefs.maiIntensity}%` : `Rực rỡ ${prefs.maiIntensity}%`;
   const svOk = sv && !sv.error;
   el.innerHTML = `
-    <div class="page-head-tet"><h1 class="page-h1">${revealWords('Cài đặt')}</h1></div>
+    <div class="page-head-tet"><h1 class="page-h1" aria-label="Cài đặt">${revealChars('Cài đặt')}</h1></div>
     <section data-scroll-scrub="unfold" class="panel-flat spotlight-card stagger-item mb-4 stack-3" style="padding:20px">
       <div class="flex-between">
         <h2 class="mb-0">Khảo sát khách (Google Sheet)</h2>
@@ -1524,10 +2278,10 @@ async function caiDat(el) {
         <button type="button" id="replayBtn" class="sm btn-secondary">${SPARK_ICON()}<span>Xem lại khai màn</span></button>
       </div>
       <div class="dlg-switch-box" style="margin:0">
-        <div class="text-xs fw-bold ink-main">Hoa mai rơi</div>
+        <div class="text-xs fw-bold ink-main">Hoa mai &amp; Hoa đào rơi</div>
         <div class="keng-slider-wrap" style="--pct:${prefs.maiIntensity}%">
           <span id="maiBubble" class="slider-bubble">${maiLbl}</span>
-          <input id="maiSlider" type="range" min="0" max="100" step="10" value="${prefs.maiIntensity}" class="keng-slider" aria-label="Hoa mai rơi">
+          <input id="maiSlider" type="range" min="0" max="100" step="10" value="${prefs.maiIntensity}" class="keng-slider" aria-label="Hoa mai &amp; Hoa đào rơi">
         </div>
       </div>
       <div class="dlg-switch-box stack-3" style="margin:0">
@@ -1544,7 +2298,15 @@ async function caiDat(el) {
         </div>
       </div>
       <div class="dlg-switch-box" style="margin:0">
-        <div class="flex-row"><button type="button" id="ambTog" role="switch" aria-checked="${prefs.ambientFxEnabled}" class="toggle-track"><span class="toggle-knob"></span></button><span class="text-xs fw-bold ink-main">Hiệu ứng lễ hội mở rộng</span></div>
+        <div class="flex-between">
+          <div>
+            <div class="text-xs fw-bold ink-main">Mức độ hiệu ứng 3D &amp; Motion</div>
+            <div class="text-xs ink-dim" style="margin-top:2px">Cinema 3D bật đầy đủ Lân 3D, không gian đèn lồng 3D, vật lý Verlet &amp; morphing</div>
+          </div>
+          <div class="pill-track" data-pill-group="fxLevel">
+            ${[['cinema', 'Cinema 3D'], ['balanced', 'Cân bằng'], ['minimal', 'Tối giản']].map(([k, l]) => `<button type="button" data-fxlvl="${k}" data-pill-active="${prefs.fxLevel === k}" class="pill-btn ${prefs.fxLevel === k ? 'on' : ''}">${l}</button>`).join('')}
+          </div>
+        </div>
       </div>
     </section>`;
 
@@ -1556,6 +2318,8 @@ async function caiDat(el) {
       const meta = $('#setSvMeta', el);
       if (meta) meta.innerHTML = `Cập nhật: <strong class="ink-main">${fresh?.fetched_at ? hm(fresh.fetched_at) : '—'}</strong>`;
       btn.innerHTML = `<span class="text-jade" style="display:inline-flex;align-items:center;gap:5px">${ic('check')}Đã đồng bộ</span>`;
+      const r = btn.getBoundingClientRect();
+      FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.65);
       SoundFX.spark();
       toast('Đã tải lại dữ liệu khảo sát');
       setTimeout(() => { if (btn.isConnected) btn.innerHTML = orig; }, 1400);
@@ -1588,26 +2352,36 @@ async function caiDat(el) {
     if (next) SoundFX.gong(true);
     toast(next ? 'Đã bật âm thanh' : 'Đã tắt âm thanh');
   };
-  $('#ambTog', el).onclick = e => {
-    const next = !getTetPrefs().ambientFxEnabled; setTetPrefs({ ambientFxEnabled: next });
-    e.currentTarget.setAttribute('aria-checked', String(next));
-    toast(next ? 'Đã bật hiệu ứng mở rộng' : 'Đã tắt hiệu ứng mở rộng');
+  $$('[data-fxlvl]', el).forEach(btn => btn.onclick = () => {
+    const next = btn.dataset.fxlvl;
+    setFxLevel(next);
+    $$('[data-fxlvl]', el).forEach(b => { const on = b.dataset.fxlvl === next; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+    syncAllSlidingPills(el);
+    const lbl = { cinema: 'Cinema 3D', balanced: 'Cân bằng', minimal: 'Tối giản' }[next];
+    toast(`Đã chuyển chế độ hiệu ứng: ${lbl}`);
+  });
+  $('#testGongBtn', el).onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    SoundFX.gong(true);
+    setTimeout(() => SoundFX.firework(true), 120);
+    FW.rocket(r.left + r.width / 2, Math.max(80, r.top - 120));
+    FW.burst(r.left + r.width / 2, r.top + r.height / 2, 0.85);
   };
-  $('#testGongBtn', el).onclick = () => SoundFX.gong(true);
   $('#replayBtn', el).onclick = () => replayOpeningCurtain();
   animateView(el, { quiet: false, routeId: 'cai-dat' });
 }
 
 // ================= KHUNG TRANG, THANH CHI NHÁNH & ĐĂNG NHẬP =================
 const ITEMS = [
-  { id: 'tong-quan', label: 'Tổng quan', icon: 'chart', fn: tongQuan },
+  { id: 'tong-quan', label: 'Tổng quan', icon: 'grid', fn: tongQuan },
   { id: 'booking', label: 'Booking', icon: 'calendar', fn: booking },
-  { id: 'feedback', label: 'Feedback khách', short: 'Feedback', icon: 'bell', fn: feedback },
-  { id: 'thong-ke', label: 'Thống kê khách', short: 'Thống kê', icon: 'users', fn: thongKe },
-  { id: 'cai-dat', label: 'Cài đặt', icon: 'gear', fn: caiDat, chain: true },
+  { id: 'feedback', label: 'Feedback khách', short: 'Feedback', icon: 'chat', fn: feedback },
+  { id: 'thong-ke', label: 'Thống kê khách', short: 'Thống kê', icon: 'trend', fn: thongKe },
+  { id: 'cai-dat', label: 'Cài đặt', icon: 'cog', fn: caiDat, chain: true },
 ];
 
 let syncBranchBar = () => {};
+let activeRedraw = null;
 
 async function boot() {
   let cachedMe = null;
@@ -1651,20 +2425,30 @@ async function boot() {
 
   const items = ITEMS.filter(i => limited() ? ['booking', 'feedback', ...(me.user.role === 'lead' ? ['thong-ke'] : [])].includes(i.id) : (!i.chain || me.chain));
   const ids = new Set(items.map(i => i.id)), tabs = items.slice(0, 4), tabMid = Math.ceil(tabs.length / 2), noMore = items.length <= 4;
-  const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.short || i.label)}</span></a>`;
-  const brand = `<a class="brand" href="#/"><span class="brand-seal">K</span><span><b>KẺNG BBQ</b><small>QL Khách Hàng</small></span><span class="sidebar-seal-tip">${esc(getShiftGreeting())}</span></a>`;
+  const sideLink = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.label)}</span></a>`;
+  const tabLink = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="ic">${gi(i.icon)}</span><span class="lbl">${esc(i.short || i.label)}</span></a>`;
+  const brand = `<a class="brand" href="#/"><span class="brand-seal"><img src="/favicon.svg" alt="Kẻng BBQ" class="brand-logo-img"></span><span><b>Kẻng BBQ</b><small>QL Khách Hàng</small></span><span class="sidebar-seal-tip">${esc(getShiftGreeting())}</span></a>`;
   const meHtml = `<span class="av" aria-hidden="true">${esc(initials(me.user.name))}</span><div style="min-width:0"><b>${esc(me.user.name)}</b><small>${esc(ROLE[me.user.role] || 'Quản lý')}${me.branches.length > 1 ? ` · ${me.branches.length} chi nhánh` : ''}</small></div>`;
-  const sideOrn = `<svg class="side-ornament" viewBox="0 0 200 200" fill="none" aria-hidden="true"><circle cx="100" cy="100" r="84" stroke="#E8BE67" stroke-width="1.6"/><circle cx="100" cy="100" r="62" stroke="#E8BE67" stroke-width="1.1" stroke-dasharray="5 5"/><path d="M36 125 Q70 92 100 116 T164 102" stroke="#E8BE67" stroke-width="2.2"/></svg>`;
-  const sideLantern = `<div id="sidebarLanternWrap" class="side-lantern" aria-hidden="true"><svg width="40" height="66" viewBox="0 0 44 74" style="overflow:visible"><defs><radialGradient id="sbLG" cx="46%" cy="46%" r="54%"><stop offset="0%" stop-color="#FFF9CF"/><stop offset="40%" stop-color="#F6B948" stop-opacity="0.95"/><stop offset="78%" stop-color="#C6242E" stop-opacity="0.88"/><stop offset="100%" stop-color="#630B12" stop-opacity="0.96"/></radialGradient><radialGradient id="sbLH" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFDA78" stop-opacity="0.65"/><stop offset="100%" stop-color="#FFDA78" stop-opacity="0"/></radialGradient></defs><g id="sidebarLanternGroup" style="transform-origin:22px 0px;"><g class="lantern-swing" style="transform-origin:22px 0px;"><circle cx="22" cy="28" r="24" fill="url(#sbLH)" class="lantern-glow"/><line x1="22" y1="0" x2="22" y2="12" stroke="#E8BE67" stroke-width="1.4"/><polygon points="15,12 29,12 27,15 17,15" fill="#E8BE67"/><path d="M15 15 L29 15 L32 28 L29 41 L15 41 L12 28 Z" fill="url(#sbLG)" stroke="#FCE9B8" stroke-width="1"/><polygon points="17,41 27,41 29,44 15,44" fill="#E8BE67"/><g class="tassel-swing" style="transform-origin:22px 44px;"><line x1="22" y1="44" x2="22" y2="62" stroke="#E8BE67" stroke-width="1.4"/><line x1="20" y1="49" x2="19" y2="60" stroke="#C6242E" stroke-width="1.1"/><line x1="24" y1="49" x2="25" y2="60" stroke="#C6242E" stroke-width="1.1"/></g></g></g></svg></div>`;
-  const fabBtn = `<button type="button" class="fab-3d-add" data-add-bk aria-label="Thêm booking"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>`;
+  const sideOrn = `<svg class="side-ornament" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+    <circle cx="176" cy="148" r="68" stroke="#FDE078" stroke-opacity="0.34" stroke-width="1.2"/>
+    <circle cx="176" cy="148" r="52" stroke="#FDE078" stroke-opacity="0.24" stroke-width="0.9" stroke-dasharray="4 5"/>
+    <circle cx="176" cy="148" r="34" fill="#FDE078" opacity="0.1"/>
+    <path d="M18 198 Q78 156 140 174 T236 154" stroke="#FDE078" stroke-opacity="0.4" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M44 176 Q82 146 116 150" stroke="#FDE078" stroke-opacity="0.32" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="116" cy="150" r="4.5" fill="#FDE078" opacity="0.5"/><circle cx="76" cy="162" r="3.5" fill="#FDE078" opacity="0.42"/>
+    <circle cx="152" cy="170" r="3.2" fill="#FDE078" opacity="0.36"/>
+    <path d="M16 218 Q84 202 152 216 T238 206" stroke="#FDE078" stroke-opacity="0.24" stroke-width="1.1"/>
+  </svg>`;
+  const sideLantern = `<div id="sidebarLanternWrap" class="side-lantern" aria-hidden="true"><svg width="42" height="72" viewBox="0 0 44 74" style="overflow:visible"><defs><radialGradient id="sbLG" cx="44%" cy="38%" r="60%"><stop offset="0%" stop-color="#FFFFF2"/><stop offset="30%" stop-color="#FFE174"/><stop offset="68%" stop-color="#DF2A2E"/><stop offset="100%" stop-color="#6B0710"/></radialGradient><radialGradient id="sbLH" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFDA78" stop-opacity="0.68"/><stop offset="100%" stop-color="#FFDA78" stop-opacity="0"/></radialGradient><linearGradient id="sbCap" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#A66712"/><stop offset="50%" stop-color="#FFF5C4"/><stop offset="100%" stop-color="#8A520A"/></linearGradient></defs><g id="sidebarLanternGroup" style="transform-origin:22px 0px;"><path id="sidebarVerletCord" d="M 22 0 L 22 14" fill="none" stroke="#FDE078" stroke-width="1.5" stroke-linecap="round"/><g id="sidebarVerletLantern"><circle cx="22" cy="29" r="24" fill="url(#sbLH)" class="lantern-glow"/><rect x="15" y="13" width="14" height="3.2" rx="1.2" fill="url(#sbCap)"/><ellipse cx="22" cy="29" rx="10.5" ry="13.2" fill="url(#sbLG)" stroke="#FFF3BE" stroke-opacity="0.78" stroke-width="0.9"/><path d="M17.5 16.5c-3 7.5-3 17.5 0 25M26.5 16.5c3 7.5 3 17.5 0 25M22 16v26" fill="none" stroke="#FFF6CC" stroke-opacity="0.45" stroke-width="0.8"/><ellipse cx="18.2" cy="24" rx="2.8" ry="4.5" transform="rotate(-14 18.2 24)" fill="#FFFFFF" opacity="0.28"/><rect x="16" y="41.5" width="12" height="3" rx="1.1" fill="url(#sbCap)"/><circle cx="22" cy="46.2" r="2" fill="url(#sbCap)"/></g><path id="sidebarVerletTassel" d="M 22 44 L 22 62" fill="none" stroke="#E02D35" stroke-width="2.1" stroke-linecap="round"/></g></svg></div>`;
+  const fabBtn = `<button type="button" class="fab-3d-add" data-add-bk aria-label="Thêm booking">${ic('plus')}</button>`;
 
   document.body.className = 'has-side' + (limited() ? ' limited' : '');
   document.body.innerHTML = `
-    <aside class="side">${sideOrn}${sideLantern}<div class="side-head">${brand}<div class="side-badge">${MAI_ICON()}<span>Đêm Nướng Sum Vầy</span></div></div><div class="side-nav-wrap"><nav aria-label="Menu chính"><span id="sidebarNavRail" aria-hidden="true"></span>${items.map(link).join('')}</nav></div><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>Đổi MK</button><button class="sm" data-logout>Đăng xuất</button></div></div></aside>
+    <aside class="side">${sideOrn}${sideLantern}<div class="side-head">${brand}<div class="side-badge">${MAI_ICON()}<span>Đêm Nướng Sum Vầy</span></div></div><div class="side-nav-wrap"><nav aria-label="Điều hướng chính"><span id="sidebarNavRail" aria-hidden="true"></span>${items.map(sideLink).join('')}</nav></div><div class="me">${meHtml}<div class="btns"><button class="sm" data-pw>${ic('key')}<span>Đổi MK</span></button><button class="sm" data-logout>${ic('logout')}<span>Đăng xuất</span></button></div></div></aside>
     <header class="topbar">${brand}<div class="top-act">${noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button>` : ''}<button class="icon-btn" data-logout aria-label="Đăng xuất">${ic('logout')}</button>${!noMore ? `<button class="icon-btn" data-pw aria-label="Đổi mật khẩu">${ic('key')}</button><a class="icon-btn" href="#/cai-dat" data-gear aria-label="Cài đặt">${ic('gear')}</a>` : ''}</div></header>
     <div id="branchBar" class="branch-bar"></div>
     <main id="view" aria-live="polite"></main>
-    <nav class="tabbar" aria-label="Menu nhanh">${tabs.slice(0, tabMid).map(link).join('')}${fabBtn}${tabs.slice(tabMid).map(link).join('')}</nav>`;
+    <nav class="tabbar" aria-label="Menu nhanh">${tabs.slice(0, tabMid).map(tabLink).join('')}${fabBtn}${tabs.slice(tabMid).map(tabLink).join('')}</nav>`;
 
   initTetAtmosphere();
   bindSidebarLanternSway();
@@ -1687,7 +2471,8 @@ async function boot() {
     const pills = multi()
       ? `<div class="pill-track" data-pill-group="branch">${[{ id: 'all', name: 'Cả chuỗi' }, ...me.branches].map(b => `<button type="button" data-br-pill="${b.id}" data-pill-active="${String(b.id) === activeCur}" class="pill-btn ${String(b.id) === activeCur ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>`
       : `<span class="badge pill-decor">${esc(me.branches[0]?.name || 'Chi nhánh')}</span>`;
-    bar.innerHTML = `<div class="bb-left"><span class="bb-label">Chi nhánh</span>${pills}</div><button type="button" data-add-bk class="primary bb-add-btn" data-magnetic><span class="mag-inner">${ic('plus')}<span>Thêm booking</span></span></button>`;
+    const addBtnHtml = `<button type="button" data-add-bk class="primary bb-add-btn" data-magnetic><span class="mag-inner"><span class="bb-add-ico">${ic('plus')}</span><span>Thêm booking</span></span></button>`;
+    bar.innerHTML = `<div class="bb-left"><span class="bb-label"><span class="bb-label-med">${MAI_ICON()}</span><span>Chi nhánh</span><span class="bb-label-sep" aria-hidden="true"></span></span>${pills}</div>${addBtnHtml}`;
     syncAllSlidingPills(bar);
     bindMagnetic(bar);
     $$('[data-br-pill]', bar).forEach(btn => btn.onclick = () => {
@@ -1703,7 +2488,7 @@ async function boot() {
   document.body.onclick = safe(async e => {
     const t = e.target.closest('[data-pw],[data-logout],[data-add-bk]');
     if (!t) return;
-    if (t.hasAttribute('data-add-bk')) return form(null, () => route());
+    if (t.hasAttribute('data-add-bk')) return form(null, () => activeRedraw ? activeRedraw() : route());
     if (t.hasAttribute('data-logout')) {
       removeEventListener('hashchange', route);
       stopLive(); routeAc?.abort(); clearAllClientCache();
@@ -1718,7 +2503,7 @@ async function boot() {
 
   let routeFirst = true;
   async function route() {
-    stopLive(); cleanupViewMotion();
+    stopLive(); cleanupViewMotion(); activeRedraw = null;
     let id = location.hash.replace(/^#\/?/, '').split('?')[0];
     const home = items[0].id; if (!ids.has(id)) { if (id) return (location.hash = '#/' + home); id = home; }
     const nextIdx = items.findIndex(i => i.id === id);
@@ -1728,6 +2513,7 @@ async function boot() {
     routeAc?.abort();
     routeAc = new AbortController();
     $$('[data-id]').forEach(a => a.classList.toggle('on', a.dataset.id === id));
+    $('[data-gear]')?.classList.toggle('on', id === 'cai-dat');
     syncSidebarNavRail();
     setChapterRailVisible(id === 'tong-quan', id);
     const view = $('#view');
@@ -1745,15 +2531,13 @@ async function boot() {
 }
 
 function changePassword() {
-  const d = modal(`<div class="modal-loading-bar" aria-hidden="true"></div>
+  const d = openTetDialog(`<div class="modal-loading-bar" aria-hidden="true"></div>
     <div class="form-success-overlay" aria-hidden="true"><div class="success-seal-ring">${CHECK_SVG()}</div><div class="font-editorial text-gold" style="font-size:20px;font-weight:700">Đã cập nhật mật khẩu</div></div>
     <div class="sheet-handle" aria-hidden="true"></div>
-    ${dlgHeadHtml('Đổi mật khẩu')}<form id="f" class="stack-3" novalidate>
-    <div><label for="a">Mật khẩu hiện tại</label><input id="a" type="password" autocomplete="current-password" required></div>
-    <div><label for="b">Mật khẩu mới</label><input id="b" type="password" autocomplete="new-password" minlength="6" required></div>
-    <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="pwSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm');
-  bindModalSheetDrag(d);
-  bindMagnetic(d);
+    ${dlgHeadHtml('Đổi mật khẩu')}<form id="f" class="dlg-form-shell" novalidate><div class="dlg-scroll-body stack-3">
+    <div><label for="a">Mật khẩu hiện tại<span class="req-star">*</span></label><input id="a" type="password" autocomplete="current-password" required></div>
+    <div><label for="b">Mật khẩu mới<span class="req-star">*</span></label><input id="b" type="password" autocomplete="new-password" minlength="6" required></div></div>
+    <div class="dlg-foot-row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="pwSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm dlg-flex');
   $('#f', d).onsubmit = safe(async e => {
     e.preventDefault();
     const aEl = $('#a', d), bEl = $('#b', d), saveBtn = $('#pwSaveBtn', d), origTxt = saveBtn.innerHTML;
@@ -1767,7 +2551,7 @@ function changePassword() {
       $('.form-success-overlay', d)?.classList.add('is-visible');
       SoundFX.spark();
       await new Promise(r => setTimeout(r, 480));
-      d.close(); toast('Đã đổi mật khẩu');
+      d.closeSmooth(); toast('Đã đổi mật khẩu');
     } catch (err) { d.classList.remove('is-submitting'); saveBtn.innerHTML = origTxt; throw err; }
   });
 }
@@ -1785,16 +2569,18 @@ function renderAuth(hint) {
   <div class="login-stage" id="loginStage">
     <div class="lien-scroll-wrap"><div class="lien-scroll-rod"></div><div class="lien-scroll">XUÂN VƯỢNG · KHÁCH ĐÔNG</div><div class="lien-scroll-rod"></div><div class="lien-scroll-tassel"></div></div>
     <div class="login-envelope">
+      <div id="loginLion3D" class="login-lion-slot"></div>
       <div class="login-flap">
         <svg class="login-flap-filigree" viewBox="0 0 360 150" preserveAspectRatio="none" fill="none" aria-hidden="true">
           <circle cx="180" cy="70" r="62" stroke="#FCE9B8" stroke-width="1" stroke-dasharray="4 5"/>
           <path d="M24 24 H60 M24 24 V56 M336 24 H300 M336 24 V56" stroke="#FCE9B8" stroke-width="1.2"/>
           <path d="M18 112 Q90 88 180 128 T342 112" stroke="#FCE9B8" stroke-width="1"/>
         </svg>
-        <div class="overline-label" style="color:rgba(252,233,184,0.9);position:relative;z-index:2">Kẻng BBQ · QL Khách Hàng</div>
-        <h2 class="font-editorial" style="font-size:26px;color:#FFFDF8;margin:6px 0 4px;position:relative;z-index:2">Đêm Xuân Đón Lộc</h2>
+        <div class="font-calligraphy" style="font-size:30px;color:var(--gold-hi);line-height:1.08;position:relative;z-index:2;text-shadow:0 2px 14px rgba(0,0,0,0.45)">Kẻng BBQ</div>
+        <div class="overline-label" style="color:rgba(252,233,184,0.82);margin-top:3px;position:relative;z-index:2">QL Khách Hàng</div>
+        <h2 class="font-calligraphy" style="font-size:26px;color:#FFFDF8;margin:6px 0 4px;position:relative;z-index:2">Đêm Xuân Đón Lộc</h2>
         <div class="text-xs" style="color:rgba(252,233,184,0.78);letter-spacing:0.16em;text-transform:uppercase;position:relative;z-index:2">Bính Ngọ · 2026</div>
-        <div class="login-seal seal-3d">K</div>
+        <div class="login-seal seal-3d"><img src="/favicon.svg" alt="Kẻng BBQ" class="seal-logo-img"></div>
       </div>
       <form class="login-form" id="f" novalidate>
         <div><label for="u" style="color:var(--gold-hi)">Tài khoản</label><input id="u" autocomplete="username" required autofocus></div>
@@ -1833,4 +2619,7 @@ function renderAuth(hint) {
   });
 }
 
+window.addEventListener('unhandledrejection', e => {
+  if (e?.reason?.name === 'AbortError') e.preventDefault();
+});
 boot();
