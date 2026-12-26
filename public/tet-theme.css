@@ -2533,23 +2533,21 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 }
 .bk-phone-tag:hover { color: #FFF8DC; border-color: rgba(252, 233, 184, 0.72); background: rgba(88, 36, 14, 0.72); }
 .bk-phone-tag .i, .bk-phone-tag svg { width: 13px; height: 13px; }
-.bk-note-peek {
-  display: inline-flex; align-items: center; gap: 5px; max-width: 240px;
-  padding: 2px 9px; border-radius: 999px; font-size: 12px; color: #D8C2A2;
-  background: rgba(255, 244, 214, 0.045); border: 1px solid rgba(232, 190, 103, 0.16);
+.bk-note-inline {
+  display: inline-flex; align-items: flex-start; gap: 6px; margin-top: 5px;
+  padding: 4px 10px; border-radius: 9px; font-size: 12.5px; line-height: 1.4; color: #EAD7BC;
+  background: rgba(255, 244, 214, 0.05); border: 1px solid rgba(232, 190, 103, 0.2);
 }
-.bk-note-peek .i, .bk-note-peek svg { width: 13px; height: 13px; flex-shrink: 0; }
-.bk-note-peek span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-note-inline .i, .bk-note-inline svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; }
 @media (max-width: 640px) {
   .bk-hero-banner { padding: 14px; }
   .bk-hero-crest { width: 42px; height: 42px; border-radius: 12px; }
   .bk-day-header { gap: 8px; }
   .bk-day-date { font-size: 14.5px; }
   .bk-day-stat { padding: 3px 9px; font-size: 11.5px; }
-  .bk-card.is-timeline-card { padding: 12px 13px; }
+  .bk-card.is-timeline-card { padding: 10px 12px; }
   .bk-card.is-timeline-card .bk-card-top { align-items: flex-start; gap: 8px; }
   .bk-card.is-timeline-card .bk-body { min-width: 0; }
-  .bk-note-peek { max-width: 100%; }
 }
 .bk-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 640px) {

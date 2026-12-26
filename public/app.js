@@ -10,8 +10,9 @@ import {
 } from '/tet-motion.js';
 
 const toast = showTetToast;
-const ST = { moi: 'Mới', xacnhan: 'Đã xác nhận', daden: 'Đã đến', khongden: 'Không đến', huy: 'Đã hủy' };
-const ST_CLS = { moi: 'warn', xacnhan: 'accent', daden: 'ok', khongden: 'bad', huy: '' };
+const ST = { moi: 'Chờ đón', xacnhan: 'Chờ đón', daden: 'Đã đến', khongden: 'Chưa đến', huy: 'Đã hủy' };
+const ST_FILT = { cho: 'Chờ đón', daden: 'Đã đến', khongden: 'Chưa đến', huy: 'Đã hủy' };
+const ST_CLS = { moi: 'warn', xacnhan: 'warn', daden: 'ok', khongden: 'bad', huy: '' };
 const KIND = { 'Khen': 'badge ok', 'Chê': 'badge bad', 'Đóng góp': 'badge accent' };
 const ROLE = { quanly: 'Quản lý', cskh: 'NV', lead: 'Lead' };
 
@@ -31,6 +32,7 @@ const getShiftGreeting = () => {
 const limited = () => me.user.role !== 'quanly';
 const canBkCrud = () => me.user.role === 'quanly' || me.user.role === 'cskh';
 const multi = () => me.branches.length > 1 && !me.user.branch_id;
+const showBranchCol = () => multi() && (localStorage.getItem('nv-branch') || 'all') === 'all';
 const activeBranchName = () => {
   if (me.user.branch_id || !multi()) return me.branches[0]?.name || '';
   const cur = localStorage.getItem('nv-branch');
@@ -981,8 +983,7 @@ const rangeBar = (redraw, box) => {
   };
 };
 
-// ---------- Shared Booking Row Card (2-Tier Accordion + Popover + Live Rails + Chop Stamp) ----------
-const expandedBk = new Set();
+// ---------- Shared Booking Row Card (Streamlined 1-Tap Actions + Popover + Live Rails + Chop Stamp) ----------
 let justStampedId = null, justUpdatedBkId = null;
 let dashBkView = 'list', dashBkChip = 'all', dashBkSearch = '', dashShowAll = false, dashChartTab = 'rev', dashVoiceTab = 'che', dashDays = 7;
 let heroPeakOpen = false, heroFortune = null;
@@ -998,9 +999,8 @@ function bkTimingInfo(b) {
 }
 function bkTimingState(b) { return bkTimingInfo(b).state; }
 
-function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
+function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}) {
   const meta = parseBookingMeta(b.note);
-  const isExp = expandedBk.has(b.id);
   const dim = b.status === 'huy' || b.status === 'khongden';
   const tInfo = bkTimingInfo(b), timing = tInfo.state;
   const isActive = ['moi', 'xacnhan'].includes(b.status);
@@ -1011,17 +1011,17 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
   const brToneCls = b.branch_id ? `is-br-${((Number(b.branch_id) - 1) % 3) + 1}` : '';
   const railCls = timing === 'late' ? 'rail-late'
     : timing === 'soon' ? 'rail-soon'
-    : b.status === 'moi' ? 'rail-new'
-    : b.status === 'xacnhan' ? 'rail-confirmed'
+    : isActive ? 'rail-new'
     : b.status === 'daden' ? 'rail-arrived' : '';
   const pillStateCls = timing === 'late' ? 'is-late'
     : timing === 'soon' ? 'is-soon'
-    : b.status === 'moi' ? 'is-new'
-    : b.status === 'xacnhan' ? 'is-confirmed'
+    : isActive ? 'is-new'
     : b.status === 'daden' ? 'is-arrived'
     : 'is-done';
 
-  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${meta.depositAmount > 0 ? 'Cọc ' + esc(fmtShortVnd(meta.depositAmount)) : 'Cọc'}</span>` : '';
+  const depLabel = [meta.depositItem, meta.depositAmount > 0 ? fmtShortVnd(meta.depositAmount) : ''].filter(Boolean).join(' · ');
+  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${depLabel ? 'Cọc ' + esc(depLabel) : 'Cọc'}</span>` : '';
+  const decPill = meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}${meta.decorNote ? 'Decor · ' + esc(meta.decorNote) : 'Decor'}</span>` : '';
   const flipAttr = timeline ? '' : `data-flip-id="bk-${b.id}"`;
   const timingBadge = timing === 'late'
     ? `<span class="badge bad">${ic('alert')}Quá giờ${tInfo.diff > 0 && tInfo.diff <= 180 ? ` · Trễ ${tInfo.diff}p` : ''}</span>`
@@ -1050,45 +1050,22 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
         </div>
         <div class="bk-meta-row">
           ${showBranch && b.branch ? `<span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(b.branch)}</span>` : ''}
-          ${timeline && b.phone ? `<a href="tel:${esc(b.phone)}" class="bk-phone-tag tabular-nums">${ic('call')}<span>${esc(b.phone)}</span></a>` : ''}
-          ${meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}Decor</span>` : ''}
+          ${b.phone ? `<a href="tel:${esc(b.phone)}" class="bk-phone-tag tabular-nums">${ic('call')}<span>${esc(b.phone)}</span></a>` : ''}
+          ${decPill}
           ${depPill}
-          ${timeline && meta.note ? `<span class="bk-note-peek" title="${esc(meta.note)}">${ic('clipboard')}<span>${esc(meta.note)}</span></span>` : ''}
         </div>
+        ${meta.note ? `<div class="bk-note-inline">${ic('clipboard')}<span>${esc(meta.note)}</span></div>` : ''}
       </div>
       <div class="bk-actions">
-        ${b.status === 'moi' ? `<button class="sm primary ${popBtnCls}" data-s="${b.id}:xacnhan">Xác nhận</button>` : isActive ? `<button class="sm btn-jade ${popBtnCls}" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary ${popBtnCls}" data-s="${b.id}:moi">Mở lại</button>`}
-        <button class="sm btn-secondary" type="button" data-exp="${b.id}" aria-expanded="${isExp}"><span>Chi tiết</span><span class="exp-chev" style="${isExp ? 'transform:rotate(180deg)' : ''}">${CHEV_D()}</span></button>
+        ${isActive ? `<button class="sm btn-jade ${popBtnCls}" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary ${popBtnCls}" data-s="${b.id}:moi">Mở lại</button>`}
         ${(canBkCrud() || isActive) ? `<div class="bk-menu-anchor">
           <button type="button" class="sm btn-secondary bk-menu-btn" data-menu-btn="${b.id}" aria-label="Thao tác khác" aria-expanded="false">${MORE_ICON()}</button>
           <div class="bk-menu-popover" role="menu">
             ${canBkCrud() ? `<button type="button" role="menuitem" style="--mi:0" data-e="${b.id}"><span class="ico-gold">${ic('pencil')}</span><span>Sửa booking</span></button>` : ''}
-            ${isActive ? `<button type="button" role="menuitem" style="--mi:${canBkCrud() ? 1 : 0}" data-s="${b.id}:khongden"><span class="ico-amber">${ic('userx')}</span><span>Không đến</span></button>
+            ${isActive ? `<button type="button" role="menuitem" style="--mi:${canBkCrud() ? 1 : 0}" data-s="${b.id}:khongden"><span class="ico-amber">${ic('userx')}</span><span>Chưa đến</span></button>
               <button type="button" role="menuitem" style="--mi:${canBkCrud() ? 2 : 1}" class="is-danger" data-s="${b.id}:huy"><span class="ico-coral">${ic('trash')}</span><span>Hủy booking</span></button>` : ''}
           </div>
         </div>` : ''}
-      </div>
-    </div>
-    <div class="bk-detail-drawer ${isExp ? 'is-open' : ''}" data-bk-drawer="${b.id}">
-      <div class="accordion-inner">
-        <div class="bk-detail">
-          <div class="bk-detail-bar">
-            <div class="bk-detail-chips">
-              <div class="bk-info-chip is-gold">
-                <span class="bk-chip-ico">${ic('call')}</span>
-                <span class="bk-chip-body"><span class="bk-chip-lbl">Số điện thoại</span>${b.phone ? `<a href="tel:${esc(b.phone)}" class="detail-phone-link text-gold fw-bold tabular-nums">${esc(b.phone)}</a>` : '<span class="ink-dim">Chưa có SĐT</span>'}</span>
-              </div>
-              <div class="bk-info-chip is-crimson">
-                <span class="bk-chip-ico">${ic('users')}</span>
-                <span class="bk-chip-body"><span class="bk-chip-lbl">Số lượng</span><strong class="ink-main tabular-nums">${b.guests} khách</strong></span>
-              </div>
-              ${meta.hasDecor ? `<div class="bk-info-chip is-amber"><span class="bk-chip-ico">${MAI_ICON()}</span><span class="bk-chip-body"><span class="bk-chip-lbl">Decor bàn tiệc</span><strong class="text-gold">${esc(meta.decorNote || 'Có chuẩn bị decor')}</strong></span></div>` : ''}
-              ${meta.hasDeposit ? `<div class="bk-info-chip is-jade"><span class="bk-chip-ico">${LIXI_ICON()}</span><span class="bk-chip-body"><span class="bk-chip-lbl">Đặt cọc</span><strong class="text-jade tabular-nums">${meta.depositItem ? esc(meta.depositItem) + ' · ' : ''}${vnd(meta.depositAmount)}</strong></span></div>` : ''}
-            </div>
-            ${canBkCrud() ? `<button class="sm bk-edit-btn" type="button" data-e="${b.id}">${ic('pencil')}<span>Chỉnh sửa thông tin</span></button>` : ''}
-          </div>
-          ${meta.note ? `<div class="bk-note-strip"><span class="bk-note-ico">${ic('clipboard')}</span><span>${esc(meta.note)}</span></div>` : ''}
-        </div>
       </div>
     </div>
   </div>`;
@@ -1114,6 +1091,7 @@ function renderBkCard(b, showBranch = multi(), { timeline = false } = {}) {
 function renderBkHCard(b) {
   const meta = parseBookingMeta(b.note);
   const timing = bkTimingState(b);
+  const isActive = ['moi', 'xacnhan'].includes(b.status);
   const accentCls = timing === 'late' ? 'accent-late' : timing === 'soon' ? 'accent-soon' : b.status === 'daden' ? 'accent-done' : 'accent-norm';
   const dim = b.status === 'huy' || b.status === 'khongden';
   const slapCls = justStampedId === b.id ? 'chop-slap' : '';
@@ -1129,15 +1107,15 @@ function renderBkHCard(b) {
     </div>
     <div>
       <div class="bk-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.name)}</div>
-      <div class="text-xs ink-dim tabular-nums" style="margin-top:3px">${esc(b.branch || '')}</div>
+      ${showBranchCol() && b.branch ? `<div class="text-xs ink-dim tabular-nums" style="margin-top:3px">${esc(b.branch)}</div>` : ''}
     </div>
     <div class="flex-row" style="min-height:24px">
       ${meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}Decor</span>` : ''}
       ${depPill}
-      ${timing === 'late' ? '<span class="text-xs text-coral fw-bold">Quá giờ</span>' : timing === 'soon' ? '<span class="text-xs text-gold fw-bold">Sắp lên than</span>' : ''}
+      ${timing === 'late' ? '<span class="text-xs text-coral fw-bold">Quá giờ</span>' : timing === 'soon' ? '<span class="text-xs text-gold fw-bold">Sắp đến</span>' : ''}
     </div>
     <div class="flex-row" style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line)">
-      ${b.status === 'moi' ? `<button class="sm primary ${popBtnCls}" style="flex:1" data-s="${b.id}:xacnhan">Xác nhận</button>` : b.status === 'xacnhan' ? `<button class="sm btn-jade ${popBtnCls}" style="flex:1" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<a href="#/booking" class="sm btn-secondary ${popBtnCls}" style="flex:1;justify-content:center;text-decoration:none">Chi tiết</a>`}
+      ${isActive ? `<button class="sm btn-jade ${popBtnCls}" style="flex:1" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary ${popBtnCls}" style="flex:1" data-s="${b.id}:moi">Mở lại</button>`}
       ${canBkCrud() ? `<button class="sm btn-secondary" data-e="${b.id}">Sửa</button>` : ''}
     </div>
   </article>`;
@@ -1152,7 +1130,7 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
     const item = all.find(b => b.id === id), prev = item?.status;
     const who = item ? `${item.name} (${item.time})` : 'booking này';
     if (status === 'huy' && !await tetConfirm({ title: 'Xác nhận hủy booking', message: `Bạn có chắc muốn hủy booking của ${who}?`, confirmLabel: 'Hủy booking', danger: true })) return;
-    if (status === 'khongden' && !await tetConfirm({ title: 'Đánh dấu không đến', message: `Xác nhận khách ${who} không đến?`, confirmLabel: 'Đánh dấu không đến', danger: true })) return;
+    if (status === 'khongden' && !await tetConfirm({ title: 'Đánh dấu chưa đến', message: `Đánh dấu khách ${who} chưa đến?`, confirmLabel: 'Chưa đến', danger: true })) return;
     justUpdatedBkId = id;
     if (status === 'daden') {
       justStampedId = id;
@@ -1209,27 +1187,6 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
     closeAllPopovers();
     form(all.find(b => b.id === Number(x.dataset.e)), redraw);
   });
-  // Smooth in-place accordion toggle (ZERO DOM rebuild!)
-  $$('[data-exp]', el).forEach(x => x.onclick = e => {
-    e.stopPropagation();
-    const id = Number(x.dataset.exp);
-    const isOpen = !expandedBk.has(id);
-    if (isOpen) expandedBk.add(id); else expandedBk.delete(id);
-    $$(`[data-bk-drawer="${id}"]`, el).forEach(dr => dr.classList.toggle('is-open', isOpen));
-    const hostCard = x.closest('.bk-timeline-row') || x.closest('.bk-card');
-    if (hostCard) {
-      hostCard.classList.remove('card-spring-bounce');
-      requestAnimationFrame(() => {
-        hostCard.classList.add('card-spring-bounce');
-        hostCard.addEventListener('animationend', () => hostCard.classList.remove('card-spring-bounce'), { once: true });
-      });
-    }
-    $$(`[data-exp="${id}"]`, el).forEach(btn => {
-      btn.setAttribute('aria-expanded', String(isOpen));
-      const chev = btn.querySelector('.exp-chev');
-      if (chev) chev.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
-    });
-  });
   // Staggered '...' popover menu toggle
   $$('[data-menu-btn]', el).forEach(btn => btn.onclick = e => {
     e.stopPropagation();
@@ -1251,7 +1208,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 
   const filterTodayBk = list => list.filter(bk => {
     const m = parseBookingMeta(bk.note);
-    if (dashBkChip === 'moi' && bk.status !== 'moi') return false;
+    if (dashBkChip === 'cho' && !['moi', 'xacnhan'].includes(bk.status)) return false;
     if (dashBkChip === 'decor' && !m.hasDecor) return false;
     if (dashBkChip === 'deposit' && !m.hasDeposit) return false;
     if (dashBkSearch.trim()) {
@@ -1271,7 +1228,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     }
     const visibleBk = dashShowAll ? filteredBk : filteredBk.slice(0, 4);
     const hasFilter = dashBkChip !== 'all' || dashBkSearch.trim() !== '';
-    const chipLabel = { moi: 'Chờ xác nhận', decor: 'Có decor', deposit: 'Có cọc' };
+    const chipLabel = { cho: 'Chờ đón', decor: 'Có decor', deposit: 'Có cọc' };
     const filterBar = hasFilter ? `<div class="active-filter-bar" style="border-radius:0;border-left:0;border-right:0;border-top:0;margin:0"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${dashBkChip !== 'all' ? `<span class="badge pill-decor">${chipLabel[dashBkChip]}</span>` : ''}${dashBkSearch.trim() ? `<span class="badge pill-decor">"${esc(dashBkSearch.trim())}"</span>` : ''}<span class="ink-muted tabular-nums">· ${filteredBk.length} kết quả</span></div><button type="button" id="resetDashBkFilt" class="btn-link-gold">${ic('x')} Đặt lại</button></div>` : '';
     return `${filterBar}<div class="bk-list">${visibleBk.length ? visibleBk.map(x => renderBkCard(x)).join('') : moonGateEmptyHtml('Bếp than đã sẵn sàng', 'Hôm nay chưa có booking khớp bộ lọc.')}</div>
       ${filteredBk.length > 4 ? `<div class="dash-bk-more"><button type="button" id="toggleDashAllBk" class="sm btn-secondary dash-bk-more-btn">${MAI_ICON()}<span>${dashShowAll ? 'Thu gọn danh sách' : `Xem thêm ${filteredBk.length - 4} booking`}</span>${CHEV_D()}</button></div>` : ''}`;
@@ -1282,19 +1239,19 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     : barChart3D(d.booking.upcoming.map(x => ({ label: dow(x.date) + ' ' + dmy(x.date), v: x.count })), { fmt: String, fullFmt: v => v + ' lượt' });
 
   const buildVoiceStage = d => {
-    const f = d.feedback, sv = d.survey;
+    const f = d.feedback, sv = d.survey, showBr = showBranchCol();
     if (dashVoiceTab === 'che') {
       return f.recent_che.length
-        ? f.recent_che.map(r => `<div class="quote is-bad"><div class="sub"><span>${dmy(r.date)} · ${esc(r.branch)}${r.author ? ' · ' + esc(r.author) : ''} · ${esc(r.category)}</span>${r.solution ? '<span class="badge ok">Đã xử lý</span>' : '<span class="badge bad">Chưa xử lý</span>'}</div>${esc(r.content)}</div>`).join('')
+        ? f.recent_che.map(r => `<div class="quote is-bad"><div class="sub"><span>${dmy(r.date)}${showBr && r.branch ? ' · ' + esc(r.branch) : ''}${r.author ? ' · ' + esc(r.author) : ''} · ${esc(r.category)}</span>${r.solution ? '<span class="badge ok">Đã xử lý</span>' : '<span class="badge bad">Chưa xử lý</span>'}</div>${esc(r.content)}</div>`).join('')
         : moonGateEmptyHtml('Ca trực trọn vẹn', 'Không có lời chê nào.');
     }
     if (dashVoiceTab === 'low') {
       return sv.low.length
-        ? sv.low.map(r => `<div class="quote is-bad"><div class="sub"><span>${esc(r.ts)} · ${esc(r.branch)}</span>${scoreChip(r.overall)}</div>${esc(r.comment || '—')}</div>`).join('')
+        ? sv.low.map(r => `<div class="quote is-bad"><div class="sub"><span>${esc(r.ts)}${showBr && r.branch ? ' · ' + esc(r.branch) : ''}</span>${scoreChip(r.overall)}</div>${esc(r.comment || '—')}</div>`).join('')
         : moonGateEmptyHtml('Không có phiếu ≤ 3★', 'Khách khảo sát đều đánh giá hài lòng.');
     }
     return sv.comments.length
-      ? sv.comments.map(r => `<div class="quote"><div class="sub"><span>${esc(r.ts)} · ${esc(r.branch)}</span>${scoreChip(r.overall)}</div>${esc(r.comment)}</div>`).join('')
+      ? sv.comments.map(r => `<div class="quote"><div class="sub"><span>${esc(r.ts)}${showBr && r.branch ? ' · ' + esc(r.branch) : ''}</span>${scoreChip(r.overall)}</div>${esc(r.comment)}</div>`).join('')
       : moonGateEmptyHtml('Chưa có góp ý mới', 'Các góp ý từ Google Sheet sẽ hiển thị tại đây.');
   };
 
@@ -1382,7 +1339,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
                   <span class="tabular-nums">${b.today.guests} khách hôm nay</span>
                   <span class="tabular-nums">${decorToday} bàn decor</span>
                   <span class="tabular-nums">${depToday} bàn đã cọc</span>
-                  <span class="tabular-nums">${b.pending} chờ xác nhận</span>
+                  <span class="tabular-nums">${soonCount} chờ đón</span>
                 </div>
                 <div id="heroFortuneBox" class="accordion-body ${heroFortune ? 'is-open' : ''}" style="margin-top:8px;">
                   <div class="accordion-inner">
@@ -1412,12 +1369,12 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
             <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl">Lượt đặt hôm nay</div><div data-count="${b.today.count || 0}" data-kind="num" class="kpi-num kpi-num-gold">${b.today.count}</div></div>${kpiMed('calendar', 'kpi-medallion-crimson')}</div>
             <div class="kpi-foot"><span class="tabular-nums">${b.today.guests} khách</span><span class="kpi-dot" aria-hidden="true">·</span><span class="tabular-nums">Mai: <strong class="text-gold">${b.tomorrow.count}</strong></span></div>
           </a>
-          <a href="#/booking" data-tilt-3d data-go-pending="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card ${b.pending ? 'kpi-tone-amber signal-amber gold-beam-border gold-beam-amber' : 'kpi-tone-jade signal-jade'}" style="text-decoration:none">
+          <a href="#/booking" data-tilt-3d data-go-pending="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card ${soonCount ? 'kpi-tone-amber signal-amber gold-beam-border gold-beam-amber' : 'kpi-tone-jade signal-jade'}" style="text-decoration:none">
             <span class="kpi-cap-line" aria-hidden="true"></span>
-            <span class="foil-glare" aria-hidden="true"></span>${b.pending ? '<span class="gold-beam-track" aria-hidden="true"></span>' : ''}
-            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.16" viewBox="0 0 100 100" fill="none" stroke="${b.pending ? '#F5A623' : '#2DC997'}" stroke-width="1.8"><circle cx="50" cy="50" r="36"/><circle cx="50" cy="50" r="24" stroke-dasharray="5 5"/><rect x="42" y="42" width="16" height="16" rx="2"/></svg>
-            <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:${b.pending ? 'var(--amber-hi)' : 'var(--jade-hi)'}">Chờ xác nhận</div><div data-count="${b.pending || 0}" data-kind="num" class="kpi-num" style="color:${b.pending ? 'var(--amber-hi)' : 'var(--jade-hi)'}">${b.pending}</div></div>${kpiMed(b.pending ? 'bell' : 'checkc', b.pending ? 'kpi-medallion-amber' : 'kpi-medallion-jade', { ring: b.pending > 0, bell: b.pending > 0 })}</div>
-            <div class="kpi-foot">${b.pending ? '<span class="kpi-cta-pill">Xác nhận ngay →</span>' : '<span class="text-jade fw-bold">Đã xác nhận đủ</span>'}</div>
+            <span class="foil-glare" aria-hidden="true"></span>${soonCount ? '<span class="gold-beam-track" aria-hidden="true"></span>' : ''}
+            <svg class="kpi-bg-wm card-media-zoom" style="opacity:0.16" viewBox="0 0 100 100" fill="none" stroke="${soonCount ? '#F5A623' : '#2DC997'}" stroke-width="1.8"><circle cx="50" cy="50" r="36"/><circle cx="50" cy="50" r="24" stroke-dasharray="5 5"/><rect x="42" y="42" width="16" height="16" rx="2"/></svg>
+            <div class="kpi-top"><div class="tilt-pop"><div class="kpi-lbl" style="color:${soonCount ? 'var(--amber-hi)' : 'var(--jade-hi)'}">Chờ đón hôm nay</div><div data-count="${soonCount || 0}" data-kind="num" class="kpi-num" style="color:${soonCount ? 'var(--amber-hi)' : 'var(--jade-hi)'}">${soonCount}</div></div>${kpiMed(soonCount ? 'bell' : 'checkc', soonCount ? 'kpi-medallion-amber' : 'kpi-medallion-jade', { ring: soonCount > 0, bell: soonCount > 0 })}</div>
+            <div class="kpi-foot">${soonCount ? '<span class="kpi-cta-pill">Đón khách ngay →</span>' : '<span class="text-jade fw-bold">Đã đón xong hôm nay</span>'}</div>
           </a>
           <a href="#/feedback" data-tilt-3d data-go-sv="1" class="stagger-item card-interactive card-media-frame spotlight-card plaque-tet kpi-card kpi-tone-jade" style="text-decoration:none">
             <span class="kpi-cap-line" aria-hidden="true"></span>
@@ -1454,7 +1411,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
             <div class="dash-bk-filters flex-row">
               <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="dashBkSearch" type="search" value="${esc(dashBkSearch)}" placeholder="Tìm tên khách, SĐT..."></div>
               <div class="pill-track" data-pill-group="dashBkChip">
-                ${[['all', 'Tất cả'], ['moi', 'Chờ xác nhận'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-chip="${k}" data-pill-active="${dashBkChip === k}" class="pill-btn ${dashBkChip === k ? 'on' : ''}">${l}</button>`).join('')}
+                ${[['all', 'Tất cả'], ['cho', 'Chờ đón'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-chip="${k}" data-pill-active="${dashBkChip === k}" class="pill-btn ${dashBkChip === k ? 'on' : ''}">${l}</button>`).join('')}
               </div>
             </div>
             <div id="dashBkBody" class="subpanel-stage">${buildDashBkStage(todayBk)}</div>
@@ -1554,7 +1511,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
       switchSubPanel('dashBkBody', dir, () => { dashBkView = next; }, () => buildDashBkStage(lastBk), st => wireDashBkStage(st), el);
     });
     $$('[data-chip]', el).forEach(x => x.onclick = () => {
-      const order = ['all', 'moi', 'decor', 'deposit'];
+      const order = ['all', 'cho', 'decor', 'deposit'];
       const next = x.dataset.chip;
       if (next === dashBkChip) return;
       const dir = order.indexOf(next) >= order.indexOf(dashBkChip) ? 1 : -1;
@@ -1604,7 +1561,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
       heroFortune = null;
       $('#heroFortuneBox', el)?.classList.remove('is-open');
     });
-    $$('[data-go-pending]', el).forEach(a => a.addEventListener('click', () => { bkStatus = 'moi'; }));
+    $$('[data-go-pending]', el).forEach(a => a.addEventListener('click', () => { bkStatus = 'cho'; }));
     $$('[data-go-sv]', el).forEach(a => a.addEventListener('click', () => { fbTab = 'sv'; }));
     $$('[data-go-nv]', el).forEach(a => a.addEventListener('click', () => { fbTab = 'nv'; }));
     $$('[data-pick-br]', el).forEach(btn => btn.onclick = () => {
@@ -1650,7 +1607,10 @@ async function booking(el, mySeq = routeSeq, signal) {
   let draw;
   const filterOf = (all, ignoreStatus = false) => all.filter(b => {
     const m = parseBookingMeta(b.note);
-    if (!ignoreStatus && bkStatus && b.status !== bkStatus) return false;
+    if (!ignoreStatus && bkStatus) {
+      if (bkStatus === 'cho') { if (!['moi', 'xacnhan'].includes(b.status)) return false; }
+      else if (b.status !== bkStatus) return false;
+    }
     if (bkQuick === 'decor' && !m.hasDecor) return false;
     if (bkQuick === 'deposit' && !m.hasDeposit) return false;
     if (bkSearch.trim()) {
@@ -1664,7 +1624,7 @@ async function booking(el, mySeq = routeSeq, signal) {
 
   const buildFilterBar = list => {
     const pills = [];
-    if (bkStatus) pills.push(`Trạng thái: ${ST[bkStatus]}`);
+    if (bkStatus) pills.push(`Trạng thái: ${ST_FILT[bkStatus] || ST[bkStatus]}`);
     if (bkQuick === 'decor') pills.push('Có decor');
     if (bkQuick === 'deposit') pills.push('Có cọc');
     if (bkSearch.trim()) pills.push(`"${bkSearch.trim()}"`);
@@ -1676,13 +1636,13 @@ async function booking(el, mySeq = routeSeq, signal) {
     const base = filterOf(all, true);
     const live_ = base.filter(b => b.status !== 'huy');
     const guests = live_.reduce((s, b) => s + b.guests, 0);
-    const moiN = base.filter(b => b.status === 'moi').length;
-    const xacN = base.filter(b => b.status === 'xacnhan').length;
+    const choN = base.filter(b => b.status === 'moi' || b.status === 'xacnhan').length;
     const dadenN = base.filter(b => b.status === 'daden').length;
+    const chuaN = base.filter(b => b.status === 'khongden').length;
     return `<button type="button" class="bk-kpi-pill is-gold ${bkStatus === '' ? 'is-active' : ''}" data-kpi-status=""><strong>${base.length}</strong> lượt · <strong>${guests}</strong> khách</button>`
-      + (moiN || bkStatus === 'moi' ? `<button type="button" class="bk-kpi-pill is-amber ${bkStatus === 'moi' ? 'is-active' : ''}" data-kpi-status="moi"><span class="bk-kpi-dot is-pulse" aria-hidden="true"></span><strong>${moiN}</strong> chờ xác nhận</button>` : '')
-      + (xacN || bkStatus === 'xacnhan' ? `<button type="button" class="bk-kpi-pill is-sapphire ${bkStatus === 'xacnhan' ? 'is-active' : ''}" data-kpi-status="xacnhan"><strong>${xacN}</strong> đã xác nhận</button>` : '')
-      + (dadenN || bkStatus === 'daden' ? `<button type="button" class="bk-kpi-pill is-jade ${bkStatus === 'daden' ? 'is-active' : ''}" data-kpi-status="daden"><strong>${dadenN}</strong> đã đón</button>` : '');
+      + (choN || bkStatus === 'cho' ? `<button type="button" class="bk-kpi-pill is-amber ${bkStatus === 'cho' ? 'is-active' : ''}" data-kpi-status="cho"><span class="bk-kpi-dot is-pulse" aria-hidden="true"></span><strong>${choN}</strong> chờ đón</button>` : '')
+      + (dadenN || bkStatus === 'daden' ? `<button type="button" class="bk-kpi-pill is-jade ${bkStatus === 'daden' ? 'is-active' : ''}" data-kpi-status="daden"><strong>${dadenN}</strong> đã đón</button>` : '')
+      + (chuaN || bkStatus === 'khongden' ? `<button type="button" class="bk-kpi-pill is-crimson ${bkStatus === 'khongden' ? 'is-active' : ''}" data-kpi-status="khongden"><strong>${chuaN}</strong> chưa đến</button>` : '');
   };
 
   const renderTimelineRows = (rows, dayStr, showNowLine = false) => {
@@ -1714,7 +1674,7 @@ async function booking(el, mySeq = routeSeq, signal) {
           parts.push(`<div class="bk-wave-hdr ${w.peak ? 'is-peak' : ''}"><span class="bk-wave-dot" aria-hidden="true"></span><span class="bk-wave-name">${w.label}</span><span class="bk-wave-stat tabular-nums">${wt.n} lượt · ${wt.g} khách</span></div>`);
         }
       }
-      parts.push(renderBkCard(b, multi(), { timeline: true }));
+      parts.push(renderBkCard(b, showBranchCol(), { timeline: true }));
     });
     if (canNow && !nowInserted) {
       parts.push(`<div class="bk-now-line" aria-label="Thời điểm hiện tại ${nowHm}"><span class="bk-now-orb" aria-hidden="true"></span><span class="bk-now-pill tabular-nums">Bây giờ · ${nowHm}</span><span class="bk-now-rule" aria-hidden="true"></span></div>`);
@@ -1776,7 +1736,7 @@ async function booking(el, mySeq = routeSeq, signal) {
     const wrap = el.querySelector('#dd-bkStatus');
     if (!wrap) return;
     const lbl = wrap.querySelector('.dd-cur');
-    if (lbl) lbl.textContent = bkStatus ? (ST[bkStatus] || 'Mọi trạng thái') : 'Mọi trạng thái';
+    if (lbl) lbl.textContent = bkStatus ? (ST_FILT[bkStatus] || ST[bkStatus] || 'Mọi trạng thái') : 'Mọi trạng thái';
     wrap.querySelectorAll('[role="option"]').forEach(o => o.setAttribute('aria-selected', String(o.dataset.ddVal === bkStatus)));
   };
 
@@ -1857,7 +1817,7 @@ async function booking(el, mySeq = routeSeq, signal) {
       <div class="panel-flat toolbar-tet bk-toolbar-royal stagger-item">
         <div class="bk-toolbar-top">
           <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="bkSearchInput" type="search" value="${esc(bkSearch)}" placeholder="Tìm tên, SĐT..."></div>
-          ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
+          ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST_FILT).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
           <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
       </div>
@@ -2107,7 +2067,7 @@ async function feedback(el, mySeq = routeSeq, signal) {
       const paintNv = () => {
         const list = fbKind ? d.list.filter(r => r.kind === fbKind) : d.list;
         $('#fbNvRows', stage).innerHTML = list.length ? list.map(r => `<article class="panel-flat spotlight-card" style="padding:18px">
-          <div class="flex-between mb-3"><div class="flex-row"><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span><strong class="ink-main">${esc(r.category)}</strong>${multi() ? `<span class="badge">${esc(r.branch)}</span>` : ''}</div><span class="text-xs ink-dim tabular-nums">${dmyFull(r.date)}${r.author ? ' · ' + esc(r.author) : ''}</span></div>
+          <div class="flex-between mb-3"><div class="flex-row"><span class="${KIND[r.kind] || 'badge'}">${esc(r.kind)}</span><strong class="ink-main">${esc(r.category)}</strong>${showBranchCol() ? `<span class="badge">${esc(r.branch)}</span>` : ''}</div><span class="text-xs ink-dim tabular-nums">${dmyFull(r.date)}${r.author ? ' · ' + esc(r.author) : ''}</span></div>
           <p class="text-sm ink-main" style="margin:0 0 10px;line-height:1.55">${esc(r.content)}</p>
           <div class="flex-between text-xs" style="padding-top:10px;border-top:1px solid var(--line)"><span class="${r.solution ? 'text-jade fw-bold' : 'ink-dim'}">${r.solution ? 'Hướng xử lý: ' + esc(r.solution) : 'Chưa có hướng xử lý'}</span><span class="${r.thanked ? 'text-jade fw-bold' : 'text-amber fw-bold'}">${r.thanked ? 'Đã cảm ơn' : 'Chưa cảm ơn'}</span></div>
         </article>`).join('') : `<div class="panel-flat">${moonGateEmptyHtml('Không có feedback', 'Không có ghi nhận phù hợp bộ lọc hiện tại.')}</div>`;
@@ -2150,14 +2110,15 @@ async function feedback(el, mySeq = routeSeq, signal) {
           <div class="pill-track" data-pill-group="fbOnly">${[['', 'Tất cả phiếu'], ['low', 'Chỉ phiếu ≤ 3★'], ['cmt', 'Có góp ý']].map(([k, l]) => `<button type="button" data-fo="${k}" data-pill-active="${fbOnly === k}" class="pill-btn ${fbOnly === k ? 'on' : ''}">${l}</button>`).join('')}</div>
           <span class="text-xs ink-muted tabular-nums" id="foCount"></span>
         </div>
-        <section class="panel-flat" style="overflow:hidden"><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Chi nhánh</th><th>Khách đi cùng</th><th class="num">Tổng</th><th class="num">Quay lại</th><th class="num">Giới thiệu</th><th>Góp ý</th></tr></thead><tbody id="fbSvRows"></tbody></table></div></section>`;
+        <section class="panel-flat" style="overflow:hidden"><div class="table-wrap"><table><thead><tr><th>Thời gian</th>${showBranchCol() ? '<th>Chi nhánh</th>' : ''}<th>Khách đi cùng</th><th class="num">Tổng</th><th class="num">Quay lại</th><th class="num">Giới thiệu</th><th>Góp ý</th></tr></thead><tbody id="fbSvRows"></tbody></table></div></section>`;
       const paintSv = () => {
         const list = fbOnly === 'cmt' ? d.list.filter(r => r.comment) : fbOnly === 'low' ? d.list.filter(r => r.overall != null && r.overall <= 3) : d.list;
+        const showBr = showBranchCol();
         $('#foCount', stage).textContent = `${list.length} phiếu`;
         $('#fbSvRows', stage).innerHTML = list.slice(0, 100).map(r => `<tr>
-          <td class="tabular-nums">${esc(r.ts)}</td><td><strong>${esc(r.branch)}</strong></td><td class="ink-muted">${esc([r.who, r.age].filter(Boolean).join(' · '))}</td>
+          <td class="tabular-nums">${esc(r.ts)}</td>${showBr ? `<td><strong>${esc(r.branch)}</strong></td>` : ''}<td class="ink-muted">${esc([r.who, r.age].filter(Boolean).join(' · '))}</td>
           <td class="num">${scoreChip(r.overall)}</td><td class="num">${scoreChip(r.back)}</td><td class="num">${scoreChip(r.refer)}</td>
-          <td style="min-width:200px">${esc(r.comment || '—')}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Không có phiếu.</td></tr>';
+          <td style="min-width:200px">${esc(r.comment || '—')}</td></tr>`).join('') || `<tr><td colspan="${showBr ? 7 : 6}" class="empty">Không có phiếu.</td></tr>`;
       };
       paintSv();
       triggerVisualsNow(stage);
@@ -2335,7 +2296,7 @@ async function thongKe(el) {
     </div>
     <section class="panel-flat stagger-item" style="overflow:hidden">
       <div class="flex-between" style="padding:14px 16px;border-bottom:1px solid var(--line)"><h2 class="mb-0">Chi tiết theo ngày</h2><span class="text-xs ink-muted tabular-nums">${d.list.length} dòng</span></div>
-      <div class="table-wrap"><table><thead><tr><th>Ngày</th>${multi() ? '<th>Chi nhánh</th>' : ''}<th class="num">Doanh thu</th><th class="num">Bàn</th><th class="num">Khách</th><th>Nam/nữ</th><th>Phần đông</th><th class="num">DT/bàn</th><th class="num">DT/khách</th><th></th></tr></thead>
+      <div class="table-wrap"><table><thead><tr><th>Ngày</th>${showBranchCol() ? '<th>Chi nhánh</th>' : ''}<th class="num">Doanh thu</th><th class="num">Bàn</th><th class="num">Khách</th><th>Nam/nữ</th><th>Phần đông</th><th class="num">DT/bàn</th><th class="num">DT/khách</th><th></th></tr></thead>
         <tbody id="statDailyBody"></tbody></table></div>
       ${d.list.length > 15 ? `<div class="dash-bk-more"><button type="button" id="toggleAllStatsBtn" class="sm btn-secondary dash-bk-more-btn">${MAI_ICON()}<span>Xem thêm ${d.list.length - 15} ngày</span>${CHEV_D()}</button></div>` : ''}
     </section>`;
@@ -2345,7 +2306,8 @@ async function thongKe(el) {
   const renderStatRows = () => {
     const shown = statsExpanded ? d.list : d.list.slice(0, 15);
     const body = $('#statDailyBody', el);
-    body.innerHTML = shown.map(r => `<tr class="row-scroll-item"><td class="tabular-nums">${dow(r.date)} ${dmy(r.date)}</td>${multi() ? `<td>${esc(r.branch)}</td>` : ''}<td class="num text-gold fw-bold">${money(r.revenue)}</td><td class="num">${r.tables ?? '—'}</td><td class="num">${r.guests ?? '—'}</td><td>${esc(r.gender || '—')}</td><td>${esc(r.crowd || '—')}</td><td class="num">${money(div(r.revenue, r.tables))}</td><td class="num">${money(div(r.revenue, r.guests))}</td><td style="white-space:nowrap"><button class="sm btn-secondary" data-se="${rowKey(r)}">Sửa</button> <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">Chưa có số liệu.</td></tr>';
+    const showBr = showBranchCol();
+    body.innerHTML = shown.map(r => `<tr class="row-scroll-item"><td class="tabular-nums">${dow(r.date)} ${dmy(r.date)}</td>${showBr ? `<td>${esc(r.branch)}</td>` : ''}<td class="num text-gold fw-bold">${money(r.revenue)}</td><td class="num">${r.tables ?? '—'}</td><td class="num">${r.guests ?? '—'}</td><td>${esc(r.gender || '—')}</td><td>${esc(r.crowd || '—')}</td><td class="num">${money(div(r.revenue, r.tables))}</td><td class="num">${money(div(r.revenue, r.guests))}</td><td style="white-space:nowrap"><button class="sm btn-secondary" data-se="${rowKey(r)}">Sửa</button> <button class="sm danger" data-x="${rowKey(r)}" aria-label="Xóa">${ic('trash')}</button></td></tr>`).join('') || `<tr><td colspan="${showBr ? 10 : 9}" class="empty">Chưa có số liệu.</td></tr>`;
     $$('[data-se]', body).forEach(b => b.onclick = () => statForm(find(b.dataset.se), d, redraw));
     $$('[data-x]', body).forEach(b => b.onclick = safe(async () => { const r = find(b.dataset.x); if (!await tetConfirm({ title: 'Xóa số liệu ngày', message: `Bạn có chắc muốn xóa số liệu ngày ${dmyFull(r.date)}?`, confirmLabel: 'Xóa số liệu', danger: true })) return; await post('/api/stats/delete', { branch_id: r.branch_id, date: r.date }); toast('Đã xóa'); redraw(); }));
   };
