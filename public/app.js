@@ -1620,7 +1620,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 }
 
 // ================= BOOKING (SILK LANTERN TIMELINE + ACTIVE FILTER BAR) =================
-let bkRange = 'homnay', bkFrom = addDays(today(), -7), bkTo = addDays(today(), 6), bkStatus = '', bkQuick = 'all', bkSearch = '', bkMinGuests = 1;
+let bkRange = 'homnay', bkFrom = addDays(today(), -7), bkTo = addDays(today(), 6), bkStatus = '', bkQuick = 'all', bkSearch = '';
 const bkDates = () => {
   const t = today();
   if (bkRange === 'homnay') return [t, t];
@@ -1637,7 +1637,6 @@ async function booking(el, mySeq = routeSeq, signal) {
     if (bkStatus && b.status !== bkStatus) return false;
     if (bkQuick === 'decor' && !m.hasDecor) return false;
     if (bkQuick === 'deposit' && !m.hasDeposit) return false;
-    if (bkMinGuests > 1 && b.guests < bkMinGuests) return false;
     if (bkSearch.trim()) {
       const q = bkSearch.trim().toLowerCase();
       if (!b.name.toLowerCase().includes(q) && !(b.phone || '').includes(q) && !m.note.toLowerCase().includes(q) && !m.decorNote.toLowerCase().includes(q) && !m.depositItem.toLowerCase().includes(q)) return false;
@@ -1645,14 +1644,13 @@ async function booking(el, mySeq = routeSeq, signal) {
     return true;
   });
 
-  const hasActiveFilter = () => !!(bkStatus || bkQuick !== 'all' || bkMinGuests > 1 || bkSearch.trim());
+  const hasActiveFilter = () => !!(bkStatus || bkQuick !== 'all' || bkSearch.trim());
 
   const buildFilterBar = list => {
     const pills = [];
     if (bkStatus) pills.push(`Trạng thái: ${ST[bkStatus]}`);
     if (bkQuick === 'decor') pills.push('Có decor');
     if (bkQuick === 'deposit') pills.push('Có cọc');
-    if (bkMinGuests > 1) pills.push(`Từ ${bkMinGuests} khách`);
     if (bkSearch.trim()) pills.push(`"${bkSearch.trim()}"`);
     if (!pills.length) return '';
     return `<div class="active-filter-bar"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${pills.map(p => `<span class="badge pill-decor">${esc(p)}</span>`).join('')}<span class="ink-muted tabular-nums">· ${list.length} kết quả</span></div><button type="button" id="resetBkFilt" class="btn-link-gold">${ic('x')} Xóa tất cả</button></div>`;
@@ -1692,7 +1690,7 @@ async function booking(el, mySeq = routeSeq, signal) {
   };
 
   const resetFilters = () => {
-    bkStatus = ''; bkQuick = 'all'; bkSearch = ''; bkMinGuests = 1;
+    bkStatus = ''; bkQuick = 'all'; bkSearch = '';
     withFlip('.bk-timeline-row', () => paintBooking(cachedAll, true), el);
   };
 
@@ -1726,7 +1724,6 @@ async function booking(el, mySeq = routeSeq, signal) {
     lastSig = sig;
     cachedAll = all;
     const list = filterOf(all);
-    const presetVals = [[1, 'Tất cả'], [4, '4+'], [6, '6+'], [10, '10+']];
     el.innerHTML = `
       <div class="bk-hero-banner">
         <div class="bk-hero-left">
@@ -1752,18 +1749,6 @@ async function booking(el, mySeq = routeSeq, signal) {
           ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
           <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
-        <div class="bk-slider-bar">
-          <div class="bk-slider-meta">
-            <span class="bk-slider-lbl">Khách tối thiểu</span>
-            <span id="bkMinBubble" class="bk-min-val-badge tabular-nums">${bkMinGuests <= 1 ? 'Tất cả' : `≥ ${bkMinGuests} khách`}</span>
-          </div>
-          <div class="bk-slider-track-wrap" style="--pct:${Math.round(((bkMinGuests - 1) / 14) * 100)}%;">
-            <input id="bkMinSlider" type="range" min="1" max="15" step="1" value="${bkMinGuests}" class="keng-slider" aria-label="Khách tối thiểu">
-          </div>
-          <div class="bk-guest-presets" role="group" aria-label="Chọn nhanh số khách">
-            ${presetVals.map(([n, l]) => `<button type="button" class="bk-preset-btn ${bkMinGuests === n ? 'on' : ''}" data-gpreset="${n}">${l}</button>`).join('')}
-          </div>
-        </div>
       </div>
 
       <div id="bkActiveFilterWrap"></div>
@@ -1787,21 +1772,6 @@ async function booking(el, mySeq = routeSeq, signal) {
       withFlip('.bk-timeline-row', updateInPlace, el);
     });
     $('#bkSearchInput', el).oninput = e => { bkSearch = e.target.value; updateInPlace(); };
-    const sl = $('#bkMinSlider', el), bb = $('#bkMinBubble', el);
-    const syncMinGuestsUi = val => {
-      bkMinGuests = Number(val);
-      sl.value = String(bkMinGuests);
-      const pct = Math.round(((bkMinGuests - 1) / 14) * 100);
-      sl.style.setProperty('--pct', pct + '%');
-      sl.parentElement.style.setProperty('--pct', pct + '%');
-      bb.textContent = bkMinGuests <= 1 ? 'Tất cả' : `≥ ${bkMinGuests} khách`;
-      $$('[data-gpreset]', el).forEach(btn => btn.classList.toggle('on', Number(btn.dataset.gpreset) === bkMinGuests));
-    };
-    sl.oninput = () => { syncMinGuestsUi(sl.value); updateInPlace(); };
-    $$('[data-gpreset]', el).forEach(btn => btn.onclick = () => {
-      syncMinGuestsUi(btn.dataset.gpreset);
-      withFlip('.bk-timeline-row', updateInPlace, el);
-    });
     wireListAndFilter();
     animateView(el, { quiet: !firstPaint, routeId: 'booking' });
     firstPaint = false;
