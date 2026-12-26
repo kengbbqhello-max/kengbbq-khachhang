@@ -1799,7 +1799,7 @@ function renderAuth(hint) {
     } catch (err) {
       btn.innerHTML = orig;
       shakeField(pEl);
-      throw err;
+      toast(err?.message || 'Sai tài khoản hoặc mật khẩu', true);
     }
   });
 }
