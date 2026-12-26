@@ -302,11 +302,31 @@ function ensureParallaxBg() {
   document.body.prepend(el);
 }
 
+let ripplesBound = false;
+function bindGlobalRipples() {
+  if (ripplesBound || REDUCED()) return;
+  ripplesBound = true;
+  document.addEventListener('pointerdown', e => {
+    const btn = e.target.closest?.('button:not(.toggle-track):not(.ch-btn):not(.gong-hit-wrap):not(.fab-3d-add), .btn, a.sm');
+    if (!btn || btn.disabled) return;
+    const r = btn.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const size = Math.max(r.width, r.height) * 1.1;
+    const sp = document.createElement('span');
+    sp.className = 'btn-ripple';
+    sp.style.width = `${size}px`; sp.style.height = `${size}px`;
+    sp.style.left = `${e.clientX - r.left}px`; sp.style.top = `${e.clientY - r.top}px`;
+    btn.appendChild(sp);
+    sp.addEventListener('animationend', () => sp.remove());
+  });
+}
+
 // ---------- Live Atmosphere on Red-Envelope Login Stage ----------
 let loginParallaxBound = false;
 export function initLoginAtmosphere() {
   ensureParallaxBg();
   FW.init();
+  bindGlobalRipples();
   syncMaiPetals(Math.max(45, getTetPrefs().maiIntensity));
   if (!REDUCED()) {
     const env = document.querySelector('.login-envelope');
@@ -517,20 +537,7 @@ export function initTetAtmosphere() {
   }
 
   // 7. Global Tactile Click Ripples on buttons
-  if (!REDUCED()) {
-    document.addEventListener('pointerdown', e => {
-      const btn = e.target.closest?.('button.primary, .btn-primary, .btn-jade, .btn-secondary, button.danger, .pill-btn, .icon-btn, .hero-cue-btn');
-      if (!btn || btn.disabled) return;
-      const r = btn.getBoundingClientRect();
-      const size = Math.max(r.width, r.height) * 0.95;
-      const sp = document.createElement('span');
-      sp.className = 'btn-ripple';
-      sp.style.width = `${size}px`; sp.style.height = `${size}px`;
-      sp.style.left = `${e.clientX - r.left}px`; sp.style.top = `${e.clientY - r.top}px`;
-      btn.appendChild(sp);
-      sp.addEventListener('animationend', () => sp.remove());
-    });
-  }
+  bindGlobalRipples();
 
   // 8. Continuous Inertial Scroll Choreography Engine
   bindScrollEngine();
@@ -1101,26 +1108,33 @@ function bindLayeredTilt3D(root) {
   layeredTiltCleanup = () => removers.forEach(fn => fn());
 }
 
-// ---------- Magnetic Buttons (GSAP quickTo + .mag-inner parallax) ----------
-function bindMagnetic(root) {
+// ---------- Magnetic Buttons (Smooth rAF Spring Lerp + .mag-inner Parallax) ----------
+export function bindMagnetic(root = document) {
+  if (COARSE() || REDUCED()) return;
   root.querySelectorAll('[data-magnetic]').forEach(btn => {
     if (btn.dataset.magBound === '1') return;
     btn.dataset.magBound = '1';
     const inner = btn.querySelector('.mag-inner');
-    const qx = gsap.quickTo(btn, 'x', { duration: 0.3, ease: 'power2.out' });
-    const qy = gsap.quickTo(btn, 'y', { duration: 0.3, ease: 'power2.out' });
-    const iqx = inner ? gsap.quickTo(inner, 'x', { duration: 0.3, ease: 'power2.out' }) : null;
-    const iqy = inner ? gsap.quickTo(inner, 'y', { duration: 0.3, ease: 'power2.out' }) : null;
+    let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+    const step = () => {
+      cx += (tx - cx) * 0.18; cy += (ty - cy) * 0.18;
+      btn.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+      if (inner) inner.style.transform = `translate3d(${(cx * 0.45).toFixed(2)}px, ${(cy * 0.45).toFixed(2)}px, 0)`;
+      if (Math.abs(tx - cx) + Math.abs(ty - cy) > 0.08) raf = requestAnimationFrame(step);
+      else {
+        raf = 0;
+        if (!tx && !ty) { btn.style.transform = ''; if (inner) inner.style.transform = ''; }
+      }
+    };
     btn.addEventListener('pointermove', e => {
       const r = btn.getBoundingClientRect();
-      const dx = ((e.clientX - r.left) / r.width - 0.5) * 10;
-      const dy = ((e.clientY - r.top) / r.height - 0.5) * 8;
-      qx(dx); qy(dy);
-      if (iqx) { iqx(dx * 0.45); iqy(dy * 0.45); }
+      tx = ((e.clientX - r.left) / r.width - 0.5) * 10;
+      ty = ((e.clientY - r.top) / r.height - 0.5) * 8;
+      if (!raf) raf = requestAnimationFrame(step);
     }, { passive: true });
     btn.addEventListener('pointerleave', () => {
-      qx(0); qy(0);
-      if (iqx) { iqx(0); iqy(0); }
+      tx = 0; ty = 0;
+      if (!raf) raf = requestAnimationFrame(step);
     });
   });
 }

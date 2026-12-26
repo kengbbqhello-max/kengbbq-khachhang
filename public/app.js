@@ -5,7 +5,7 @@ import {
   replayOpeningCurtain, strikeHeroGong, triggerVisualsNow, withFlip, animateView, cleanupViewMotion,
   bindSidebarLanternSway, playRouteTransition, syncAllSlidingPills, syncSidebarNavRail, switchSubPanel,
   highlightSavedRow, shakeField, showTetToast, setChapterRailVisible, bindHorizontalScroll3D, bindSurveyWave,
-  applyShiftEmber, getPerfInfo, bindModalSheetDrag,
+  applyShiftEmber, getPerfInfo, bindModalSheetDrag, bindMagnetic,
 } from '/tet-motion.js';
 
 const toast = showTetToast;
@@ -838,7 +838,14 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     const bkStage = $('#dashBkBody', el);
     wireDashBkStage(bkStage);
 
-    $$('[data-n]', el).forEach(x => x.onclick = () => { dashDays = Number(x.dataset.n); stopLive(); tongQuan(el, mySeq, signal); });
+    $$('[data-n]', el).forEach(x => x.onclick = () => {
+      const next = Number(x.dataset.n);
+      if (next === dashDays) return;
+      dashDays = next;
+      $$('[data-n]', el).forEach(b => { const on = Number(b.dataset.n) === next; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+      syncAllSlidingPills(el);
+      stopLive(); tongQuan(el, mySeq, signal);
+    });
     $$('[data-bkview]', el).forEach(x => x.onclick = () => {
       const next = x.dataset.bkview;
       if (next === dashBkView) return;
@@ -1026,7 +1033,14 @@ async function booking(el, mySeq = routeSeq, signal) {
 
       <div id="bkListStage">${buildListStage(all)}</div>`;
 
-    $$('[data-r]', el).forEach(x => x.onclick = () => { bkRange = x.dataset.r; draw(); });
+    $$('[data-r]', el).forEach(x => x.onclick = () => {
+      const next = x.dataset.r;
+      if (next === bkRange) return;
+      bkRange = next;
+      $$('[data-r]', el).forEach(b => { const on = b.dataset.r === next; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+      syncAllSlidingPills(el);
+      draw();
+    });
     $('#bkF1', el)?.addEventListener('change', e => { bkFrom = e.target.value; draw(); });
     $('#bkF2', el)?.addEventListener('change', e => { bkTo = e.target.value; draw(); });
     bindCustomDropdown(el, 'bkStatus', val => { bkStatus = val; withFlip('.bk-card', updateInPlace, el); });
@@ -1128,6 +1142,7 @@ function form(b, redraw) {
       </div>
     </form>`, 'dlg-sm dlg-bk');
   bindModalSheetDrag(d);
+  bindMagnetic(d);
 
   let hasDecor = meta.hasDecor, hasDeposit = meta.hasDeposit;
   const gs = $('#gs', d), sl = $('#gsSlider', d), bb = $('#gsBubble', d);
@@ -1366,6 +1381,7 @@ function statForm(s, d0, done) {
     <div class="form-2col"><div><label for="ge">Tỉ lệ nam/nữ</label><select id="ge">${opts(d0.gender, s.gender)}</select></div><div><label for="cr">Phần đông khách</label><select id="cr">${opts(d0.crowd, s.crowd)}</select></div></div>
     <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="statSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm');
   bindModalSheetDrag(d);
+  bindMagnetic(d);
   $('#f', d).onsubmit = safe(async e => {
     e.preventDefault();
     const dtEl = $('#d', d), rvEl = $('#rv', d), saveBtn = $('#statSaveBtn', d), origTxt = saveBtn.innerHTML;
@@ -1658,12 +1674,24 @@ async function boot() {
     const cur = localStorage.getItem('nv-branch') || 'all';
     if (multi() && !me.branches.some(b => String(b.id) === cur)) localStorage.setItem('nv-branch', 'all');
     const activeCur = localStorage.getItem('nv-branch') || 'all';
+    const existing = $$('[data-br-pill]', bar);
+    if (multi() && existing.length) {
+      existing.forEach(btn => {
+        const on = btn.dataset.brPill === activeCur;
+        btn.classList.toggle('on', on);
+        btn.setAttribute('data-pill-active', String(on));
+      });
+      syncAllSlidingPills(bar);
+      return;
+    }
     const pills = multi()
       ? `<div class="pill-track" data-pill-group="branch">${[{ id: 'all', name: 'Cả chuỗi' }, ...me.branches].map(b => `<button type="button" data-br-pill="${b.id}" data-pill-active="${String(b.id) === activeCur}" class="pill-btn ${String(b.id) === activeCur ? 'on' : ''}">${esc(b.name)}</button>`).join('')}</div>`
       : `<span class="badge pill-decor">${esc(me.branches[0]?.name || 'Chi nhánh')}</span>`;
     bar.innerHTML = `<div class="bb-left"><span class="bb-label">Chi nhánh</span>${pills}</div><button type="button" data-add-bk class="primary bb-add-btn" data-magnetic><span class="mag-inner">${ic('plus')}<span>Thêm booking</span></span></button>`;
     syncAllSlidingPills(bar);
+    bindMagnetic(bar);
     $$('[data-br-pill]', bar).forEach(btn => btn.onclick = () => {
+      if (btn.dataset.brPill === (localStorage.getItem('nv-branch') || 'all')) return;
       clearSwrCache();
       localStorage.setItem('nv-branch', btn.dataset.brPill);
       syncBranchBar();
@@ -1725,6 +1753,7 @@ function changePassword() {
     <div><label for="b">Mật khẩu mới</label><input id="b" type="password" autocomplete="new-password" minlength="6" required></div>
     <div class="row"><button type="button" class="btn-secondary" data-close>Hủy</button><button class="primary" data-magnetic id="pwSaveBtn"><span class="mag-inner">Lưu</span></button></div></form>`, 'dlg-sm');
   bindModalSheetDrag(d);
+  bindMagnetic(d);
   $('#f', d).onsubmit = safe(async e => {
     e.preventDefault();
     const aEl = $('#a', d), bEl = $('#b', d), saveBtn = $('#pwSaveBtn', d), origTxt = saveBtn.innerHTML;
