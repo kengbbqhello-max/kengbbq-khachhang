@@ -1162,28 +1162,36 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
   if (showDepBlock) {
     const depKey = `${b.id}:dep`;
     const depOpen = expandedBkBlocks.has(depKey);
-    const depOverflow = depItems.length > BK_DETAIL_PREVIEW;
-    const moreLbl = `Xem thêm ${depItems.length - BK_DETAIL_PREVIEW} ${isDishList ? 'món' : 'mục'}`;
-    detailBlocks.push(`<div class="bk-detail-box is-deposit ${depOpen ? 'is-expanded' : ''}">
-      <div class="bk-detail-head">
+    const unit = isDishList ? 'món' : 'mục';
+    detailBlocks.push(`<div class="bk-detail-box is-deposit is-collapsible ${depOpen ? 'is-expanded' : ''}">
+      <button type="button" class="bk-detail-head bk-detail-toggle" data-bk-expand="${depKey}" data-more-label="Xem" aria-expanded="${depOpen}">
         <span class="bk-detail-title">${LIXI_ICON()}<span>${isDishList ? 'Món đặt trước' : 'Chi tiết cọc'}</span></span>
-        ${depItems.length >= 2 ? `<span class="bk-detail-count tabular-nums">${depItems.length} ${isDishList ? 'món' : 'mục'}</span>` : ''}
+        <span class="bk-detail-right">
+          <span class="bk-detail-count tabular-nums">${depItems.length} ${unit}</span>
+          <span class="bk-detail-act"><span class="bk-detail-act-lbl">${depOpen ? 'Thu gọn' : 'Xem'}</span>${CHEV_D()}</span>
+        </span>
+      </button>
+      <div class="bk-detail-body">
+        <ul class="bk-order-list">${depItems.map(it => `<li class="bk-order-item"><span class="bk-order-dot" aria-hidden="true"></span><span class="bk-order-name">${esc(it.name)}</span>${it.qty ? `<span class="bk-order-qty tabular-nums">${esc(it.qty)}</span>` : ''}</li>`).join('')}</ul>
+        ${depItems.length >= 5 ? `<button type="button" class="bk-detail-more" data-bk-expand="${depKey}" data-more-label="Xem" aria-expanded="${depOpen}"><span class="bk-detail-act-lbl">Thu gọn</span>${CHEV_D()}</button>` : ''}
       </div>
-      <ul class="bk-order-list">${depItems.map((it, i) => `<li class="bk-order-item ${i >= BK_DETAIL_PREVIEW ? 'is-extra' : ''}"><span class="bk-order-dot" aria-hidden="true"></span><span class="bk-order-name">${esc(it.name)}</span>${it.qty ? `<span class="bk-order-qty tabular-nums">${esc(it.qty)}</span>` : ''}</li>`).join('')}</ul>
-      ${depOverflow ? `<button type="button" class="bk-detail-more" data-bk-expand="${depKey}" data-more-label="${esc(moreLbl)}" aria-expanded="${depOpen}"><span>${depOpen ? 'Thu gọn' : esc(moreLbl)}</span>${CHEV_D()}</button>` : ''}
     </div>`);
   }
   if (showDecorBlock) {
     const decKey = `${b.id}:dec`;
     const decOpen = expandedBkBlocks.has(decKey);
-    const decOverflow = decLines.length > BK_DETAIL_PREVIEW || cleanDecorNote.length > 220;
-    const moreLbl = decLines.length > BK_DETAIL_PREVIEW ? `Xem thêm ${decLines.length - BK_DETAIL_PREVIEW} dòng` : 'Xem thêm';
-    detailBlocks.push(`<div class="bk-detail-box is-decor ${decOpen ? 'is-expanded' : ''}">
-      <div class="bk-detail-head">
+    detailBlocks.push(`<div class="bk-detail-box is-decor is-collapsible ${decOpen ? 'is-expanded' : ''}">
+      <button type="button" class="bk-detail-head bk-detail-toggle" data-bk-expand="${decKey}" data-more-label="Xem" aria-expanded="${decOpen}">
         <span class="bk-detail-title">${MAI_ICON()}<span>Chi tiết decor</span></span>
+        <span class="bk-detail-right">
+          ${decLines.length >= 2 ? `<span class="bk-detail-count is-decor tabular-nums">${decLines.length} dòng</span>` : ''}
+          <span class="bk-detail-act"><span class="bk-detail-act-lbl">${decOpen ? 'Thu gọn' : 'Xem'}</span>${CHEV_D()}</span>
+        </span>
+      </button>
+      <div class="bk-detail-body">
+        <div class="bk-detail-text">${esc(cleanDecorNote)}</div>
+        ${decLines.length >= 5 ? `<button type="button" class="bk-detail-more" data-bk-expand="${decKey}" data-more-label="Xem" aria-expanded="${decOpen}"><span class="bk-detail-act-lbl">Thu gọn</span>${CHEV_D()}</button>` : ''}
       </div>
-      <div class="bk-detail-text ${decOverflow ? 'is-clamped' : ''}">${esc(cleanDecorNote)}</div>
-      ${decOverflow ? `<button type="button" class="bk-detail-more" data-bk-expand="${decKey}" data-more-label="${esc(moreLbl)}" aria-expanded="${decOpen}"><span>${decOpen ? 'Thu gọn' : esc(moreLbl)}</span>${CHEV_D()}</button>` : ''}
     </div>`);
   }
   if (meta.note) {
@@ -1194,7 +1202,7 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
     const moreLbl = noteLines.length > BK_DETAIL_PREVIEW ? `Xem thêm ${noteLines.length - BK_DETAIL_PREVIEW} dòng` : 'Xem thêm';
     detailBlocks.push(`<div class="bk-detail-box is-note ${noteOpen ? 'is-expanded' : ''}">
       <div class="bk-note-row">${ic('clipboard')}<div class="bk-detail-text ${noteOverflow ? 'is-clamped' : ''}">${esc(meta.note)}</div></div>
-      ${noteOverflow ? `<button type="button" class="bk-detail-more" data-bk-expand="${noteKey}" data-more-label="${esc(moreLbl)}" aria-expanded="${noteOpen}"><span>${noteOpen ? 'Thu gọn' : esc(moreLbl)}</span>${CHEV_D()}</button>` : ''}
+      ${noteOverflow ? `<button type="button" class="bk-detail-more" data-bk-expand="${noteKey}" data-more-label="${esc(moreLbl)}" aria-expanded="${noteOpen}"><span class="bk-detail-act-lbl">${noteOpen ? 'Thu gọn' : esc(moreLbl)}</span>${CHEV_D()}</button>` : ''}
     </div>`);
   }
   const detailStackHtml = detailBlocks.length ? `<div class="bk-detail-stack">${detailBlocks.join('')}</div>` : '';
@@ -1372,9 +1380,11 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
     if (!box) return;
     const next = !box.classList.contains('is-expanded');
     box.classList.toggle('is-expanded', next);
-    btn.setAttribute('aria-expanded', String(next));
-    const lbl = btn.querySelector('span');
-    if (lbl) lbl.textContent = next ? 'Thu gọn' : (btn.dataset.moreLabel || 'Xem thêm');
+    box.querySelectorAll('[data-bk-expand]').forEach(t => {
+      t.setAttribute('aria-expanded', String(next));
+      const lbl = t.querySelector('.bk-detail-act-lbl');
+      if (lbl) lbl.textContent = next ? 'Thu gọn' : (t.dataset.moreLabel || 'Xem');
+    });
     if (next) expandedBkBlocks.add(key); else expandedBkBlocks.delete(key);
   });
   // Staggered '...' popover menu toggle

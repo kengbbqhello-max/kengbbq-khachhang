@@ -2433,6 +2433,9 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   border-color: rgba(240, 203, 123, 0.34);
   box-shadow: inset 0 1px 0 rgba(252, 233, 184, 0.1);
 }
+.bk-detail-box.is-collapsible {
+  padding: 0; overflow: hidden;
+}
 .bk-detail-box.is-note {
   padding: 6px 10px;
 }
@@ -2441,8 +2444,41 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   margin-bottom: 6px; padding-bottom: 5px;
   border-bottom: 1px dashed rgba(255, 244, 214, 0.12);
 }
-.bk-detail-box.is-deposit .bk-detail-head { border-bottom-color: rgba(108, 232, 191, 0.2); }
-.bk-detail-box.is-decor .bk-detail-head { border-bottom-color: rgba(240, 203, 123, 0.2); }
+button.bk-detail-toggle {
+  width: 100%; margin: 0; padding: 7px 11px !important; border: 0 !important;
+  border-radius: 10px !important; background: transparent !important; box-shadow: none !important;
+  text-align: left; cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bk-detail-box.is-deposit button.bk-detail-toggle:hover { background: rgba(45, 201, 151, 0.1) !important; }
+  .bk-detail-box.is-decor button.bk-detail-toggle:hover { background: rgba(240, 203, 123, 0.1) !important; }
+}
+.bk-detail-box.is-collapsible.is-expanded button.bk-detail-toggle {
+  border-radius: 10px 10px 0 0 !important;
+  border-bottom: 1px dashed rgba(255, 244, 214, 0.14) !important;
+}
+.bk-detail-box.is-deposit.is-expanded button.bk-detail-toggle { border-bottom-color: rgba(108, 232, 191, 0.22) !important; }
+.bk-detail-box.is-decor.is-expanded button.bk-detail-toggle { border-bottom-color: rgba(240, 203, 123, 0.22) !important; }
+.bk-detail-right {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+}
+.bk-detail-act {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: rgba(255, 244, 214, 0.08); color: #FCE8A6;
+  border: 1px solid rgba(240, 203, 123, 0.3);
+}
+.bk-detail-box.is-deposit .bk-detail-act {
+  background: rgba(18, 76, 56, 0.56); color: #8EFAD5;
+  border-color: rgba(76, 224, 178, 0.38);
+}
+.bk-detail-act svg { width: 12px; height: 12px; transition: transform 0.2s ease; }
+.bk-detail-box.is-expanded .bk-detail-act svg { transform: rotate(180deg); }
+.bk-detail-body {
+  display: none; padding: 7px 11px 9px;
+}
+.bk-detail-box.is-expanded .bk-detail-body { display: block; }
 .bk-detail-title {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase;
@@ -2455,6 +2491,10 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   background: rgba(12, 54, 40, 0.65); color: #A6FCE0;
   border: 1px solid rgba(108, 232, 191, 0.32);
 }
+.bk-detail-count.is-decor {
+  background: rgba(94, 18, 24, 0.65); color: #FCE8A6;
+  border-color: rgba(240, 203, 123, 0.34);
+}
 .bk-order-list {
   list-style: none; margin: 0; padding: 0;
   display: flex; flex-direction: column; gap: 4px;
@@ -2464,8 +2504,6 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   color: #F4E9D8;
 }
 .bk-order-item + .bk-order-item { border-top: 1px solid rgba(108, 232, 191, 0.08); padding-top: 4px; }
-.bk-order-item.is-extra { display: none; }
-.bk-detail-box.is-expanded .bk-order-item.is-extra { display: flex; }
 .bk-order-dot {
   width: 5px; height: 5px; border-radius: 99px; flex-shrink: 0; align-self: center;
   background: #4CE0B2; box-shadow: 0 0 6px rgba(76, 224, 178, 0.65);
@@ -2493,7 +2531,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   display: block; -webkit-line-clamp: unset; overflow: visible;
 }
 .bk-detail-more {
-  margin-top: 6px; padding: 3px 10px !important; border-radius: 999px !important;
+  margin-top: 7px; padding: 3px 10px !important; border-radius: 999px !important;
   display: inline-flex; align-items: center; gap: 5px;
   font-size: 11.5px; font-weight: 700; cursor: pointer;
   background: rgba(255, 244, 214, 0.08); color: #FCE8A6;
@@ -2514,6 +2552,9 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 @media (max-width: 640px) {
   .bk-detail-stack { margin-top: 7px; gap: 5px; }
   .bk-detail-box { padding: 7px 9px; font-size: 12px; border-radius: 10px; }
+  .bk-detail-box.is-collapsible { padding: 0; }
+  button.bk-detail-toggle { padding: 6px 9px !important; }
+  .bk-detail-body { padding: 6px 9px 8px; }
   .bk-order-qty { font-size: 11px; padding: 1px 7px; }
 }
 @media (max-width: 640px) {
