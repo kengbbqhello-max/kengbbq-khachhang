@@ -3686,12 +3686,16 @@ textarea:-webkit-autofill, select:-webkit-autofill {
 }
 
 dialog, dialog:modal { overscroll-behavior: contain; }
-@media (pointer: coarse) {
+@media (min-width: 641px) {
   dialog.has-kb, dialog.has-kb:modal {
-    max-height: calc(var(--dlg-vh, 100dvh) * 0.92);
+    position: fixed; top: 10px; bottom: auto; margin: 0 auto;
+    max-height: calc(var(--dlg-vh, 100dvh) - 20px);
+  }
+  dialog.dlg-flex.has-kb[open] {
+    max-height: calc(var(--dlg-vh, 100dvh) - 20px);
   }
   dialog.dlg-flex.has-kb .dlg-scroll-body {
-    max-height: calc(var(--dlg-vh, 100dvh) * 0.92 - 148px);
+    max-height: calc(var(--dlg-vh, 100dvh) - 168px);
   }
   dialog.dlg-flex.has-kb .dlg-foot-row { padding-bottom: 12px; }
 }

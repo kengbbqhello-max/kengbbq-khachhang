@@ -1027,13 +1027,21 @@ export function openTetDialog(html, cls = '') {
   });
   const vv = window.visualViewport;
   const isTouchOrNarrow = () => window.innerWidth <= 1023 || IS_TOUCH_DEV();
+  let openInitW = window.innerWidth;
+  let openInitH = Math.max(window.innerHeight, vv?.height || 0);
   let lastVvh = 0, lastHasKb = null, vvTimer = 0;
   const syncDlgVh = (immediate = false) => {
     if (!d.isConnected) return;
-    if (vv && isTouchOrNarrow()) {
-      const vvh = Math.max(240, Math.round(vv.height));
-      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      const hasKb = kb > 40;
+    if (Math.abs(window.innerWidth - openInitW) > 40) {
+      openInitW = window.innerWidth;
+      openInitH = Math.max(window.innerHeight, vv?.height || 0);
+    }
+    if (isTouchOrNarrow()) {
+      const vvh = Math.max(240, Math.round(vv ? Math.min(vv.height, window.innerHeight) : window.innerHeight));
+      if (vvh > openInitH) openInitH = vvh;
+      const vvDiff = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      const kb = Math.max(vvDiff, Math.max(0, Math.round(openInitH - vvh)));
+      const hasKb = kb > 120;
       if (!immediate && hasKb === lastHasKb && Math.abs(vvh - lastVvh) < 12) return;
       lastVvh = vvh; lastHasKb = hasKb;
       if (window.innerWidth <= 640 || hasKb) {
