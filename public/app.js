@@ -1210,9 +1210,9 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
   const statusPillHtml = b.status === 'daden'
     ? `<span class="chop-stamp ${slapCls}">ĐÃ ĐÓN</span>`
     : (isActive && timing === 'late')
-      ? `<span class="badge bad">${ic('alert')}Quá giờ${tInfo.diff > 0 && tInfo.diff <= 180 ? ` · Trễ ${tInfo.diff}p` : ''}</span>`
+      ? `<span class="badge bad bk-st-live"><span class="bk-st-dot is-bad" aria-hidden="true"></span>Quá giờ${tInfo.diff > 0 && tInfo.diff <= 180 ? ` · Trễ ${tInfo.diff}p` : ''}</span>`
       : (isActive && timing === 'soon')
-        ? `<span class="badge warn">Sắp đến${tInfo.diff > 0 ? ` · ${tInfo.diff}p` : ' · Đúng giờ'}</span>`
+        ? `<span class="badge warn bk-st-live"><span class="bk-st-dot is-warn" aria-hidden="true"></span>Sắp đến${tInfo.diff > 0 ? ` · ${tInfo.diff}p` : ' · Đúng giờ'}</span>`
         : `<span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span>`;
   const metaParts = [
     showBranch && b.branch ? `<span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(b.branch)}</span>` : '',
@@ -1221,7 +1221,8 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
     depPill,
   ].filter(Boolean);
 
-  const cardInner = `<div class="bk-card row-scroll-item ${timeline ? 'is-timeline-card card-interactive spotlight-card' : ''} ${railCls} ${dim ? 'is-dim' : isSettled && timeline ? 'is-settled' : ''} ${timeline ? (justUpdatedBkId === b.id ? 'just-saved-pulse' : '') : updCls}" data-bk-id="${b.id}" ${flipAttr}>
+  const isVip = meta.hasDeposit || meta.hasDecor || b.guests >= 10;
+  const cardInner = `<div class="bk-card row-scroll-item ${timeline ? 'is-timeline-card card-interactive spotlight-card' : ''} ${railCls} ${isVip && isActive ? 'is-vip-card' : ''} ${dim ? 'is-dim' : isSettled && timeline ? 'is-settled' : ''} ${timeline ? (justUpdatedBkId === b.id ? 'just-saved-pulse' : '') : updCls}" data-bk-id="${b.id}" ${flipAttr}>
     <div class="bk-card-top ${metaParts.length ? 'has-meta' : ''}">
       <div class="bk-time-pill ${pillStateCls} ${timeline ? 'hide-sm-up' : ''}">
         <span class="ln-cap ln-cap-top" aria-hidden="true"></span>
@@ -1875,6 +1876,36 @@ async function booking(el, mySeq = routeSeq, signal) {
       + (chuaN || bkStatus === 'khongden' ? `<button type="button" class="bk-kpi-pill is-crimson ${bkStatus === 'khongden' ? 'is-active' : ''}" data-kpi-status="khongden"><strong>${chuaN}</strong> chưa đến</button>` : '');
   };
 
+  const buildProgressBar = all => {
+    const live_ = all.filter(b => b.status !== 'huy');
+    if (!live_.length) return '';
+    const arrivedN = live_.filter(b => b.status === 'daden').length;
+    const waitN = live_.filter(b => b.status === 'moi' || b.status === 'xacnhan').length;
+    const totalN = live_.length;
+    const pct = Math.round((arrivedN / totalN) * 100);
+    const waitPct = Math.round((waitN / totalN) * 100);
+    const totalGuests = live_.reduce((s, b) => s + b.guests, 0);
+    const arrivedGuests = live_.filter(b => b.status === 'daden').reduce((s, b) => s + b.guests, 0);
+    return `<div class="bk-shift-meter" aria-label="Tiến độ đón khách ${pct}%">
+      <div class="bk-shift-bar" aria-hidden="true">
+        <span class="bk-shift-fill is-jade" style="width:${pct}%"></span>
+        <span class="bk-shift-fill is-amber" style="width:${waitPct}%"></span>
+      </div>
+      <div class="bk-shift-meta tabular-nums">
+        <span class="bk-shift-label">Nhịp đón ca · <strong class="text-jade">${arrivedN}/${totalN}</strong> bàn (${pct}%)</span>
+        <span class="bk-shift-guests">${arrivedGuests ? `<strong class="text-jade">${arrivedGuests}</strong>/` : ''}<strong class="text-gold">${totalGuests}</strong> khách</span>
+      </div>
+    </div>`;
+  };
+
+  const syncQuickCounts = all => {
+    const decN = all.filter(b => parseBookingMeta(b.note).hasDecor).length;
+    const depN = all.filter(b => parseBookingMeta(b.note).hasDeposit).length;
+    const dEl = $('#bkCntDecor', el), pEl = $('#bkCntDep', el);
+    if (dEl) { dEl.textContent = decN ? String(decN) : ''; dEl.hidden = !decN; }
+    if (pEl) { pEl.textContent = depN ? String(depN) : ''; pEl.hidden = !depN; }
+  };
+
   const renderTimelineRows = (rows, dayStr, showNowLine = false) => {
     const useWaves = rows.length >= 4;
     const waveTotals = {};
@@ -1901,7 +1932,7 @@ async function booking(el, mySeq = routeSeq, signal) {
         if (w.id !== lastWave) {
           lastWave = w.id;
           const wt = waveTotals[w.id];
-          parts.push(`<div class="bk-wave-hdr ${w.peak ? 'is-peak' : ''}"><span class="bk-wave-dot" aria-hidden="true"></span><span class="bk-wave-name">${w.label}</span><span class="bk-wave-stat tabular-nums">${wt.n} lượt · ${wt.g} khách</span></div>`);
+          parts.push(`<div class="bk-wave-hdr ${w.peak ? 'is-peak' : ''}"><span class="bk-wave-dot" aria-hidden="true"></span><span class="bk-wave-name">${w.peak ? SPARK_ICON() : ''}<span>${w.label}</span></span><span class="bk-wave-stat tabular-nums">${wt.n} lượt · ${wt.g} khách</span><span class="bk-wave-rule" aria-hidden="true"></span></div>`);
         }
       }
       parts.push(renderBkCard(b, showBranchCol(), { timeline: true }));
@@ -2014,6 +2045,9 @@ async function booking(el, mySeq = routeSeq, signal) {
   const updateInPlace = () => {
     const readout = $('#bkReadout', el);
     if (readout) readout.innerHTML = buildSummaryChips(cachedAll);
+    const meter = $('#bkShiftMeterWrap', el);
+    if (meter) meter.innerHTML = buildProgressBar(cachedAll);
+    syncQuickCounts(cachedAll);
     const st = $('#bkListStage', el);
     if (!st) return;
     st.innerHTML = buildListStage(cachedAll);
@@ -2025,13 +2059,25 @@ async function booking(el, mySeq = routeSeq, signal) {
     if (!force && sig === lastSig) return;
     lastSig = sig;
     cachedAll = all;
+    const decCount = all.filter(b => parseBookingMeta(b.note).hasDecor).length;
+    const depCount = all.filter(b => parseBookingMeta(b.note).hasDeposit).length;
     el.innerHTML = `
-      <div class="bk-hero-banner bk-cmd-deck">
+      <div class="bk-hero-banner bk-cmd-deck bk-royal-deck">
+        <svg class="bk-deck-ornament" viewBox="0 0 360 150" fill="none" aria-hidden="true">
+          <circle cx="304" cy="46" r="88" stroke="#F8D26A" stroke-opacity="0.16" stroke-width="1"/>
+          <circle cx="304" cy="46" r="64" stroke="#F8D26A" stroke-opacity="0.22" stroke-width="0.9" stroke-dasharray="4 5"/>
+          <circle cx="304" cy="46" r="36" fill="#E8BE67" fill-opacity="0.06" stroke="#FCE9B8" stroke-opacity="0.22" stroke-width="0.8"/>
+          <path d="M210 132 Q256 96 304 114 T360 98" stroke="#E8BE67" stroke-opacity="0.2" stroke-width="1.1" stroke-linecap="round"/>
+          <path d="M304 4v14M296 18h16l3 14-3 14h-16l-3-14 3-14ZM304 46v10" stroke="#FDE078" stroke-opacity="0.28" stroke-width="1.1" stroke-linejoin="round"/>
+        </svg>
         <div class="bk-cmd-head">
           <div class="bk-hero-left">
             <div class="bk-hero-crest" aria-hidden="true">${ic('calendar')}</div>
             <div class="bk-hero-copy">
-              <h1 class="page-h1 bk-hero-h1" aria-label="Booking">${revealChars('Booking')}</h1>
+              <div class="bk-title-line">
+                <h1 class="page-h1 bk-hero-h1" aria-label="Booking">${revealChars('Booking')}</h1>
+                <span class="bk-branch-pill-sub">${esc(activeBranchName())}</span>
+              </div>
               <div id="bkReadout" class="bk-kpi-strip tabular-nums">${buildSummaryChips(all)}</div>
             </div>
           </div>
@@ -2039,14 +2085,19 @@ async function booking(el, mySeq = routeSeq, signal) {
             ${[['homnay', 'Hôm nay'], ['ngaymai', 'Ngày mai'], ['tuan', '7 ngày tới'], ['tuy', 'Tùy chọn']].map(([k, l]) => `<button type="button" data-r="${k}" data-pill-active="${bkRange === k}" class="pill-btn ${bkRange === k ? 'on' : ''}">${l}</button>`).join('')}
           </div>
         </div>
+        <div id="bkShiftMeterWrap">${buildProgressBar(all)}</div>
         ${bkRange === 'tuy' ? `<div class="bk-date-bar bk-cmd-dates">
           <div class="flex-row"><label for="bkF1" style="margin:0">Từ ngày</label>${dateWrapHtml(`<input type="date" id="bkF1" value="${curFrom}">`, true)}</div>
           <div class="flex-row"><label for="bkF2" style="margin:0">Đến ngày</label>${dateWrapHtml(`<input type="date" id="bkF2" value="${curTo}">`, true)}</div>
         </div>` : ''}
         <div class="bk-toolbar-top bk-cmd-filters">
-          <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="bkSearchInput" type="search" enterkeyhint="search" value="${esc(bkSearch)}" placeholder="Tìm tên, SĐT..."></div>
+          <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="bkSearchInput" type="search" enterkeyhint="search" value="${esc(bkSearch)}" placeholder="Tìm tên, SĐT, món đặt..."></div>
           ${customDropdownHtml({ id: 'bkStatus', value: bkStatus, options: [{ value: '', label: 'Mọi trạng thái' }, ...Object.entries(ST_FILT).map(([value, label]) => ({ value, label }))], ariaLabel: 'Lọc trạng thái' })}
-          <div class="pill-track" data-pill-group="bkQuick">${[['all', 'Tất cả'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-q="${k}" data-pill-active="${bkQuick === k}" class="pill-btn ${bkQuick === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+          <div class="pill-track" data-pill-group="bkQuick">
+            <button type="button" data-q="all" data-pill-active="${bkQuick === 'all'}" class="pill-btn ${bkQuick === 'all' ? 'on' : ''}">Tất cả</button>
+            <button type="button" data-q="decor" data-pill-active="${bkQuick === 'decor'}" class="pill-btn ${bkQuick === 'decor' ? 'on' : ''}"><span>Có decor</span><span id="bkCntDecor" class="bk-q-cnt tabular-nums" ${decCount ? '' : 'hidden'}>${decCount || ''}</span></button>
+            <button type="button" data-q="deposit" data-pill-active="${bkQuick === 'deposit'}" class="pill-btn ${bkQuick === 'deposit' ? 'on' : ''}"><span>Có cọc</span><span id="bkCntDep" class="bk-q-cnt tabular-nums" ${depCount ? '' : 'hidden'}>${depCount || ''}</span></button>
+          </div>
         </div>
       </div>
 
