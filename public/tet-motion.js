@@ -1060,8 +1060,8 @@ export function openTetDialog(html, cls = '') {
     }
   };
   const onVvResize = () => {
-    clearTimeout(vvTimer);
-    vvTimer = setTimeout(() => syncDlgVh(false), 90);
+    if (vvTimer) return;
+    vvTimer = requestAnimationFrame(() => { vvTimer = 0; syncDlgVh(false); });
   };
   let focusScrollT = 0;
   const onFocusIn = e => {
@@ -1080,7 +1080,7 @@ export function openTetDialog(html, cls = '') {
   d.addEventListener('cancel', e => { e.preventDefault(); closeSmooth(); });
   d.addEventListener('close', () => {
     clearTimeout(focusScrollT);
-    clearTimeout(vvTimer);
+    if (vvTimer) { cancelAnimationFrame(vvTimer); vvTimer = 0; }
     vv?.removeEventListener('resize', onVvResize);
     window.removeEventListener('resize', onVvResize);
     openDlgCount = Math.max(0, openDlgCount - 1);
