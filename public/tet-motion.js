@@ -600,7 +600,7 @@ function ensureParallaxBg() {
   el.innerHTML = `
     <div class="px-plane px-starfield" data-speed="0.06"></div>
     <div class="px-plane px-coin-lattice" data-speed="0.14"></div>
-    <svg class="px-dongson-bg dongson-spin-slow" viewBox="0 0 400 400" fill="none">
+    <svg class="px-dongson-bg dongson-spin-slow" width="0" height="0" viewBox="0 0 400 400" fill="none">
       <circle cx="200" cy="200" r="192" stroke="#E8BE67" stroke-width="1.2"/>
       <circle cx="200" cy="200" r="168" stroke="#E8BE67" stroke-width="0.9" stroke-dasharray="6 8"/>
       <circle cx="200" cy="200" r="138" stroke="#FCE9B8" stroke-width="0.8"/>
@@ -610,23 +610,23 @@ function ensureParallaxBg() {
       <path d="M66 66 L191 186 L334 66 L214 191 L334 334 L209 214 L66 334 L186 209 Z" stroke="#FCE9B8" stroke-width="0.7" opacity="0.45"/>
     </svg>
     <div class="px-plane px-cloud-ridges" data-speed="0.28">
-      <svg class="px-ridge-svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
+      <svg class="px-ridge-svg" width="0" height="0" viewBox="0 0 1440 320" preserveAspectRatio="none">
         <path d="M0 240 Q180 150 390 215 T810 185 T1220 210 Q1350 175 1440 210 L1440 320 L0 320 Z" fill="#3A1113" stroke="#E8BE67" stroke-opacity="0.45" stroke-width="1.2"/>
         <path d="M0 278 Q240 210 520 258 T1040 238 Q1280 210 1440 264 L1440 320 L0 320 Z" fill="#21090A" stroke="#E8BE67" stroke-opacity="0.28" stroke-width="1"/>
       </svg>
-      <svg class="px-cloud-svg" viewBox="0 0 280 90" fill="none">
+      <svg class="px-cloud-svg" width="0" height="0" viewBox="0 0 280 90" fill="none">
         <path class="svg-draw-line" d="M12 68 Q44 38 78 52 Q104 20 142 36 Q168 18 198 44 Q236 32 268 68" stroke="#E8BE67" stroke-width="1.6" stroke-linecap="round"/>
         <path d="M40 78 Q88 54 134 68 Q178 46 232 76" stroke="#FCE9B8" stroke-width="1" stroke-linecap="round"/>
       </svg>
     </div>
     <div class="px-plane px-moon-glow" data-speed="-0.18">
-      <svg class="px-moon-svg" viewBox="0 0 200 200" fill="none">
+      <svg class="px-moon-svg" width="0" height="0" viewBox="0 0 200 200" fill="none">
         <circle cx="100" cy="100" r="78" stroke="#E8BE67" stroke-width="1" stroke-dasharray="6 6"/>
         <circle cx="100" cy="100" r="56" fill="#FCE9B8" fill-opacity="0.18"/>
       </svg>
     </div>
     <div class="px-plane px-side-lantern" data-speed="0.38">
-      <svg class="px-side-lantern-svg lantern-swing" viewBox="0 0 44 84">
+      <svg class="px-side-lantern-svg lantern-swing" width="0" height="0" viewBox="0 0 44 84">
         <line x1="22" y1="0" x2="22" y2="16" stroke="#E8BE67" stroke-width="1.3"/>
         <path d="M14 16 L30 16 L34 32 L30 48 L14 48 L10 32 Z" fill="#A61822" stroke="#FCE9B8" stroke-width="1"/>
         <circle cx="22" cy="32" r="8" fill="#FFE89C" opacity="0.55"/>
