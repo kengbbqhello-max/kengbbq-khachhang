@@ -350,8 +350,9 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     const nh = Math.max(120, Math.min(window.innerHeight, Math.floor(r.height)));
     if (Math.abs(nw - w) <= 2 && Math.abs(nh - h) <= 2) return;
     w = nw; h = nh;
-    const isCoarse = window.matchMedia?.('(pointer: coarse)')?.matches;
-    dpr = Math.min(isCoarse ? 1.5 : 2, window.devicePixelRatio || 1);
+    const isTouch = window.matchMedia?.('(pointer: coarse)')?.matches || ('ontouchstart' in window && Math.min(window.innerWidth, window.innerHeight) <= 1024);
+    const maxDpr = isTouch ? (nw * nh > 500000 ? 1 : 1.35) : 2;
+    dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
     cv.width = Math.floor(w * dpr);
     cv.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -919,8 +920,9 @@ function getBurstSprite(kind, color) {
 
 function resizeBurstCanvas() {
   if (!burstCv || !burstCtx || !burstActive) return;
-  const isCoarse = window.matchMedia?.('(pointer: coarse)')?.matches;
-  const dpr = Math.min(isCoarse ? 1.5 : 2, window.devicePixelRatio || 1);
+  const isTouch = window.matchMedia?.('(pointer: coarse)')?.matches || ('ontouchstart' in window && Math.min(window.innerWidth, window.innerHeight) <= 1024);
+  const maxDpr = isTouch ? (window.innerWidth * window.innerHeight > 500000 ? 1 : 1.35) : 2;
+  const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
   burstCv.width = Math.floor(window.innerWidth * dpr);
   burstCv.height = Math.floor(window.innerHeight * dpr);
   burstCv.style.width = window.innerWidth + 'px';

@@ -2433,7 +2433,7 @@ async function feedback(el, mySeq = routeSeq, signal) {
         <div id="fbSvCards" class="fb-sv-cards"></div>
         <div id="fbSvMoreWrap"></div>`;
 
-        const mqSv = window.matchMedia('(max-width: 760px)');
+        const mqSv = window.matchMedia('(max-width: 1080px)');
         const paintSv = ({ append = null } = {}) => {
           const showBr = showBranchCol();
           const isMob = mqSv.matches;
@@ -2909,7 +2909,7 @@ async function thongKe(el, mySeq = routeSeq, signal) {
       }));
     };
 
-    const mqSt = window.matchMedia('(max-width: 760px)');
+    const mqSt = window.matchMedia('(max-width: 1120px)');
     const renderStatRows = () => {
       const qTxt = stSearch.trim().toLowerCase();
       const filtered = d.list.filter(r => {
@@ -3316,7 +3316,7 @@ async function boot() {
       if (btn.dataset.brPill === (localStorage.getItem('nv-branch') || 'all')) return;
       localStorage.setItem('nv-branch', btn.dataset.brPill);
       syncBranchBar();
-      route();
+      reloadInPlace();
     });
   };
   syncBranchBar();
@@ -3339,12 +3339,24 @@ async function boot() {
     if (t.hasAttribute('data-pw')) changePassword();
   });
 
-  let routeFirst = true;
+  let routeFirst = true, currentRouteId = items[0].id;
+  async function reloadInPlace() {
+    if (loggingOut) return;
+    stopLive(); activeRedraw = null;
+    const item = items.find(i => i.id === currentRouteId) || items[0];
+    const mySeq = ++routeSeq;
+    routeAc?.abort();
+    routeAc = new AbortController();
+    const view = $('#view');
+    try { await item.fn(view, mySeq, routeAc.signal); }
+    catch (e) { if (e?.name !== 'AbortError' && mySeq === routeSeq) view.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+  }
   async function route() {
     if (loggingOut) return;
     stopLive(); cleanupViewMotion(); activeRedraw = null;
     let id = location.hash.replace(/^#\/?/, '').split('?')[0];
     const home = items[0].id; if (!ids.has(id)) { if (id) return (location.hash = '#/' + home); id = home; }
+    currentRouteId = id;
     const nextIdx = items.findIndex(i => i.id === id);
     const forward = nextIdx >= prevRouteIdx;
     prevRouteIdx = Math.max(0, nextIdx);

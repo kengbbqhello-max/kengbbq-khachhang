@@ -56,6 +56,7 @@ function tweenValue(start, target, durMs, delayMs, onUpdate, onComplete) {
 const PREF_KEY = 'keng-tet-fx';
 const REDUCED = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COARSE = () => window.matchMedia('(pointer: coarse)').matches;
+const IS_TOUCH_DEV = () => COARSE() || ('ontouchstart' in window && Math.min(window.innerWidth, window.innerHeight) <= 1024);
 const DEFAULT_PREFS = { maiIntensity: 70, soundEnabled: true, soundVolume: 78, ambientFxEnabled: true, fxLevel: '', soundV: 2, petalV: 2 };
 
 export function getTetPrefs() {
@@ -1025,13 +1026,16 @@ export function openTetDialog(html, cls = '') {
     }
   });
   const vv = window.visualViewport;
-  const isTouchOrNarrow = () => window.innerWidth <= 640 || COARSE();
-  const syncDlgVh = () => {
+  const isTouchOrNarrow = () => window.innerWidth <= 1023 || IS_TOUCH_DEV();
+  let lastVvh = 0, lastHasKb = null, vvTimer = 0;
+  const syncDlgVh = (immediate = false) => {
     if (!d.isConnected) return;
     if (vv && isTouchOrNarrow()) {
       const vvh = Math.max(240, Math.round(vv.height));
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       const hasKb = kb > 40;
+      if (!immediate && hasKb === lastHasKb && Math.abs(vvh - lastVvh) < 12) return;
+      lastVvh = vvh; lastHasKb = hasKb;
       if (window.innerWidth <= 640 || hasKb) {
         d.style.setProperty('--dlg-vh', `${vvh}px`);
         d.style.setProperty('--dlg-kb', `${kb}px`);
@@ -1041,10 +1045,15 @@ export function openTetDialog(html, cls = '') {
       }
       d.classList.toggle('has-kb', hasKb);
     } else {
+      lastVvh = 0; lastHasKb = false;
       d.style.removeProperty('--dlg-vh');
       d.style.removeProperty('--dlg-kb');
       d.classList.remove('has-kb');
     }
+  };
+  const onVvResize = () => {
+    clearTimeout(vvTimer);
+    vvTimer = setTimeout(() => syncDlgVh(false), 90);
   };
   let focusScrollT = 0;
   const onFocusIn = e => {
@@ -1053,20 +1062,19 @@ export function openTetDialog(html, cls = '') {
     if (!inp || !d.contains(inp)) return;
     clearTimeout(focusScrollT);
     focusScrollT = setTimeout(() => {
-      syncDlgVh();
+      syncDlgVh(true);
       try { inp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch {}
-    }, 190);
+    }, 220);
   };
   d.addEventListener('focusin', onFocusIn);
-  vv?.addEventListener('resize', syncDlgVh);
-  vv?.addEventListener('scroll', syncDlgVh);
-  window.addEventListener('resize', syncDlgVh, { passive: true });
+  vv?.addEventListener('resize', onVvResize);
+  window.addEventListener('resize', onVvResize, { passive: true });
   d.addEventListener('cancel', e => { e.preventDefault(); closeSmooth(); });
   d.addEventListener('close', () => {
     clearTimeout(focusScrollT);
-    vv?.removeEventListener('resize', syncDlgVh);
-    vv?.removeEventListener('scroll', syncDlgVh);
-    window.removeEventListener('resize', syncDlgVh);
+    clearTimeout(vvTimer);
+    vv?.removeEventListener('resize', onVvResize);
+    window.removeEventListener('resize', onVvResize);
     openDlgCount = Math.max(0, openDlgCount - 1);
     if (openDlgCount === 0) {
       document.body.style.overflow = '';
@@ -1094,7 +1102,7 @@ export function openTetDialog(html, cls = '') {
   openDlgCount++;
   document.body.style.overflow = 'hidden';
   document.body.classList.add('has-modal-focus');
-  syncDlgVh();
+  syncDlgVh(true);
   d.showModal();
   bindModalSheetDrag(d, closeSmooth);
   if (!COARSE()) bindMagnetic(d);
@@ -1415,15 +1423,17 @@ function bindScrollEngine() {
     }
 
     if (isReduced) return;
-    const maxTravel = cachedVh * 0.092;
-    for (let i = 0; i < planes.length; i++) {
-      const py = Math.max(-maxTravel, Math.min(maxTravel, -currentY * planes[i].sp));
-      planes[i].el.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
+    const isTouch = IS_TOUCH_DEV();
+    if (!isTouch && vw >= 1024) {
+      const maxTravel = cachedVh * 0.092;
+      for (let i = 0; i < planes.length; i++) {
+        const py = Math.max(-maxTravel, Math.min(maxTravel, -currentY * planes[i].sp));
+        planes[i].el.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
+      }
     }
     activeEnv3D?.setScroll(pct, scrollVel);
     if (currentY < 620) activeMorph?.scrubProgress(pct);
 
-    const isTouch = COARSE();
     if (heroEl && heroEl.isConnected) {
       if (currentY <= 2) {
         heroEl.style.transform = isTouch ? 'translate3d(0, 0px, 0)' : 'perspective(1100px) translate3d(0, 0px, 0) scale(1)';

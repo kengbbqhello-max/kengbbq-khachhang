@@ -1495,6 +1495,12 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 .hero-year-ribbon .yr-dia {
   width: 5px; height: 5px; transform: rotate(45deg); background: #FDE078; flex-shrink: 0;
 }
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .hero-cap { padding: 10px 10px 9px; }
+  .hero-cap-head { font-size: 11.5px; gap: 4px; white-space: nowrap; }
+  .hero-cap-head svg { width: 13px; height: 13px; }
+  .hero-cap .val { font-size: 20px; }
+}
 @media (max-width: 520px) {
   .lacquer-hero-3d { padding: 54px 16px 18px; }
   .hero-caps { gap: 7px; margin-top: 14px; }
@@ -1540,6 +1546,12 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
     transform: translateX(-50%) scale(0.82); transform-origin: top center;
   }
 }
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .hero-cap { padding: 10px 10px 9px; }
+  .hero-cap-head { font-size: 11.5px; gap: 4px; white-space: nowrap; }
+  .hero-cap-head svg { width: 13px; height: 13px; }
+  .hero-cap .val { font-size: 20px; }
+}
 @media (max-width: 520px) {
   .hero-scene { height: 204px; margin-top: 14px; }
   .hero-scene .hero-moon-layer {
@@ -1559,7 +1571,9 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
     left: 50% !important; transform: translateX(-50%) scale(0.74); transform-origin: top center;
   }
 }
-.papercut-layer { transform: translateZ(0); }
+@media (hover: hover) and (pointer: fine) {
+  .papercut-layer { transform: translateZ(0); }
+}
 .dongson-spin-med { animation: spinSimple 75s linear infinite; transform-origin: center center; }
 .dongson-spin-slow { animation: spinSimple 110s linear infinite; transform-origin: center center; }
 .lantern-swing { transform-origin: 50% 0%; animation: lanternSwing 4.8s ease-in-out infinite; }
@@ -1727,6 +1741,12 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 .branch-vignette-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 1120px) {
   .ch2-grid, .ch3-grid, .stats-split-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .hero-cap { padding: 10px 10px 9px; }
+  .hero-cap-head { font-size: 11.5px; gap: 4px; white-space: nowrap; }
+  .hero-cap-head svg { width: 13px; height: 13px; }
+  .hero-cap .val { font-size: 20px; }
 }
 @media (max-width: 520px) {
   .branch-vignette-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2473,6 +2493,12 @@ body.auth > .tet-env-3d { position: fixed !important; z-index: 2; }
     transform: scale(0.86); transform-origin: bottom right;
   }
 }
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .hero-cap { padding: 10px 10px 9px; }
+  .hero-cap-head { font-size: 11.5px; gap: 4px; white-space: nowrap; }
+  .hero-cap-head svg { width: 13px; height: 13px; }
+  .hero-cap .val { font-size: 20px; }
+}
 @media (max-width: 520px) {
   .hero-lion-slot {
     right: 10px; bottom: 18px;
@@ -3123,7 +3149,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .fb-sv-cards { display: none; flex-direction: column; gap: 11px; }
 .fb-sv-card {
   position: relative; padding: 14px 15px; border-radius: 16px;
-  content-visibility: auto; contain-intrinsic-size: auto 156px;
   background: linear-gradient(160deg, rgba(35, 16, 15, 0.94) 0%, rgba(19, 9, 9, 0.97) 100%);
   border: 1px solid rgba(240, 203, 123, 0.24);
   box-shadow: inset 0 1px 0 rgba(255, 248, 214, 0.1), 0 12px 24px -16px rgba(0, 0, 0, 0.9);
@@ -3146,9 +3171,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
   background: rgba(14, 6, 7, 0.55); border: 1px solid rgba(240, 203, 123, 0.14);
   font-size: 11.5px; color: #CBB394;
 }
-@media (max-width: 760px) {
+@media (max-width: 1080px) {
   .fb-sv-table-wrap { display: none; }
   .fb-sv-cards { display: flex; }
+}
+@media (min-width: 640px) and (max-width: 1080px) {
+  .fb-sv-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (max-width: 760px) {
   .fb-fan-stage { padding: 15px 14px; }
   .fb-card { padding: 14px 14px 12px 17px; }
   .fb-cat-title { font-size: 16.5px; }
@@ -3387,9 +3417,17 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .st-mcard-acts [data-se] { display: inline-flex; align-items: center; gap: 4px; }
 .st-mcard-acts [data-se] svg.i.i-3d { width: 14px; height: 14px; }
 
-@media (max-width: 760px) {
+@media (min-width: 1121px) and (max-width: 1280px) {
+  .st-daily-table th, .st-daily-table td { padding: 9px 7px; font-size: 12.5px; }
+}
+@media (max-width: 1120px) {
   .st-table-wrap { display: none; }
   .st-daily-cards { display: flex; }
+}
+@media (min-width: 640px) and (max-width: 1120px) {
+  .st-daily-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; }
+}
+@media (max-width: 760px) {
   .st-stage-card { padding: 15px 14px; }
   .st-daily-head { padding: 13px 14px; }
   .st-daily-controls { width: 100%; justify-content: stretch; }
@@ -3489,7 +3527,7 @@ dialog::backdrop {
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   transition: opacity 0.22s ease;
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px), (hover: none), (pointer: coarse) {
   dialog::backdrop {
     background: radial-gradient(circle at 50% 38%, rgba(38, 6, 10, 0.84), rgba(6, 2, 3, 0.94));
     -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -4001,6 +4039,15 @@ body.auth {
 .envelope-opened .login-seal { transform: rotate(360deg) scale(1.2); }
 .envelope-opened .login-flap { transform: perspective(900px) rotateX(168deg); opacity: 0.12; }
 .envelope-opened .login-envelope { transform: translateY(38px) scale(0.94); opacity: 0; }
+@media (min-width: 820px) and (max-height: 760px) {
+  body.auth { padding: 16px max(18px, env(safe-area-inset-right)) 14px max(18px, env(safe-area-inset-left)); }
+  .lien-scroll { height: 430px; min-height: 430px; padding: 18px 10px; }
+  .login-lion-slot { top: -44px; transform: translateX(-50%) scale(0.84); transform-origin: center center; }
+  .login-flap { padding: 34px 22px 24px; }
+  .login-seal { width: 52px; height: 52px; margin: 12px auto -50px; }
+  .login-form { padding: 38px 22px 16px; gap: 10px; }
+  .login-submit { padding: 11px; }
+}
 @media (max-width: 819px) and (max-height: 775px) {
   body.auth { padding: max(12px, calc(env(safe-area-inset-top) + 6px)) 14px max(10px, env(safe-area-inset-bottom)); }
   .auth-corner { width: clamp(92px, 24vw, 128px); }
@@ -4139,19 +4186,27 @@ body.auth {
   100% { transform: translate3d(0, 180%, 0); opacity: 0; }
 }
 @keyframes dlgSpringIn { from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.92); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes dlgFadeTouch { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes dlgAccFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheetSlideUp { from { opacity: 0; transform: translate3d(0, 28px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
-/* Touch Devices (Phones & Tablets): Keep stable GPU layers (no tile eviction), disable heavy backdrop/drop-shadow & use zero-VRAM orbiting gold beams */
+/* Touch Devices (Phones & Tablets): Prevent Chromium tile pool OOM (>130MB VRAM saved), fix <dialog> Android repaint & use zero-VRAM orbiting gold beams */
 @media (min-width: 1024px) { #keng-off { bottom: 14px !important; } }
-@media (hover: none), (pointer: coarse) {
+@media (hover: none), (pointer: coarse), (max-width: 1023px) {
   body.has-modal-focus #view { transform: none; filter: none; will-change: auto; }
+  body.has-modal-focus #bgParallaxLayer,
+  body.has-modal-focus #maiLayer,
+  body.has-modal-focus .tet-env-3d { visibility: hidden !important; }
+  .px-plane { inset: 0; will-change: auto; transform: none !important; }
+  .px-dongson-bg { width: 620px; height: 620px; margin: -310px 0 0 -310px; }
+  dialog[open] { animation: dlgFadeTouch 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+  dialog .accordion-body { display: none; transition: none; opacity: 1; }
+  dialog .accordion-body.is-open { display: block; animation: dlgAccFade 0.16s ease-out; }
+}
+@media (hover: none), (pointer: coarse) {
   .card-interactive, .lacquer-hero-3d { transform-style: flat; }
   .tilt-pop { transform: none; }
   .hero-kpi-gold-shimmer, .kpi-num-gold, .kpi-num-jade, .kpi-medallion svg.i.i-3d, .auth-branch-svg { filter: none; }
-  dialog::backdrop {
-    background: radial-gradient(circle at 50% 38%, rgba(38, 6, 10, 0.84), rgba(6, 2, 3, 0.94));
-    -webkit-backdrop-filter: none; backdrop-filter: none;
-  }
   .gold-beam-track {
     inset: 0; padding: 0;
     -webkit-mask: none; mask: none;
