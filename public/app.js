@@ -1155,7 +1155,7 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
   const cleanDecorNote = String(meta.decorNote || '').replace(/^decor\s*[:\-–·]?\s*/i, '').trim();
   const decLines = cleanDecorNote ? cleanDecorNote.split('\n').map(l => l.trim()).filter(Boolean) : [];
   const showDecorBlock = meta.hasDecor && (decLines.length >= 2 || cleanDecorNote.length > 32);
-  const decPill = meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}${(!showDecorBlock && cleanDecorNote) ? 'Decor · ' + esc(cleanDecorNote) : 'Decor'}</span>` : '';
+  const decPill = (meta.hasDecor && !showDecorBlock) ? `<span class="badge pill-decor">${MAI_ICON()}${cleanDecorNote ? 'Decor · ' + esc(cleanDecorNote) : 'Decor'}</span>` : '';
 
   const detailBlocks = [];
   if (showDepBlock) {
@@ -1207,14 +1207,22 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
   const detailStackHtml = detailBlocks.length ? `<div class="bk-detail-stack">${detailBlocks.join('')}</div>` : '';
 
   const flipAttr = timeline ? '' : `data-flip-id="bk-${b.id}"`;
-  const timingBadge = timing === 'late'
-    ? `<span class="badge bad">${ic('alert')}Quá giờ${tInfo.diff > 0 && tInfo.diff <= 180 ? ` · Trễ ${tInfo.diff}p` : ''}</span>`
-    : timing === 'soon'
-      ? `<span class="badge warn">Sắp đến${tInfo.diff > 0 ? ` · ${tInfo.diff}p` : ' · Đúng giờ'}</span>`
-      : '';
+  const statusPillHtml = b.status === 'daden'
+    ? `<span class="chop-stamp ${slapCls}">ĐÃ ĐÓN</span>`
+    : (isActive && timing === 'late')
+      ? `<span class="badge bad">${ic('alert')}Quá giờ${tInfo.diff > 0 && tInfo.diff <= 180 ? ` · Trễ ${tInfo.diff}p` : ''}</span>`
+      : (isActive && timing === 'soon')
+        ? `<span class="badge warn">Sắp đến${tInfo.diff > 0 ? ` · ${tInfo.diff}p` : ' · Đúng giờ'}</span>`
+        : `<span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span>`;
+  const metaParts = [
+    showBranch && b.branch ? `<span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(b.branch)}</span>` : '',
+    b.phone ? `<a href="tel:${esc(b.phone)}" class="bk-phone-tag tabular-nums">${ic('call')}<span>${esc(b.phone)}</span></a>` : '',
+    decPill,
+    depPill,
+  ].filter(Boolean);
 
   const cardInner = `<div class="bk-card row-scroll-item ${timeline ? 'is-timeline-card card-interactive spotlight-card' : ''} ${railCls} ${dim ? 'is-dim' : isSettled && timeline ? 'is-settled' : ''} ${timeline ? (justUpdatedBkId === b.id ? 'just-saved-pulse' : '') : updCls}" data-bk-id="${b.id}" ${flipAttr}>
-    <div class="bk-card-top">
+    <div class="bk-card-top ${metaParts.length ? 'has-meta' : ''}">
       <div class="bk-time-pill ${pillStateCls} ${timeline ? 'hide-sm-up' : ''}">
         <span class="ln-cap ln-cap-top" aria-hidden="true"></span>
         <div class="ln-body">
@@ -1226,19 +1234,11 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
         <span class="ln-cap ln-cap-bot" aria-hidden="true"></span>
         <span class="ln-tassel" aria-hidden="true"></span>
       </div>
-      <div class="bk-body">
-        <div class="bk-name-row">
-          <span class="bk-name">${esc(b.name)}</span>
-          ${b.status === 'daden' ? `<span class="chop-stamp ${slapCls}">ĐÃ ĐÓN</span>` : `<span class="badge ${ST_CLS[b.status]}">${ST[b.status]}</span>`}
-          ${timingBadge}
-        </div>
-        <div class="bk-meta-row">
-          ${showBranch && b.branch ? `<span class="bk-branch-tag ${brToneCls}"><span class="bk-branch-dot" aria-hidden="true"></span>${esc(b.branch)}</span>` : ''}
-          ${b.phone ? `<a href="tel:${esc(b.phone)}" class="bk-phone-tag tabular-nums">${ic('call')}<span>${esc(b.phone)}</span></a>` : ''}
-          ${decPill}
-          ${depPill}
-        </div>
+      <div class="bk-name-row">
+        <span class="bk-name">${esc(b.name)}</span>
+        ${statusPillHtml}
       </div>
+      ${metaParts.length ? `<div class="bk-meta-row">${metaParts.join('')}</div>` : ''}
       <div class="bk-actions">
         ${isActive ? `<button class="sm btn-jade ${popBtnCls}" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary ${popBtnCls}" data-s="${b.id}:moi">Mở lại</button>`}
         ${(canBkCrud() || isActive) ? `<div class="bk-menu-anchor">

@@ -2368,21 +2368,38 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 .bk-card.is-dim { opacity: 0.58; }
 .bk-card.z-front { z-index: 45 !important; }
 .bk-timeline-row:has(.bk-card.z-front) { position: relative; z-index: 45 !important; }
-.bk-card-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.bk-card-top {
+  position: relative; z-index: 4;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px; row-gap: 6px; align-items: center;
+}
 .bk-card.z-front .bk-card-top { z-index: 46 !important; }
-.bk-card:not(.is-timeline-card) .bk-card-top { align-items: center; }
+.bk-card.is-timeline-card .bk-name-row { grid-column: 1; grid-row: 1; }
+.bk-card.is-timeline-card .bk-meta-row { grid-column: 1; grid-row: 2; }
+.bk-card.is-timeline-card .bk-actions { grid-column: 2; grid-row: 1 / -1; align-self: center; }
+.bk-card:not(.is-timeline-card) .bk-card-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+.bk-card:not(.is-timeline-card) .bk-time-pill { grid-column: 1; grid-row: 1 / -1; align-self: center; }
+.bk-card:not(.is-timeline-card) .bk-name-row { grid-column: 2; grid-row: 1; }
+.bk-card:not(.is-timeline-card) .bk-meta-row { grid-column: 2; grid-row: 2; }
+.bk-card:not(.is-timeline-card) .bk-actions { grid-column: 3; grid-row: 1 / -1; align-self: center; }
 .bk-time-pill.hide-sm-up { display: none !important; }
 @media (max-width: 640px) {
-  .bk-card:not(.is-timeline-card) .bk-card-top { align-items: center; gap: 8px; }
+  .bk-card-top { column-gap: 8px; row-gap: 6px; }
+  .bk-card.is-timeline-card .bk-name-row { grid-column: 1; grid-row: 1; }
+  .bk-card.is-timeline-card .bk-actions { grid-column: 2; grid-row: 1; align-self: start; }
+  .bk-card.is-timeline-card .bk-meta-row { grid-column: 1 / -1; grid-row: 2; }
+  .bk-card:not(.is-timeline-card) .bk-time-pill { grid-column: 1; grid-row: 1; align-self: center; }
+  .bk-card:not(.is-timeline-card) .bk-name-row { grid-column: 2; grid-row: 1; }
+  .bk-card:not(.is-timeline-card) .bk-actions { grid-column: 3; grid-row: 1; align-self: center; }
+  .bk-card:not(.is-timeline-card) .bk-meta-row { grid-column: 1 / -1; grid-row: 2; }
   .bk-time-pill { width: 58px; }
   .bk-time-pill .tm { font-size: 12.5px; }
   .bk-time-pill .gs { font-size: 10.5px; }
 }
 
-.bk-body { flex: 1; min-width: 0; }
-.bk-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.bk-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
 .bk-name { font-size: 17.5px; font-weight: 700; color: #FFF8EC; letter-spacing: 0.015em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
-.bk-meta-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.bk-meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: 12.5px; color: var(--muted); }
 .bk-branch-tag {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 9px; border-radius: 999px; font-size: 12px; color: #E4D0B2;
@@ -2564,13 +2581,13 @@ button.bk-detail-toggle {
   .bk-day-date { font-size: 14.5px; }
   .bk-day-stat { padding: 3px 9px; font-size: 11.5px; }
   .bk-card { padding: 10px 11px; }
-  .bk-card.is-timeline-card { padding: 8px 10px; }
-  .bk-card.is-timeline-card .bk-card-top { align-items: center; gap: 8px; }
-  .bk-card.is-timeline-card .bk-body { min-width: 0; }
-  .bk-name { font-size: 15px; }
+  .bk-card.is-timeline-card { padding: 9px 11px; min-height: 62px; }
+  .bk-name { font-size: 15.5px; line-height: 1.25; }
   .bk-name-row { gap: 5px; }
-  .bk-meta-row { gap: 4px; margin-top: 3px; font-size: 11.5px; }
-  .bk-branch-tag, .bk-phone-tag { padding: 1px 7px; font-size: 11px; }
+  .bk-name-row .badge { padding: 2px 8px; font-size: 11px; }
+  .bk-meta-row { gap: 5px; font-size: 11.5px; }
+  .bk-meta-row .badge { padding: 2px 8px; font-size: 11px; }
+  .bk-branch-tag, .bk-phone-tag { padding: 2px 8px; font-size: 11px; }
 }
 .bk-actions {
   display: flex; align-items: center; gap: 6px;
