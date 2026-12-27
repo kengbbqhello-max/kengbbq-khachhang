@@ -1650,6 +1650,14 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
 }
 .kpi-unit { font-size: 15px; color: var(--gold-hi); -webkit-text-fill-color: var(--gold-hi); font-weight: 700; }
+@media (max-width: 640px) {
+  .kpi-podium .kpi-card { padding: 14px 13px 12px; gap: 9px; }
+  .kpi-podium .kpi-num { font-size: 27px; white-space: nowrap; }
+  .kpi-podium .kpi-unit { font-size: 13.5px; }
+  .kpi-podium .kpi-medallion { width: 38px; height: 38px; }
+  .kpi-podium .kpi-medallion svg.i.i-3d { width: 20px; height: 20px; }
+  .kpi-podium .kpi-lbl { font-size: 14px; }
+}
 .kpi-foot {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   padding-top: 9px; border-top: 1px solid rgba(240, 203, 123, 0.14);
@@ -1906,9 +1914,10 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
 
 /* Unified Compact Royal Booking Command Deck (Header + Range + Filters in 1 sleek card) */
 .bk-cmd-deck {
-  flex-direction: column; align-items: stretch; gap: 9px; z-index: 25;
+  flex-direction: column; align-items: stretch; gap: 9px; z-index: 5;
   padding: 11px 14px; margin-bottom: 12px; border-radius: 17px;
 }
+.bk-cmd-deck:has(.keng-dd-panel.is-open) { z-index: 46; }
 .bk-cmd-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px 12px; flex-wrap: wrap;
@@ -2946,9 +2955,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 
 /* ---------- Royal Lacquer Feedback Page (Đinh Mùi 2027) ---------- */
 .fb-hero-banner {
-  position: relative; z-index: 30; overflow: visible;
+  position: relative; z-index: 5; overflow: visible;
   gap: 14px 18px; margin-bottom: 18px;
 }
+.fb-hero-banner:has(.keng-dd-panel.is-open) { z-index: 46; }
 .fb-hero-banner .bk-hero-copy { gap: 10px; }
 .fb-hero-crest {
   background: radial-gradient(circle at 32% 24%, rgba(255, 240, 184, 0.34), rgba(146, 18, 28, 0.94));
@@ -3332,9 +3342,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 
 /* ---------- Royal Lacquer Thống Kê Khách Page (Đinh Mùi 2027) ---------- */
 .st-hero-banner {
-  position: relative; z-index: 30; overflow: visible;
+  position: relative; z-index: 5; overflow: visible;
   gap: 14px 18px; margin-bottom: 18px;
 }
+.st-hero-banner:has(.keng-dd-panel.is-open) { z-index: 46; }
 .st-hero-banner .bk-hero-copy { gap: 10px; }
 .st-hero-crest {
   background: radial-gradient(circle at 32% 24%, rgba(255, 240, 184, 0.34), rgba(146, 18, 28, 0.94));
@@ -3674,14 +3685,19 @@ dialog::backdrop {
 dialog.is-closing::backdrop { opacity: 0; }
 dialog h2 { color: var(--gold-hi); font-family: var(--font-display); font-size: 22px; margin: 0 0 14px; }
 dialog.dlg-flex[open] {
-  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+  display: block; overflow: hidden; padding: 0;
+  max-height: 90vh; max-height: 90dvh;
 }
 dialog.dlg-bk { width: min(524px, calc(100vw - 28px)); max-width: 524px; }
-dialog.dlg-flex .dlg-form-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+dialog.dlg-flex .dlg-form-shell { display: block; width: 100%; margin: 0; }
 dialog.dlg-flex .dlg-scroll-body {
-  flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 20px;
+  max-height: calc(90vh - 152px); max-height: calc(90dvh - 152px);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 18px 22px 20px;
   scrollbar-width: thin; scrollbar-color: rgba(232, 190, 103, 0.45) rgba(20, 8, 9, 0.6);
 }
+dialog.dlg-flex .dlg-scroll-body > * { flex-shrink: 0; }
+dialog.dlg-flex .dlg-scroll-body::after { content: ""; display: block; height: 2px; flex-shrink: 0; }
 dialog.dlg-flex .dlg-scroll-body::-webkit-scrollbar { width: 6px; }
 dialog.dlg-flex .dlg-scroll-body::-webkit-scrollbar-track { background: rgba(18, 7, 8, 0.5); border-radius: 99px; margin: 8px 0; }
 dialog.dlg-flex .dlg-scroll-body::-webkit-scrollbar-thumb {
@@ -3810,18 +3826,25 @@ dialog.is-submitting .modal-loading-bar::after { animation: shimmerBarGpu 1s lin
 
 @media (max-width: 640px) {
   body.has-modal-focus #view { transform: none; filter: none; }
-  dialog, dialog.dlg-bk {
-    position: fixed; left: 0; right: 0; bottom: 0; top: auto;
-    margin: 0; width: 100%; max-width: 100%; max-height: 88vh;
+  dialog, dialog:modal, dialog.dlg-bk, dialog.dlg-bk:modal {
+    position: fixed; inset: auto 0 0 0; left: 0; right: 0; bottom: 0; top: auto;
+    margin: auto 0 0 0; width: 100%; max-width: 100%; box-sizing: border-box;
+    height: auto; max-height: 88vh; max-height: 88dvh;
     border-radius: 24px 24px 0 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
     border-bottom: 0; border-left: 0; border-right: 0;
   }
-  dialog.dlg-flex[open], dialog.dlg-flex.dlg-bk[open] { padding: 0; }
+  dialog.dlg-flex[open], dialog.dlg-flex.dlg-bk[open] {
+    display: block; padding: 0;
+    max-height: 88vh; max-height: 88dvh;
+  }
   dialog[open] { animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
   dialog.is-closing { transform: translateY(100%); opacity: 0.35; }
   .sheet-handle { display: block; width: 40px; height: 4px; border-radius: 9999px; background: rgba(232, 190, 103, 0.45); margin: 10px auto 6px; flex-shrink: 0; }
   dialog.dlg-flex .dlg-lacquer-head { margin: 0; border-radius: 0; padding: 10px 16px 12px; touch-action: none; }
-  dialog.dlg-flex .dlg-scroll-body { padding: 14px 16px; }
+  dialog.dlg-flex .dlg-scroll-body {
+    padding: 14px 16px;
+    max-height: calc(88vh - 160px); max-height: calc(88dvh - 160px);
+  }
   dialog.dlg-flex .dlg-foot-row { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
   .dlg-lacquer-head { margin: 0 -16px 14px; border-radius: 0; padding: 10px 16px 12px; }
 }
@@ -4245,7 +4268,7 @@ body.auth {
   100% { transform: translate3d(0, 180%, 0); opacity: 0; }
 }
 @keyframes dlgSpringIn { from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.92); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
-@keyframes sheetSlideUp { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes sheetSlideUp { from { opacity: 0; transform: translate3d(0, 28px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
 /* Low-FPS & Reduced-Motion Performance Discipline */
 .perf-lite .gold-beam-track::before, .perf-lite .dongson-spin-med, .perf-lite .dongson-spin-slow, .perf-lite .px-starfield, .perf-lite .timeline-silk::after { animation: none !important; }
