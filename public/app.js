@@ -322,20 +322,104 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Zero-migration Decor & Deposit Encoding in booking.note ----------
+const DEP_CHIPS = [
+  ['Giữ bàn', 'Cọc giữ bàn'],
+  ['Cọc món', 'Cọc món'],
+  ['Cọc decor', 'Cọc decor'],
+  ['Bàn + Decor', 'Cọc bàn + Decor'],
+];
+const DEP_TYPE_MAP = new Map([
+  ['cọc giữ bàn', 'Cọc giữ bàn'],
+  ['giữ bàn', 'Cọc giữ bàn'],
+  ['cọc món', 'Cọc món'],
+  ['cọc món đặt trước', 'Cọc món'],
+  ['món đặt trước', 'Cọc món'],
+  ['cọc decor', 'Cọc decor'],
+  ['decor', 'Cọc decor'],
+  ['cọc bàn + decor', 'Cọc bàn + Decor'],
+  ['bàn + decor', 'Cọc bàn + Decor'],
+]);
+const BK_NOTE_MAX = 2000;
+const BK_DECOR_MAX = 500;
+const BK_DEP_MAX = 1100;
+const BK_FREE_NOTE_MAX = 1000;
+const BK_DETAIL_PREVIEW = 4;
+const expandedBkBlocks = new Set();
+
+function cleanMultiline(raw = '', { stripPipes = false } = {}) {
+  let s = String(raw || '').replace(/\r\n?/g, '\n').replace(/[\[\]]/g, '');
+  if (stripPipes) s = s.replace(/\|/g, '/');
+  return s
+    .split('\n')
+    .map(l => l.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+function parseDepositMeta(rawItem = '') {
+  const cleaned = cleanMultiline(rawItem, { stripPipes: true });
+  if (!cleaned) return { depositType: '', depositDetail: '' };
+  const lines = cleaned.split('\n');
+  const firstKey = lines[0].trim().toLowerCase();
+  if (DEP_TYPE_MAP.has(firstKey)) {
+    return {
+      depositType: DEP_TYPE_MAP.get(firstKey),
+      depositDetail: lines.slice(1).join('\n').trim(),
+    };
+  }
+  return { depositType: '', depositDetail: cleaned };
+}
+function parseOrderLines(raw = '') {
+  const text = cleanMultiline(raw);
+  if (!text) return [];
+  let lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines.length === 1) {
+    const one = lines[0];
+    const sepMatches = one.match(/\s+[-–—]\s+/g);
+    if ((sepMatches && sepMatches.length >= 2) || (sepMatches && sepMatches.length === 1 && /^[-–—]\s*/.test(one))) {
+      lines = one.split(/\s+[-–—]\s+/).map(l => l.trim()).filter(Boolean);
+    }
+  }
+  return lines
+    .map(l => l.replace(/^(?:[-–—•*+]\s*|\d+[.)]\s+)/, '').trim())
+    .filter(l => l && !/^[.\-–—•*+]+$/.test(l))
+    .map(line => {
+      const mColon = line.match(/^(.+?)\s*[:：]\s*([^:]{1,28})$/);
+      if (mColon && /\d/.test(mColon[2])) return { name: mColon[1].trim(), qty: mColon[2].trim() };
+      const mMul = line.match(/^(.+?)\s+[x×]\s*(\d+(?:\s*[^\s]{1,12})?)$/i);
+      if (mMul) return { name: mMul[1].trim(), qty: 'x' + mMul[2].trim() };
+      const mDash = line.match(/^(.+?)\s+[-–—]\s+(\d+\s*(?:phần|dĩa|đĩa|nồi|lẩu|combo|set|kg|con|chai|lon|thùng|ly|tô|bát|suất|cái|miếng|bàn|x\d*)\b.*)$/i);
+      if (mDash) return { name: mDash[1].trim(), qty: mDash[2].trim() };
+      return { name: line, qty: '' };
+    });
+}
 function parseBookingMeta(rawNote = '') {
-  let text = String(rawNote || '');
+  let text = String(rawNote || '').replace(/\r\n?/g, '\n');
   let hasDecor = false, decorNote = '', hasDeposit = false, depositAmount = 0, depositItem = '';
   const mDecor = text.match(/\[\[decor:([^\]]*)\]\]/);
-  if (mDecor) { hasDecor = true; decorNote = mDecor[1].trim(); text = text.replace(mDecor[0], ''); }
+  if (mDecor) { hasDecor = true; decorNote = cleanMultiline(mDecor[1]); text = text.replace(mDecor[0], ''); }
   const mDep = text.match(/\[\[dep:(\d+)\|([^\]]*)\]\]/);
-  if (mDep) { hasDeposit = true; depositAmount = Number(mDep[1]) || 0; depositItem = mDep[2].trim(); text = text.replace(mDep[0], ''); }
-  return { note: text.trim(), hasDecor, decorNote, hasDeposit, depositAmount, depositItem };
+  if (mDep) { hasDeposit = true; depositAmount = Number(mDep[1]) || 0; depositItem = cleanMultiline(mDep[2], { stripPipes: true }); text = text.replace(mDep[0], ''); }
+  const { depositType, depositDetail } = parseDepositMeta(depositItem);
+  return { note: cleanMultiline(text), hasDecor, decorNote, hasDeposit, depositAmount, depositItem, depositType, depositDetail };
 }
-function encodeBookingMeta({ note = '', hasDecor = false, decorNote = '', hasDeposit = false, depositAmount = 0, depositItem = '' }) {
+function encodeBookingMeta({ note = '', hasDecor = false, decorNote = '', hasDeposit = false, depositAmount = 0, depositType = '', depositDetail, depositItem }) {
   const tags = [];
-  if (hasDecor) tags.push(`[[decor:${String(decorNote || '').replace(/[\[\]]/g, '').trim()}]]`);
-  if (hasDeposit) tags.push(`[[dep:${Math.max(0, Math.round(Number(depositAmount) || 0))}|${String(depositItem || '').replace(/[\[\]|]/g, '').trim()}]]`);
-  return [...tags, String(note || '').trim()].filter(Boolean).join(' ').slice(0, 500);
+  if (hasDecor) {
+    const dec = cleanMultiline(decorNote).slice(0, BK_DECOR_MAX).trim();
+    tags.push(`[[decor:${dec}]]`);
+  }
+  if (hasDeposit) {
+    const rawDep = depositDetail !== undefined
+      ? [cleanMultiline(depositType, { stripPipes: true }), cleanMultiline(depositDetail, { stripPipes: true })].filter(Boolean).join('\n')
+      : cleanMultiline(depositItem || depositType, { stripPipes: true });
+    const dep = rawDep.slice(0, BK_DEP_MAX).trim();
+    tags.push(`[[dep:${Math.max(0, Math.round(Number(depositAmount) || 0))}|${dep}]]`);
+  }
+  const prefix = tags.join(' ');
+  const remain = Math.max(0, BK_NOTE_MAX - (prefix ? prefix.length + 1 : 0));
+  const cleanNote = cleanMultiline(note).slice(0, remain).trim();
+  return [prefix, cleanNote].filter(Boolean).join(' ');
 }
 
 // ---------- Live Auto-Refresh ----------
@@ -1039,11 +1123,82 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
     : b.status === 'daden' ? 'is-arrived'
     : 'is-done';
 
-  const cleanDepItem = String(meta.depositItem || '').replace(/^(?:đặt\s+)?cọc\s*[:\-–·]?\s*/i, '').trim();
-  const depLabel = [cleanDepItem, meta.depositAmount > 0 ? fmtShortVnd(meta.depositAmount) : ''].filter(Boolean).join(' · ');
-  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${depLabel ? 'Cọc ' + esc(depLabel) : 'Cọc'}</span>` : '';
+  const rawDepDetail = meta.depositDetail && !/^[.\-–—•*+]+$/.test(meta.depositDetail) ? meta.depositDetail : '';
+  const depItems = parseOrderLines(rawDepDetail);
+  const isDishList = meta.depositType === 'Cọc món' || depItems.some(x => x.qty) || depItems.length >= 2;
+  const showDepBlock = meta.hasDeposit && depItems.length > 0 && (
+    depItems.length >= 2
+    || rawDepDetail.length > 28
+    || (meta.depositType === 'Cọc món' && depItems.length >= 1)
+  );
+  const amtTxt = meta.depositAmount > 0 ? fmtShortVnd(meta.depositAmount) : '';
+  let depPillText = 'Cọc';
+  if (meta.hasDeposit) {
+    if (showDepBlock) {
+      const head = meta.depositType || (isDishList ? 'Cọc món' : 'Cọc');
+      const cntTxt = depItems.length >= 2 ? `${depItems.length} ${isDishList ? 'món' : 'mục'}` : '';
+      depPillText = head === 'Cọc'
+        ? [amtTxt ? `Cọc ${amtTxt}` : 'Cọc', cntTxt].filter(Boolean).join(' · ')
+        : [head, amtTxt, cntTxt].filter(Boolean).join(' · ');
+    } else {
+      const shortClean = rawDepDetail.replace(/^(?:đặt\s+)?cọc\s*[:\-–·]?\s*/i, '').trim();
+      if (meta.depositType) {
+        depPillText = [meta.depositType, shortClean, amtTxt].filter(Boolean).join(' · ');
+      } else if (shortClean) {
+        depPillText = 'Cọc ' + [shortClean, amtTxt].filter(Boolean).join(' · ');
+      } else if (amtTxt) {
+        depPillText = 'Cọc ' + amtTxt;
+      }
+    }
+  }
+  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${esc(depPillText)}</span>` : '';
+
   const cleanDecorNote = String(meta.decorNote || '').replace(/^decor\s*[:\-–·]?\s*/i, '').trim();
-  const decPill = meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}${cleanDecorNote ? 'Decor · ' + esc(cleanDecorNote) : 'Decor'}</span>` : '';
+  const decLines = cleanDecorNote ? cleanDecorNote.split('\n').map(l => l.trim()).filter(Boolean) : [];
+  const showDecorBlock = meta.hasDecor && (decLines.length >= 2 || cleanDecorNote.length > 32);
+  const decPill = meta.hasDecor ? `<span class="badge pill-decor">${MAI_ICON()}${(!showDecorBlock && cleanDecorNote) ? 'Decor · ' + esc(cleanDecorNote) : 'Decor'}</span>` : '';
+
+  const detailBlocks = [];
+  if (showDepBlock) {
+    const depKey = `${b.id}:dep`;
+    const depOpen = expandedBkBlocks.has(depKey);
+    const depOverflow = depItems.length > BK_DETAIL_PREVIEW;
+    const moreLbl = `Xem thêm ${depItems.length - BK_DETAIL_PREVIEW} ${isDishList ? 'món' : 'mục'}`;
+    detailBlocks.push(`<div class="bk-detail-box is-deposit ${depOpen ? 'is-expanded' : ''}">
+      <div class="bk-detail-head">
+        <span class="bk-detail-title">${LIXI_ICON()}<span>${isDishList ? 'Món đặt trước' : 'Chi tiết cọc'}</span></span>
+        ${depItems.length >= 2 ? `<span class="bk-detail-count tabular-nums">${depItems.length} ${isDishList ? 'món' : 'mục'}</span>` : ''}
+      </div>
+      <ul class="bk-order-list">${depItems.map((it, i) => `<li class="bk-order-item ${i >= BK_DETAIL_PREVIEW ? 'is-extra' : ''}"><span class="bk-order-dot" aria-hidden="true"></span><span class="bk-order-name">${esc(it.name)}</span>${it.qty ? `<span class="bk-order-qty tabular-nums">${esc(it.qty)}</span>` : ''}</li>`).join('')}</ul>
+      ${depOverflow ? `<button type="button" class="bk-detail-more" data-bk-expand="${depKey}" data-more-label="${esc(moreLbl)}" aria-expanded="${depOpen}"><span>${depOpen ? 'Thu gọn' : esc(moreLbl)}</span>${CHEV_D()}</button>` : ''}
+    </div>`);
+  }
+  if (showDecorBlock) {
+    const decKey = `${b.id}:dec`;
+    const decOpen = expandedBkBlocks.has(decKey);
+    const decOverflow = decLines.length > BK_DETAIL_PREVIEW || cleanDecorNote.length > 220;
+    const moreLbl = decLines.length > BK_DETAIL_PREVIEW ? `Xem thêm ${decLines.length - BK_DETAIL_PREVIEW} dòng` : 'Xem thêm';
+    detailBlocks.push(`<div class="bk-detail-box is-decor ${decOpen ? 'is-expanded' : ''}">
+      <div class="bk-detail-head">
+        <span class="bk-detail-title">${MAI_ICON()}<span>Chi tiết decor</span></span>
+      </div>
+      <div class="bk-detail-text ${decOverflow ? 'is-clamped' : ''}">${esc(cleanDecorNote)}</div>
+      ${decOverflow ? `<button type="button" class="bk-detail-more" data-bk-expand="${decKey}" data-more-label="${esc(moreLbl)}" aria-expanded="${decOpen}"><span>${decOpen ? 'Thu gọn' : esc(moreLbl)}</span>${CHEV_D()}</button>` : ''}
+    </div>`);
+  }
+  if (meta.note) {
+    const noteKey = `${b.id}:note`;
+    const noteOpen = expandedBkBlocks.has(noteKey);
+    const noteLines = meta.note.split('\n');
+    const noteOverflow = noteLines.length > BK_DETAIL_PREVIEW || meta.note.length > 220;
+    const moreLbl = noteLines.length > BK_DETAIL_PREVIEW ? `Xem thêm ${noteLines.length - BK_DETAIL_PREVIEW} dòng` : 'Xem thêm';
+    detailBlocks.push(`<div class="bk-detail-box is-note ${noteOpen ? 'is-expanded' : ''}">
+      <div class="bk-note-row">${ic('clipboard')}<div class="bk-detail-text ${noteOverflow ? 'is-clamped' : ''}">${esc(meta.note)}</div></div>
+      ${noteOverflow ? `<button type="button" class="bk-detail-more" data-bk-expand="${noteKey}" data-more-label="${esc(moreLbl)}" aria-expanded="${noteOpen}"><span>${noteOpen ? 'Thu gọn' : esc(moreLbl)}</span>${CHEV_D()}</button>` : ''}
+    </div>`);
+  }
+  const detailStackHtml = detailBlocks.length ? `<div class="bk-detail-stack">${detailBlocks.join('')}</div>` : '';
+
   const flipAttr = timeline ? '' : `data-flip-id="bk-${b.id}"`;
   const timingBadge = timing === 'late'
     ? `<span class="badge bad">${ic('alert')}Quá giờ${tInfo.diff > 0 && tInfo.diff <= 180 ? ` · Trễ ${tInfo.diff}p` : ''}</span>`
@@ -1076,7 +1231,6 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
           ${decPill}
           ${depPill}
         </div>
-        ${meta.note ? `<div class="bk-note-inline">${ic('clipboard')}<span>${esc(meta.note)}</span></div>` : ''}
       </div>
       <div class="bk-actions">
         ${isActive ? `<button class="sm btn-jade ${popBtnCls}" data-s="${b.id}:daden">${ic('check')}Đã đến</button>` : `<button class="sm btn-secondary ${popBtnCls}" data-s="${b.id}:moi">Mở lại</button>`}
@@ -1090,6 +1244,7 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
         </div>` : ''}
       </div>
     </div>
+    ${detailStackHtml}
   </div>`;
 
   if (!timeline) return cardInner;
@@ -1119,7 +1274,9 @@ function renderBkHCard(b) {
   const slapCls = justStampedId === b.id ? 'chop-slap' : '';
   const updCls = justUpdatedBkId === b.id ? 'card-spring-bounce just-saved-pulse' : '';
   const popBtnCls = justUpdatedBkId === b.id ? 'btn-pop-in' : '';
-  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${meta.depositAmount > 0 ? 'Cọc ' + esc(fmtShortVnd(meta.depositAmount)) : 'Cọc'}</span>` : '';
+  const depItems = parseOrderLines(meta.depositDetail);
+  const depHParts = [meta.depositAmount > 0 ? 'Cọc ' + fmtShortVnd(meta.depositAmount) : (meta.depositType || 'Cọc'), depItems.length >= 2 ? `${depItems.length} món` : ''].filter(Boolean);
+  const depPill = meta.hasDeposit ? `<span class="badge pill-deposit">${LIXI_ICON()}${esc(depHParts.join(' · '))}</span>` : '';
   return `<article class="hscroll-card card-interactive card-media-frame ${accentCls} ${updCls}" data-bk-id="${b.id}" data-flip-id="bk-${b.id}" style="${dim ? 'opacity:0.58' : ''}">
     <span class="abs-deco card-media-zoom" aria-hidden="true" style="top:-22px;right:-22px;width:88px;height:88px;border-radius:9999px;background:radial-gradient(circle,rgba(232,190,103,0.18),transparent 70%)"></span>
     <div class="flex-between">
@@ -1208,6 +1365,18 @@ const bindBk = (el, all, redraw, optimisticRepaint = null) => {
     closeAllPopovers();
     form(all.find(b => b.id === Number(x.dataset.e)), redraw);
   });
+  $$('[data-bk-expand]', el).forEach(btn => btn.onclick = e => {
+    e.stopPropagation();
+    const key = btn.dataset.bkExpand;
+    const box = btn.closest('.bk-detail-box');
+    if (!box) return;
+    const next = !box.classList.contains('is-expanded');
+    box.classList.toggle('is-expanded', next);
+    btn.setAttribute('aria-expanded', String(next));
+    const lbl = btn.querySelector('span');
+    if (lbl) lbl.textContent = next ? 'Thu gọn' : (btn.dataset.moreLabel || 'Xem thêm');
+    if (next) expandedBkBlocks.add(key); else expandedBkBlocks.delete(key);
+  });
   // Staggered '...' popover menu toggle
   $$('[data-menu-btn]', el).forEach(btn => btn.onclick = e => {
     e.stopPropagation();
@@ -1236,7 +1405,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
     if (dashBkChip === 'deposit' && !m.hasDeposit) return false;
     if (dashBkSearch.trim()) {
       const q = dashBkSearch.trim().toLowerCase();
-      if (!bk.name.toLowerCase().includes(q) && !(bk.phone || '').includes(q) && !m.note.toLowerCase().includes(q)) return false;
+      if (!bk.name.toLowerCase().includes(q) && !(bk.phone || '').includes(q) && !m.note.toLowerCase().includes(q) && !m.decorNote.toLowerCase().includes(q) && !m.depositItem.toLowerCase().includes(q)) return false;
     }
     return true;
   }).sort((a, b) => ((a.status === 'huy' || a.status === 'khongden') ? 1 : 0) - ((b.status === 'huy' || b.status === 'khongden') ? 1 : 0));
@@ -1903,14 +2072,9 @@ function form(b, redraw) {
   const sel = localStorage.getItem('nv-branch'), need = !me.user.branch_id;
   const def = b?.branch_id ?? (sel && sel !== 'all' ? Number(sel) : (me.branches[0]?.id ?? ''));
   const initGuests = b?.guests || 4;
-  const depInit = meta.depositAmount || 500000;
+  const depInit = meta.hasDeposit ? meta.depositAmount : 500000;
   const depPctInit = Math.round((Math.min(5000000, depInit) / 5000000) * 100);
-  const depChips = [
-    ['Giữ bàn', 'Cọc giữ bàn'],
-    ['Cọc món', 'Cọc món đặt trước'],
-    ['Cọc decor', 'Cọc decor'],
-    ['Bàn + Decor', 'Cọc bàn + Decor'],
-  ];
+  let selectedDepType = meta.depositType || '';
   const d = openTetDialog(`<div class="modal-loading-bar" aria-hidden="true"></div>
     <div class="form-success-overlay" aria-hidden="true"><div class="success-seal-ring">${CHECK_SVG()}</div><div class="font-editorial text-gold" style="font-size:20px;font-weight:700">${b ? 'Đã cập nhật booking' : 'Đã giữ bàn thành công'}</div></div>
     <div class="sheet-handle" aria-hidden="true"></div>
@@ -1940,7 +2104,10 @@ function form(b, redraw) {
             <button type="button" id="decTog" role="switch" aria-checked="${meta.hasDecor}" class="toggle-track"><span class="toggle-knob"></span></button>
           </div>
           <div id="decAcc" class="accordion-body ${meta.hasDecor ? 'is-open' : ''}">
-            <div class="accordion-inner"><div style="padding-top:10px"><label for="decNote">Chi tiết decor</label><input id="decNote" value="${esc(meta.decorNote)}" placeholder="Sinh nhật, bóng bay..."></div></div>
+            <div class="accordion-inner"><div style="padding-top:10px">
+              <div class="dlg-field-head"><label for="decNote">Chi tiết decor</label><span class="dlg-field-meta tabular-nums" id="decMeta"></span></div>
+              <textarea id="decNote" class="bk-autogrow" rows="2" maxlength="${BK_DECOR_MAX}" placeholder="Enter xuống dòng tự do...&#10;VD: Sinh nhật, bóng bay đỏ vàng, chữ HPBD">${esc(meta.decorNote)}</textarea>
+            </div></div>
           </div>
         </div>
         <div class="dlg-switch-box ${meta.hasDeposit ? 'is-on is-on-jade' : ''}" id="depBox">
@@ -1957,15 +2124,23 @@ function form(b, redraw) {
                   <input id="depSlider" type="range" min="0" max="5000000" step="100000" value="${Math.min(5000000, depInit)}" class="keng-slider" aria-label="Số tiền cọc">
                 </div>
               </div>
-              <div><label for="depItem">Cọc cái gì?<span class="req-star">*</span></label><input id="depItem" value="${esc(meta.depositItem)}" placeholder="Cọc bàn, món, decor...">
-                <div class="deposit-chips">
-                  ${depChips.map(([lbl, val]) => `<button type="button" data-depchip="${esc(val)}" class="sm btn-secondary ${meta.depositItem === val ? 'chip-active-gold' : ''}">${esc(lbl)}</button>`).join('')}
+              <div>
+                <label>Loại cọc</label>
+                <div class="deposit-chips" role="group" aria-label="Loại cọc">
+                  ${DEP_CHIPS.map(([lbl, val]) => `<button type="button" data-depchip="${esc(val)}" aria-pressed="${selectedDepType === val}" class="sm btn-secondary ${selectedDepType === val ? 'chip-active-gold' : ''}">${esc(lbl)}</button>`).join('')}
                 </div>
+              </div>
+              <div>
+                <div class="dlg-field-head"><label for="depItem">Chi tiết cọc / món đặt trước</label><span class="dlg-field-meta tabular-nums" id="depMeta"></span></div>
+                <textarea id="depItem" class="bk-autogrow" rows="3" maxlength="${BK_DEP_MAX}" placeholder="Mỗi món 1 dòng hoặc dán thẳng từ Zalo...&#10;VD:&#10;- Cơm chiên dương châu: 5 phần&#10;- Lẩu kim chi: 2 lẩu">${esc(meta.depositDetail)}</textarea>
               </div>
             </div></div>
           </div>
         </div>
-        <div><label for="nt">Ghi chú</label><textarea id="nt" rows="2" maxlength="300" placeholder="Ghi chú thêm...">${esc(meta.note)}</textarea></div>
+        <div>
+          <div class="dlg-field-head"><label for="nt">Ghi chú</label><span class="dlg-field-meta tabular-nums" id="ntMeta"></span></div>
+          <textarea id="nt" class="bk-autogrow" rows="2" maxlength="${BK_FREE_NOTE_MAX}" placeholder="Enter xuống dòng tự do (VD: Dãy giữa khu B, ghế trẻ em...)">${esc(meta.note)}</textarea>
+        </div>
       </div>
       <div class="dlg-foot-row">
         ${b && canBkCrud() ? '<button type="button" class="danger" id="del" style="margin-right:auto">Xóa</button>' : ''}
@@ -1999,13 +2174,52 @@ function form(b, redraw) {
   ds.oninput = () => { da.value = ds.value; syncDep(ds.value); };
   da.oninput = () => syncDep(da.value);
 
+  const wireAutoGrow = (ta, maxH = 220, minH = 62) => {
+    if (!ta) return () => {};
+    const fit = () => {
+      if (!ta.offsetParent) return;
+      ta.style.height = 'auto';
+      const sh = ta.scrollHeight + 2;
+      ta.style.height = Math.min(maxH, Math.max(sh, minH)) + 'px';
+      ta.style.overflowY = sh > maxH ? 'auto' : 'hidden';
+    };
+    ta.addEventListener('input', fit);
+    requestAnimationFrame(fit);
+    return fit;
+  };
+  const decEl = $('#decNote', d), depEl = $('#depItem', d), ntEl = $('#nt', d);
+  const decMetaEl = $('#decMeta', d), depMetaEl = $('#depMeta', d), ntMetaEl = $('#ntMeta', d);
+  const fitDec = wireAutoGrow(decEl, 180, 62);
+  const fitDep = wireAutoGrow(depEl, 240, 84);
+  const fitNt = wireAutoGrow(ntEl, 220, 62);
+  const syncTextMeta = () => {
+    const decLen = decEl.value.length;
+    if (decMetaEl) decMetaEl.textContent = decLen ? `${decLen}/${BK_DECOR_MAX}` : '';
+    const depLen = depEl.value.length;
+    const depCount = parseOrderLines(depEl.value).length;
+    if (depMetaEl) {
+      depMetaEl.classList.toggle('is-jade', depCount >= 2);
+      depMetaEl.textContent = depCount >= 2
+        ? `${depCount} món · ${depLen}/${BK_DEP_MAX}`
+        : (depLen ? `${depLen}/${BK_DEP_MAX}` : 'Tùy chọn');
+    }
+    const ntLen = ntEl.value.length;
+    if (ntMetaEl) ntMetaEl.textContent = ntLen ? `${ntLen}/${BK_FREE_NOTE_MAX}` : '';
+  };
+  decEl.addEventListener('input', syncTextMeta);
+  depEl.addEventListener('input', syncTextMeta);
+  ntEl.addEventListener('input', syncTextMeta);
+  syncTextMeta();
+
   $('#decTog', d).onclick = e => {
     hasDecor = !hasDecor;
     e.currentTarget.setAttribute('aria-checked', String(hasDecor));
     $('#decAcc', d).classList.toggle('is-open', hasDecor);
     const bx = $('#decBox', d);
     bx?.classList.toggle('is-on', hasDecor);
-    if (hasDecor) setTimeout(() => bx?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 140);
+    if (hasDecor) {
+      setTimeout(() => { fitDec(); bx?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 140);
+    }
   };
   $('#depTog', d).onclick = e => {
     hasDeposit = !hasDeposit;
@@ -2014,39 +2228,51 @@ function form(b, redraw) {
     const bx = $('#depBox', d);
     bx?.classList.toggle('is-on', hasDeposit);
     bx?.classList.toggle('is-on-jade', hasDeposit);
-    if (hasDeposit) setTimeout(() => bx?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 140);
+    if (hasDeposit) {
+      setTimeout(() => { fitDep(); bx?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 140);
+    }
   };
   $$('.dlg-switch-head', d).forEach(hd => hd.addEventListener('click', e => {
     if (e.target.closest('button')) return;
     hd.querySelector('[role="switch"]')?.click();
   }));
   $$('[data-depchip]', d).forEach(btn => btn.onclick = () => {
-    const inp = $('#depItem', d);
-    inp.value = btn.dataset.depchip;
-    inp.classList.remove('input-flash'); void inp.offsetWidth; inp.classList.add('input-flash');
-    $$('[data-depchip]', d).forEach(x => x.classList.remove('chip-active-gold'));
-    btn.classList.add('chip-active-gold');
+    const val = btn.dataset.depchip;
+    selectedDepType = selectedDepType === val ? '' : val;
+    $$('[data-depchip]', d).forEach(x => {
+      const on = x.dataset.depchip === selectedDepType;
+      x.classList.toggle('chip-active-gold', on);
+      x.setAttribute('aria-pressed', String(on));
+    });
   });
 
   $('#f', d).onsubmit = safe(async e => {
     e.preventDefault();
-    const brEl = $('#br', d), dtEl = $('#dt', d), tmEl = $('#tm', d), nmEl = $('#nm', d), depEl = $('#depItem', d);
+    const brEl = $('#br', d), dtEl = $('#dt', d), tmEl = $('#tm', d), nmEl = $('#nm', d);
     if (brEl && !brEl.value) { shakeField(brEl); toast('Vui lòng chọn chi nhánh', true); return; }
     if (!dtEl.value) { shakeField(dtEl); toast('Vui lòng chọn ngày', true); return; }
     if (!tmEl.value) { shakeField(tmEl); toast('Vui lòng chọn giờ', true); return; }
     if (!nmEl.value.trim()) { shakeField(nmEl); toast('Vui lòng nhập tên khách', true); return; }
-    if (hasDeposit && !depEl.value.trim()) {
+    const depAmountVal = Math.max(0, Math.round(Number(da.value) || 0));
+    if (hasDeposit && depAmountVal <= 0 && !selectedDepType && !depEl.value.trim()) {
       $('#depAcc', d).classList.add('is-open');
-      shakeField(depEl); toast('Vui lòng ghi rõ khách cọc cái gì', true); return;
+      shakeField(depEl); toast('Vui lòng nhập số tiền cọc hoặc chi tiết cọc', true); return;
+    }
+    const rawEstLen = (hasDecor ? 10 + cleanMultiline(decEl.value).length : 0)
+      + (hasDeposit ? 16 + String(depAmountVal).length + [selectedDepType, cleanMultiline(depEl.value, { stripPipes: true })].filter(Boolean).join('\n').length : 0)
+      + cleanMultiline(ntEl.value).length + 4;
+    if (rawEstLen > BK_NOTE_MAX) {
+      toast(`Tổng Decor + Cọc + Ghi chú vượt quá ${BK_NOTE_MAX} ký tự, vui lòng rút gọn bớt`, true);
+      return;
     }
     const saveBtn = $('#bkSaveBtn', d), origTxt = saveBtn.innerHTML;
     saveBtn.style.minWidth = saveBtn.offsetWidth + 'px';
     saveBtn.innerHTML = `<span class="keng-spinner"></span><span>${b ? 'Đang cập nhật...' : 'Đang giữ bàn...'}</span>`;
     d.classList.add('is-submitting');
     const packedNote = encodeBookingMeta({
-      note: $('#nt', d).value,
-      hasDecor, decorNote: $('#decNote', d).value,
-      hasDeposit, depositAmount: da.value, depositItem: depEl.value,
+      note: ntEl.value,
+      hasDecor, decorNote: decEl.value,
+      hasDeposit, depositAmount: depAmountVal, depositType: selectedDepType, depositDetail: depEl.value,
     });
     try {
       const res = await post('/api/bookings', {

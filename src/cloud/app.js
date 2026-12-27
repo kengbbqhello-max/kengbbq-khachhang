@@ -327,7 +327,7 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
 
   // booking
   const bookingIn = b => ({ date: date(b.date), time: (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.time)) ? String(b.time) : (() => { throw bad('Giờ không hợp lệ'); })()), name: str(b.name, 'tên khách', 80),
-    phone: str(b.phone, 'số điện thoại', 50, false), guests: int(b.guests, 'số khách', { min: 1, max: 500 }), note: str(b.note, 'ghi chú', 500, false) });
+    phone: str(b.phone, 'số điện thoại', 50, false), guests: int(b.guests, 'số khách', { min: 1, max: 500 }), note: str(b.note, 'ghi chú', 2000, false) });
   const bookingOut = (b, branches) => ({ id: b.id, branch_id: b.branch_id, branch: branches.find(x => x.id === b.branch_id)?.name || '', date: b.date, time: b.time, name: b.name, phone: b.phone, guests: b.guests, note: b.note, status: b.status });
   const ownBooking = async (user, id) => { const b = await q1('select * from kh_bookings where id = ?', int(id, 'booking', { min: 1 })); if (!b || (user.branch_id && b.branch_id !== user.branch_id)) throw bad('Không tìm thấy booking', 404); return b; };
   R('GET', '/api/bookings', async ({ user, req, query }) => {

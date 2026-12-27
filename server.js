@@ -208,7 +208,7 @@ export function createApp({ dbPath = ':memory:', demo = false, seed, syncSecret 
 
   // booking
   const bookingIn = b => ({ date: date(b.date), time: (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.time)) ? String(b.time) : (() => { throw bad('Giờ không hợp lệ'); })()), name: str(b.name, 'tên khách', 80),
-    phone: (p => { if (!/^[0-9+ .-]{8,16}$/.test(p)) throw bad('Số điện thoại không hợp lệ'); return p; })(str(b.phone, 'số điện thoại', 20)), guests: int(b.guests, 'số khách', { min: 1, max: 500 }), note: str(b.note, 'ghi chú', 500, false) });
+    phone: (p => { if (!/^[0-9+ .-]{8,16}$/.test(p)) throw bad('Số điện thoại không hợp lệ'); return p; })(str(b.phone, 'số điện thoại', 20)), guests: int(b.guests, 'số khách', { min: 1, max: 500 }), note: str(b.note, 'ghi chú', 2000, false) });
   const bookingOut = (b, branches) => ({ id: b.id, branch_id: b.branch_id, branch: branches.find(x => x.id === b.branch_id)?.name || '', date: b.date, time: b.time, name: b.name, phone: b.phone, guests: b.guests, note: b.note, status: b.status });
   const ownBooking = (user, id) => { const b = q1('select * from bookings where id = ?', int(id, 'booking', { min: 1 })); if (!b || (user.branch_id && b.branch_id !== user.branch_id)) throw bad('Không tìm thấy booking', 404); return b; };
   R('GET', '/api/bookings', ({ user, req, query }) => {
