@@ -265,26 +265,38 @@ body.has-modal-focus #maiLayer .mai-petal { animation-play-state: paused; }
 #view.view-exit-back { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.985); }
 
 #routeIrisOverlay {
-  position: fixed; inset: 0; z-index: 88; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle at var(--ix, 50%) var(--iy, 20%), rgba(252, 233, 184, 0.28) 0%, rgba(158, 22, 32, 0.38) 38%, rgba(14, 7, 7, 0.86) 80%);
-  clip-path: circle(0% at var(--ix, 50%) var(--iy, 20%));
+  position: fixed; inset: 0; z-index: 88; pointer-events: none; overflow: hidden; opacity: 0;
 }
-#routeIrisOverlay.iris-run { animation: moonGateIris 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+#routeIrisOverlay::before {
+  content: ""; position: absolute; left: var(--ix, 50%); top: var(--iy, 20%);
+  width: 110vmax; height: 110vmax; border-radius: 50%;
+  background: radial-gradient(circle, rgba(252, 233, 184, 0.24) 0%, rgba(158, 22, 32, 0.32) 38%, rgba(14, 7, 7, 0.58) 72%, transparent 100%);
+  transform: translate3d(-50%, -50%, 0) scale(0.06);
+}
+#routeIrisOverlay.iris-run { opacity: 1; }
+#routeIrisOverlay.iris-run::before {
+  will-change: transform, opacity;
+  animation: moonGateIrisGpu 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 .clip-scroll-unroll {
-  clip-path: inset(0 0 100% 0 round 16px);
-  transition: clip-path 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0;
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.clip-scroll-unroll.is-unrolled { clip-path: inset(0 0 0% 0 round 16px); }
+.clip-scroll-unroll.is-unrolled { opacity: 1; }
 
 .subpanel-stage {
-  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), clip-path 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  clip-path: inset(0 0 0 0);
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.subpanel-stage.stage-exit-left,
+.subpanel-stage.stage-exit-right,
+.subpanel-stage.stage-enter-left,
+.subpanel-stage.stage-enter-right {
   will-change: transform, opacity;
 }
-.subpanel-stage.stage-exit-left { opacity: 0; transform: translate3d(-14px, 0, 0); clip-path: inset(0 12% 0 0); }
-.subpanel-stage.stage-exit-right { opacity: 0; transform: translate3d(14px, 0, 0); clip-path: inset(0 0 0 12%); }
-.subpanel-stage.stage-enter-left { opacity: 0; transform: translate3d(-14px, 0, 0); clip-path: inset(0 0 0 14%); }
-.subpanel-stage.stage-enter-right { opacity: 0; transform: translate3d(14px, 0, 0); clip-path: inset(0 14% 0 0); }
+.subpanel-stage.stage-exit-left { opacity: 0; transform: translate3d(-14px, 0, 0); }
+.subpanel-stage.stage-exit-right { opacity: 0; transform: translate3d(14px, 0, 0); }
+.subpanel-stage.stage-enter-left { opacity: 0; transform: translate3d(-14px, 0, 0); }
+.subpanel-stage.stage-enter-right { opacity: 0; transform: translate3d(14px, 0, 0); }
 
 /* ---------- B2 Floating Chapter Rail (xl+ on Tổng quan) ---------- */
 #chapterRail {
@@ -4272,10 +4284,18 @@ body.auth {
   0% { transform: scale(1); opacity: 0.74; }
   100% { transform: scale(1.36); opacity: 0; }
 }
-@keyframes moonGateIris {
-  0% { opacity: 0.92; clip-path: circle(0% at var(--ix, 50%) var(--iy, 20%)); }
-  55% { opacity: 0.55; clip-path: circle(145% at var(--ix, 50%) var(--iy, 20%)); }
-  100% { opacity: 0; clip-path: circle(160% at var(--ix, 50%) var(--iy, 20%)); }
+@keyframes moonGateIrisGpu {
+  0% { opacity: 0.84; transform: translate3d(-50%, -50%, 0) scale(0.06); }
+  50% { opacity: 0.45; transform: translate3d(-50%, -50%, 0) scale(1.32); }
+  100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(1.72); }
+}
+@keyframes beamSlideTop {
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(100%, 0, 0); }
+}
+@keyframes beamSlideBot {
+  0% { transform: translate3d(100%, 0, 0); }
+  100% { transform: translate3d(-100%, 0, 0); }
 }
 @keyframes btnPopIn { 0% { opacity: 0.45; transform: scale(0.82); } 65% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes btnSpringBounce { 0% { scale: 0.91; } 45% { scale: 1.07; } 74% { scale: 0.985; } 100% { scale: 1; } }
@@ -4289,24 +4309,47 @@ body.auth {
 @keyframes dlgSpringIn { from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.92); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
 @keyframes sheetSlideUp { from { opacity: 0; transform: translate3d(0, 28px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
-/* Touch Devices (Phones & Tablets): Prevent 3D Z-clipping & GPU Tile VRAM Eviction while keeping 100% visual quality */
+/* Touch Devices (Phones & Tablets): Keep stable GPU layers (no tile eviction) & zero-VRAM orbiting gold beams */
 @media (hover: none), (pointer: coarse) {
   body.has-modal-focus #view { transform: none; filter: none; will-change: auto; }
-  .card-interactive, .lacquer-hero-3d { transform-style: flat; will-change: auto; }
+  .card-interactive, .lacquer-hero-3d { transform-style: flat; }
   .tilt-pop { transform: none; }
-  .px-plane, .scroll-spin-ornament { will-change: auto; }
+  .hero-kpi-gold-shimmer, .kpi-num-gold, .kpi-num-jade { filter: none; }
+  .gold-beam-track {
+    inset: 0; padding: 0;
+    -webkit-mask: none; mask: none;
+  }
+  .gold-beam-track::before, .gold-beam-track::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 2px; aspect-ratio: auto;
+    background: linear-gradient(90deg, transparent 0%, rgba(232, 190, 103, 0.28) 28%, #FCE9B8 50%, #FFFDF8 56%, rgba(232, 190, 103, 0.28) 76%, transparent 100%);
+    transform: translate3d(-100%, 0, 0);
+    will-change: transform;
+    animation: beamSlideTop 3.6s linear infinite;
+  }
+  .gold-beam-track::after {
+    top: auto; bottom: 0;
+    animation: beamSlideBot 3.6s linear infinite;
+  }
+  .gold-beam-amber .gold-beam-track::before, .gold-beam-amber .gold-beam-track::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(245, 166, 35, 0.34) 30%, #FBC567 52%, #FFF5D6 58%, transparent 100%);
+    animation-duration: 3s;
+  }
+  .gold-beam-coral .gold-beam-track::before, .gold-beam-coral .gold-beam-track::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 107, 87, 0.36) 30%, #FF9C8E 52%, #FFE5E0 58%, transparent 100%);
+    animation-duration: 2.8s;
+  }
 }
 
 /* Low-FPS & Reduced-Motion Performance Discipline */
-.perf-lite .gold-beam-track::before, .perf-lite .dongson-spin-med, .perf-lite .dongson-spin-slow, .perf-lite .px-starfield, .perf-lite .timeline-silk::after { animation: none !important; }
+.perf-lite .gold-beam-track::before, .perf-lite .gold-beam-track::after, .perf-lite .dongson-spin-med, .perf-lite .dongson-spin-slow, .perf-lite .px-starfield, .perf-lite .timeline-silk::after { animation: none !important; }
 .perf-lite .tet-env-3d, .perf-lite #routeIrisOverlay { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #openingCurtain, #customCursorRing, #scrollProgressHead, .tet-env-3d, #routeIrisOverlay, #cinemaBurstCanvas { display: none !important; }
   body.has-modal-focus #view { transform: none !important; }
-  .clip-scroll-unroll { clip-path: none !important; }
+  .clip-scroll-unroll { clip-path: none !important; opacity: 1 !important; }
   .mai-petal, .lantern-swing, .tassel-swing, .lantern-glow, .branch-sway, .bell-nudge, .ember-dot,
   .brand-seal::after, .seal-3d::after, .tabbar button.fab-3d-add::after, .tabbar button.fab-3d-add::before,
-  .star-twinkle, .gong-ring, .gong-seal-inner::after, .gold-beam-track::before, .px-starfield,
+  .star-twinkle, .gong-ring, .gong-seal-inner::after, .gold-beam-track::before, .gold-beam-track::after, .px-starfield,
   .dongson-spin-med, .dongson-spin-slow, .hero-kpi-gold-shimmer, .timeline-silk::after, .btn-spring-bounce, .card-spring-bounce, .btn-pop-in { animation: none !important; }
   .fan-blade, .fan-jewel, .bar-pillar, .stagger-item, .row-scroll-item, .reveal-line, .reveal-word { opacity: 1 !important; transform: none !important; }
   .hbar-fill { width: var(--w) !important; }

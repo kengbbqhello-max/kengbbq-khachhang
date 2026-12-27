@@ -1176,17 +1176,18 @@ export function initTetAtmosphere() {
     }, 20000);
   }
 
-  // 11. Adaptive FPS Watchdog (waits for opening curtain/fireworks to settle; ignores hidden tabs)
+  // 11. Adaptive FPS Watchdog (waits until opening curtain & fireworks fully finish so native 60/90/120Hz reads accurately)
   if (!REDUCED()) {
-    setTimeout(() => {
-      if (document.hidden) return;
+    const sampleFps = (applyDowngrade = true) => {
+      if (document.hidden || openDlgCount > 0) return;
       let frames = 0; const t0 = performance.now();
       const probe = now => {
-        if (document.hidden) return;
+        if (document.hidden || openDlgCount > 0) return;
         frames++;
-        if (frames < 90 && now - t0 < 2200) { requestAnimationFrame(probe); return; }
+        if (frames < 90 && now - t0 < 2000) { requestAnimationFrame(probe); return; }
         const fps = Math.round(frames / Math.max(0.1, (now - t0) / 1000));
-        measuredFps = fps;
+        measuredFps = Math.max(measuredFps, fps);
+        if (!applyDowngrade) return;
         if (fps < 20) {
           perfTier = 'lite';
           document.documentElement.classList.add('perf-lite');
@@ -1198,7 +1199,16 @@ export function initTetAtmosphere() {
         }
       };
       requestAnimationFrame(probe);
-    }, 3400);
+    };
+    const scheduleProbe = () => {
+      const waitMs = Math.max(2600, curtainActiveUntil - Date.now() + 1400);
+      setTimeout(() => {
+        if (curtainActiveUntil - Date.now() > 1200) { scheduleProbe(); return; }
+        sampleFps(true);
+        setTimeout(() => sampleFps(false), 4500);
+      }, Math.min(waitMs, 6000));
+    };
+    scheduleProbe();
   }
 
   // 12. Resize & webfont-load sync for sliding pill thumbs & sidebar active rail
@@ -1325,8 +1335,10 @@ function bindScrollEngine() {
     }
 
     if (isReduced) return;
+    const maxTravel = cachedVh * 0.092;
     for (let i = 0; i < planes.length; i++) {
-      planes[i].el.style.transform = `translate3d(0, ${(-currentY * planes[i].sp).toFixed(1)}px, 0)`;
+      const py = Math.max(-maxTravel, Math.min(maxTravel, -currentY * planes[i].sp));
+      planes[i].el.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
     }
     activeEnv3D?.setScroll(pct, scrollVel);
     if (currentY < 620) activeMorph?.scrubProgress(pct);
@@ -1334,11 +1346,11 @@ function bindScrollEngine() {
     const isTouch = COARSE();
     if (heroEl && heroEl.isConnected) {
       if (currentY <= 2) {
-        if (heroEl.style.transform) heroEl.style.transform = '';
+        heroEl.style.transform = isTouch ? 'translate3d(0, 0px, 0)' : 'perspective(1100px) translate3d(0, 0px, 0) scale(1)';
       } else if (currentY < 560) {
         const t = Math.max(0, Math.min(1, currentY / 460));
         heroEl.style.transform = isTouch
-          ? `translate3d(0, ${(t * 14).toFixed(1)}px, 0) scale(${(1 - t * 0.025).toFixed(3)})`
+          ? `translate3d(0, ${(t * 14).toFixed(1)}px, 0)`
           : `perspective(1100px) translate3d(0, ${(t * 18).toFixed(1)}px, 0) scale(${(1 - t * 0.035).toFixed(3)})`;
       }
     }
@@ -1357,12 +1369,14 @@ function bindScrollEngine() {
         if (inv <= 0.004) {
           if (!unfoldSettled[i]) {
             unfoldSettled[i] = true;
-            unfoldEls[i].style.transform = '';
+            unfoldEls[i].style.transform = isTouch
+              ? 'translate3d(0, 0px, 0)'
+              : 'perspective(1000px) translate3d(0, 0px, 0) rotateX(0deg) scale(1)';
           }
         } else {
           unfoldSettled[i] = false;
           unfoldEls[i].style.transform = isTouch
-            ? `translate3d(0, ${(inv * 18).toFixed(1)}px, 0) scale(${(0.978 + enter * 0.022).toFixed(3)})`
+            ? `translate3d(0, ${(inv * 18).toFixed(1)}px, 0)`
             : `perspective(1000px) translate3d(0, ${(inv * 22).toFixed(1)}px, 0) rotateX(${(inv * 5.5).toFixed(2)}deg) scale(${(0.968 + enter * 0.032).toFixed(3)})`;
         }
       }
@@ -1507,11 +1521,13 @@ export async function playRouteTransition(forward, viewEl, workFn) {
     iris.style.setProperty('--ix', ox);
     iris.style.setProperty('--iy', oy);
     iris.classList.remove('iris-run'); void iris.offsetWidth; iris.classList.add('iris-run');
+    clearTimeout(iris._t);
+    iris._t = setTimeout(() => iris.classList.remove('iris-run'), 460);
   } else if (veil) {
     veil.classList.remove('sweep-fwd', 'sweep-back'); void veil.offsetWidth; veil.classList.add(forward ? 'sweep-fwd' : 'sweep-back');
   }
   viewEl.classList.add(forward ? 'view-exit-fwd' : 'view-exit-back');
-  await new Promise(r => setTimeout(r, 150));
+  await new Promise(r => setTimeout(r, 95));
   await workFn();
   viewEl.classList.remove('view-exit-fwd', 'view-exit-back');
   if (line) { line.classList.remove('is-running'); line.classList.add('is-done'); }
@@ -1765,32 +1781,37 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
     return;
   }
 
-  // Wait if the ceremonial opening doors are currently parting so reveals play visibly!
-  const curtainDelayMs = Math.max(0, Math.min(650, curtainActiveUntil - Date.now() - 350));
+  // Compute curtain delay LIVE so scrolled-in cards after curtain opens never get delayed 650ms or re-hidden!
+  const liveCurtainDelay = () => Math.max(0, Math.min(480, curtainActiveUntil - Date.now() - 350));
+  const initDelayMs = liveCurtainDelay();
+  const isTouch = COARSE();
 
   // 1. Character, Word & Line Masked Reveals (GPU WAAPI, zero main-thread tween overhead)
   if (!quiet) {
-    const fastDelayMs = Math.min(240, curtainDelayMs);
+    const fastDelayMs = Math.min(200, initDelayMs);
     const chars = root.querySelectorAll('.reveal-char');
     if (chars.length) {
-      waapi(chars, [{ transform: 'translate3d(0, 12px, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 340, stagger: 14, delay: fastDelayMs, easing: EASE_P3 });
+      waapi(chars, [{ transform: 'translate3d(0, 10px, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 240, stagger: 10, delay: fastDelayMs, easing: EASE_P3 });
     }
     const words = root.querySelectorAll('.reveal-word');
     if (words.length) {
-      waapi(words, [{ transform: 'translate3d(0, 95%, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 440, stagger: 40, delay: fastDelayMs, easing: EASE_P3 });
+      waapi(words, [{ transform: 'translate3d(0, 95%, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 380, stagger: 35, delay: fastDelayMs, easing: EASE_P3 });
     }
     const lines = root.querySelectorAll('.reveal-line');
     if (lines.length) {
-      waapi(lines, [{ transform: 'translate3d(0, 12px, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 400, stagger: 45, delay: fastDelayMs + 60, easing: EASE_P2 });
+      waapi(lines, [{ transform: 'translate3d(0, 10px, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 340, stagger: 40, delay: fastDelayMs + 50, easing: EASE_P2 });
     }
-    // Cinematic Opening Dolly-In on Hero
+    // Cinematic Opening Dolly-In on Hero (pure translate3d on touch -> zero 256x256 tile re-rasterization!)
     const hero = root.querySelector('#heroPlaque3D');
     if (hero && getTetPrefs().fxLevel !== 'minimal') {
-      waapi(hero, [{ transform: 'translate3d(0, 14px, 0) scale(0.95)' }, { transform: 'translate3d(0, 0, 0) scale(1)' }], { duration: 600, delay: fastDelayMs, easing: EASE_P3 });
+      waapi(hero, isTouch
+        ? [{ transform: 'translate3d(0, 14px, 0)', opacity: 0.78 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }]
+        : [{ transform: 'translate3d(0, 14px, 0) scale(0.95)' }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
+        { duration: isTouch ? 420 : 600, delay: fastDelayMs, easing: EASE_P3 });
     }
   }
 
-  // 2b. Directional Crisp Scroll Reveal via native IntersectionObserver (0 scroll listener overhead!)
+  // 2b. Directional Crisp Scroll Reveal via native IntersectionObserver (guarded against re-hiding entered cards!)
   const dirEls = [...root.querySelectorAll('[data-reveal]')];
   if (dirEls.length) {
     if (quiet || getTetPrefs().fxLevel === 'minimal') {
@@ -1798,40 +1819,51 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
     } else {
       dirEls.forEach(el => { el.style.opacity = '0'; el.dataset.entered = '0'; });
       observeScrollIn(dirEls, batch => {
+        const d0 = liveCurtainDelay();
         batch.forEach((el, idx) => {
-          const dir = el.dataset.reveal;
-          const tf = dir === 'left' ? 'translate3d(-16px, 0, 0)' : dir === 'right' ? 'translate3d(16px, 0, 0)' : dir === 'scale' ? 'translate3d(0, 8px, 0) scale(0.96)' : 'translate3d(0, 14px, 0)';
+          if (el.dataset.entered === '1') return;
           el.dataset.entered = '1';
           el.style.opacity = '';
-          waapi(el, [{ opacity: 0, transform: tf }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], { duration: 420, delay: idx * 40, easing: EASE_P3 });
+          if (el.hasAttribute('data-scroll-scrub')) {
+            waapi(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 340, delay: d0 + idx * 30, easing: EASE_P2 });
+            return;
+          }
+          const dir = el.dataset.reveal;
+          const tf = dir === 'left' ? 'translate3d(-16px, 0, 0)' : dir === 'right' ? 'translate3d(16px, 0, 0)' : dir === 'scale' ? (isTouch ? 'translate3d(0, 8px, 0)' : 'translate3d(0, 8px, 0) scale(0.96)') : 'translate3d(0, 14px, 0)';
+          waapi(el, [{ opacity: 0, transform: tf }, { opacity: 1, transform: 'translate3d(0, 0, 0)' }], { duration: 380, delay: d0 + idx * 32, easing: EASE_P3 });
         });
-      }, { rootMargin: '0px 0px -1% 0px' });
+      }, { rootMargin: '0px 0px 80px 0px' });
     }
   }
   const unrollEls = [...root.querySelectorAll('.clip-scroll-unroll')];
   if (unrollEls.length) {
     if (quiet) unrollEls.forEach(el => el.classList.add('is-unrolled'));
-    else observeScrollIn(unrollEls, batch => batch.forEach(el => el.classList.add('is-unrolled')), { rootMargin: '0px 0px -5% 0px' });
+    else observeScrollIn(unrollEls, batch => batch.forEach(el => el.classList.add('is-unrolled')), { rootMargin: '0px 0px 80px 0px' });
   }
 
   // Mount Lazy Tier-3 Cinema Engine (3D Env + 3D Lion + Verlet Rope + SVG Morph)
   mountViewCinema(root);
 
-  // 2. Staggered Card Entrance — keep scroll-scrub="unfold" elements free of WAAPI transform overrides!
-  const plainCards = [...root.querySelectorAll('.stagger-item:not([data-scroll-scrub="unfold"])')];
-  const unfoldCards = [...root.querySelectorAll('.stagger-item[data-scroll-scrub="unfold"]')];
+  // 2. Staggered Card Entrance — avoid double-animating [data-reveal] elements & skip scale() on touch
+  const plainCards = [...root.querySelectorAll('.stagger-item:not([data-scroll-scrub="unfold"]):not([data-reveal])')];
+  const unfoldCards = [...root.querySelectorAll('.stagger-item[data-scroll-scrub="unfold"]:not([data-reveal])')];
   if (plainCards.length) {
     if (quiet) {
       plainCards.forEach(el => { el.style.opacity = ''; el.dataset.entered = '1'; });
     } else {
       plainCards.forEach(el => { el.style.opacity = '0'; el.dataset.entered = '0'; });
       observeScrollIn(plainCards, batch => {
+        const d0 = liveCurtainDelay();
         batch.forEach((el, idx) => {
+          if (el.dataset.entered === '1') return;
           el.dataset.entered = '1';
           el.style.opacity = '';
-          waapi(el, [{ opacity: 0, transform: 'translate3d(0, 20px, 0) scale(0.98)' }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], { duration: 420, delay: curtainDelayMs + idx * 38, easing: EASE_P3 });
+          waapi(el, isTouch
+            ? [{ opacity: 0, transform: 'translate3d(0, 16px, 0)' }, { opacity: 1, transform: 'translate3d(0, 0, 0)' }]
+            : [{ opacity: 0, transform: 'translate3d(0, 20px, 0) scale(0.98)' }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }],
+            { duration: 360, delay: d0 + idx * 32, easing: EASE_P3 });
         });
-      }, { rootMargin: '0px 0px -4% 0px' });
+      }, { rootMargin: '0px 0px 80px 0px' });
     }
   }
   if (unfoldCards.length) {
@@ -1840,12 +1872,14 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
     } else {
       unfoldCards.forEach(el => { el.style.opacity = '0'; el.dataset.entered = '0'; });
       observeScrollIn(unfoldCards, batch => {
+        const d0 = liveCurtainDelay();
         batch.forEach((el, idx) => {
+          if (el.dataset.entered === '1') return;
           el.dataset.entered = '1';
           el.style.opacity = '';
-          waapi(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: curtainDelayMs + idx * 38, easing: EASE_P2 });
+          waapi(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 340, delay: d0 + idx * 30, easing: EASE_P2 });
         });
-      }, { rootMargin: '0px 0px -4% 0px' });
+      }, { rootMargin: '0px 0px 80px 0px' });
     }
   }
 
@@ -1860,9 +1894,9 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
   };
   if (visEls.length) {
     if (quiet) visEls.forEach(fireVis);
-    else observeScrollIn(visEls, batch => batch.forEach(fireVis), { rootMargin: '0px 0px -4% 0px' });
+    else observeScrollIn(visEls, batch => batch.forEach(fireVis), { rootMargin: '0px 0px 60px 0px' });
   }
-  // Zero-reflow safety net (pure JS flag check, 0 getComputedStyle() reads!)
+  // Zero-reflow safety net (sets dataset.entered='1' so IO can NEVER re-hide visible sections!)
   const safetyRec = { raf: 0, dead: false, t: 0 };
   activeTweens.add(safetyRec);
   safetyRec.t = setTimeout(() => {
@@ -1873,7 +1907,7 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
     dirEls.forEach(el => { if (el.dataset.entered !== '1') { el.dataset.entered = '1'; el.style.opacity = ''; } });
     unrollEls.forEach(el => el.classList.add('is-unrolled'));
     triggerVisualsNow(root);
-  }, Math.round(curtainDelayMs) + 640);
+  }, Math.round(initDelayMs) + 640);
 
   // 4. Native rAF KPI Counters + Gold Landing Flash
   if (!quiet) {
@@ -1883,7 +1917,7 @@ export function animateView(root, { quiet = false, routeId = '' } = {}) {
       if (!Number.isFinite(target) || target === 0) return;
       const startVal = kind === 'f1' ? +(target * 0.78).toFixed(2) : (target > 20 ? Math.round(target * 0.55) : 0);
       el.classList.remove('num-land-flash');
-      tweenValue(startVal, target, kind === 'vnd' ? 780 : 580, curtainDelayMs + 80,
+      tweenValue(startVal, target, kind === 'vnd' ? 780 : 580, initDelayMs + 80,
         v => {
           if (kind === 'vnd') el.textContent = Math.round(v).toLocaleString('vi-VN') + ' ₫';
           else if (kind === 'f1') el.textContent = v.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
