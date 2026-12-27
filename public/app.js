@@ -1089,7 +1089,7 @@ const rangeBar = (redraw, box) => {
 
 // ---------- Shared Booking Row Card (Streamlined 1-Tap Actions + Popover + Live Rails + Chop Stamp) ----------
 let justStampedId = null, justUpdatedBkId = null;
-let dashBkView = 'list', dashBkChip = 'all', dashBkSearch = '', dashShowAll = false, dashChartTab = 'rev', dashVoiceTab = 'che', dashDays = 7;
+let dashBkView = 'list', dashBkChip = 'cho', dashBkSearch = '', dashShowAll = false, dashChartTab = 'rev', dashVoiceTab = 'che', dashDays = 7;
 let heroPeakOpen = false, heroFortune = null;
 
 function bkTimingInfo(b) {
@@ -1136,10 +1136,9 @@ function renderBkCard(b, showBranch = showBranchCol(), { timeline = false } = {}
   if (meta.hasDeposit) {
     if (showDepBlock) {
       const head = meta.depositType || (isDishList ? 'Cọc món' : 'Cọc');
-      const cntTxt = depItems.length >= 2 ? `${depItems.length} ${isDishList ? 'món' : 'mục'}` : '';
       depPillText = head === 'Cọc'
-        ? [amtTxt ? `Cọc ${amtTxt}` : 'Cọc', cntTxt].filter(Boolean).join(' · ')
-        : [head, amtTxt, cntTxt].filter(Boolean).join(' · ');
+        ? (amtTxt ? `Cọc ${amtTxt}` : 'Cọc')
+        : [head, amtTxt].filter(Boolean).join(' · ');
     } else {
       const shortClean = rawDepDetail.replace(/^(?:đặt\s+)?cọc\s*[:\-–·]?\s*/i, '').trim();
       if (meta.depositType) {
@@ -1410,29 +1409,39 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
 
   const filterTodayBk = list => list.filter(bk => {
     const m = parseBookingMeta(bk.note);
-    if (dashBkChip === 'cho' && !['moi', 'xacnhan'].includes(bk.status)) return false;
-    if (dashBkChip === 'decor' && !m.hasDecor) return false;
-    if (dashBkChip === 'deposit' && !m.hasDeposit) return false;
+    if (dashBkChip === 'daden') {
+      if (bk.status !== 'daden') return false;
+    } else {
+      if (!['moi', 'xacnhan'].includes(bk.status)) return false;
+      if (dashBkChip === 'decor' && !m.hasDecor) return false;
+      if (dashBkChip === 'deposit' && !m.hasDeposit) return false;
+    }
     if (dashBkSearch.trim()) {
       const q = dashBkSearch.trim().toLowerCase();
       if (!bk.name.toLowerCase().includes(q) && !(bk.phone || '').includes(q) && !m.note.toLowerCase().includes(q) && !m.decorNote.toLowerCase().includes(q) && !m.depositItem.toLowerCase().includes(q)) return false;
     }
     return true;
-  }).sort((a, b) => ((a.status === 'huy' || a.status === 'khongden') ? 1 : 0) - ((b.status === 'huy' || b.status === 'khongden') ? 1 : 0));
+  });
 
   const buildDashBkStage = todayBk => {
     const filteredBk = filterTodayBk(todayBk);
     if (dashBkView === 'cards') {
-      if (!filteredBk.length) return moonGateEmptyHtml('Không có thẻ khớp bộ lọc', 'Thử đặt lại bộ lọc để xem toàn bộ nhịp đón khách hôm nay.');
+      if (!filteredBk.length) return moonGateEmptyHtml(dashBkChip === 'cho' && !dashBkSearch.trim() ? 'Đã đón xong hôm nay' : 'Không có thẻ khớp bộ lọc', dashBkChip === 'cho' && !dashBkSearch.trim() ? 'Hiện không còn lượt đặt nào đang chờ đón.' : 'Thử chuyển tab hoặc đặt lại bộ lọc.');
       return `<div class="hscroll-head"><span class="tabular-nums">${filteredBk.length} lượt</span><div class="flex-row" style="gap:6px"><button type="button" data-hscroll-dir="-1" class="btn-secondary hscroll-nav-btn" aria-label="Cuộn trái">${CHEV_L()}</button><button type="button" data-hscroll-dir="1" class="btn-secondary hscroll-nav-btn" aria-label="Cuộn phải">${CHEV_R()}</button></div></div>
         <div id="hScrollTrack" class="hscroll-track">${filteredBk.map(renderBkHCard).join('')}</div>
         <div class="hscroll-progress-wrap"><div id="hScrollProgress"></div></div>`;
     }
     const visibleBk = dashShowAll ? filteredBk : filteredBk.slice(0, 4);
-    const hasFilter = dashBkChip !== 'all' || dashBkSearch.trim() !== '';
-    const chipLabel = { cho: 'Chờ đón', decor: 'Có decor', deposit: 'Có cọc' };
-    const filterBar = hasFilter ? `<div class="active-filter-bar" style="border-radius:0;border-left:0;border-right:0;border-top:0;margin:0"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${dashBkChip !== 'all' ? `<span class="badge pill-decor">${chipLabel[dashBkChip]}</span>` : ''}${dashBkSearch.trim() ? `<span class="badge pill-decor">"${esc(dashBkSearch.trim())}"</span>` : ''}<span class="ink-muted tabular-nums">· ${filteredBk.length} kết quả</span></div><button type="button" id="resetDashBkFilt" class="btn-link-gold">${ic('x')} Đặt lại</button></div>` : '';
-    return `${filterBar}<div class="bk-list">${visibleBk.length ? visibleBk.map(x => renderBkCard(x)).join('') : moonGateEmptyHtml('Bếp than đã sẵn sàng', 'Hôm nay chưa có booking khớp bộ lọc.')}</div>
+    const hasFilter = dashBkChip !== 'cho' || dashBkSearch.trim() !== '';
+    const chipLabel = { decor: 'Có decor', deposit: 'Có cọc', daden: 'Đã đón' };
+    const filterBar = hasFilter ? `<div class="active-filter-bar" style="border-radius:0;border-left:0;border-right:0;border-top:0;margin:0"><div class="flex-row"><span class="ink-muted">Đang lọc:</span>${dashBkChip !== 'cho' ? `<span class="badge pill-decor">${chipLabel[dashBkChip] || ''}</span>` : ''}${dashBkSearch.trim() ? `<span class="badge pill-decor">"${esc(dashBkSearch.trim())}"</span>` : ''}<span class="ink-muted tabular-nums">· ${filteredBk.length} kết quả</span></div><button type="button" id="resetDashBkFilt" class="btn-link-gold">${ic('x')} Đặt lại</button></div>` : '';
+    const emptyTitle = dashBkChip === 'cho' && !dashBkSearch.trim() && todayBk.some(x => x.status === 'daden')
+      ? 'Đã đón xong hôm nay'
+      : 'Bếp than đã sẵn sàng';
+    const emptySub = dashBkChip === 'cho' && !dashBkSearch.trim() && todayBk.some(x => x.status === 'daden')
+      ? 'Tất cả lượt đặt hôm nay đã đón xong — chọn "Đã đón" nếu muốn xem lại.'
+      : 'Hôm nay chưa có booking khớp bộ lọc.';
+    return `${filterBar}<div class="bk-list">${visibleBk.length ? visibleBk.map(x => renderBkCard(x)).join('') : moonGateEmptyHtml(emptyTitle, emptySub)}</div>
       ${filteredBk.length > 4 ? `<div class="dash-bk-more"><button type="button" id="toggleDashAllBk" class="sm btn-secondary dash-bk-more-btn">${MAI_ICON()}<span>${dashShowAll ? 'Thu gọn danh sách' : `Xem thêm ${filteredBk.length - 4} booking`}</span>${CHEV_D()}</button></div>` : ''}`;
   };
 
@@ -1458,11 +1467,17 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
   };
 
   const wireDashBkStage = stage => {
-    bindBk(stage, lastBk, () => draw(true), () => { stage.innerHTML = buildDashBkStage(lastBk); wireDashBkStage(stage); bindHorizontalScroll3D(stage); });
+    bindBk(stage, lastBk, () => draw(true), () => {
+      const seal = $('#dashBkSeal', el);
+      if (seal && Array.isArray(lastBk)) seal.textContent = String(lastBk.filter(x => x.status === 'moi' || x.status === 'xacnhan').length);
+      stage.innerHTML = buildDashBkStage(lastBk);
+      wireDashBkStage(stage);
+      bindHorizontalScroll3D(stage);
+    });
     $('#resetDashBkFilt', stage)?.addEventListener('click', () => {
-      dashBkChip = 'all'; dashBkSearch = '';
+      dashBkChip = 'cho'; dashBkSearch = '';
       const inp = $('#dashBkSearch', el); if (inp) inp.value = '';
-      $$('[data-chip]', el).forEach(b => { const on = b.dataset.chip === 'all'; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
+      $$('[data-chip]', el).forEach(b => { const on = b.dataset.chip === 'cho'; b.classList.toggle('on', on); b.setAttribute('data-pill-active', String(on)); });
       syncAllSlidingPills(el);
       stage.innerHTML = buildDashBkStage(lastBk);
       wireDashBkStage(stage);
@@ -1596,7 +1611,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
         <div class="ch2-grid">
           <section data-scroll-scrub="unfold" class="panel-flat dash-bk-panel stagger-item" style="overflow:visible">
             <div class="dash-bk-head flex-between">
-              <div class="flex-row" style="gap:10px"><span class="dash-bk-ico">${ic('calendar')}</span><h2 class="dash-bk-title mb-0">Booking hôm nay</h2><span class="dash-bk-seal tabular-nums">${activeToday.length}</span></div>
+              <div class="flex-row" style="gap:10px"><span class="dash-bk-ico">${ic('calendar')}</span><h2 class="dash-bk-title mb-0">Booking hôm nay</h2><span id="dashBkSeal" class="dash-bk-seal tabular-nums">${soonCount}</span></div>
               <div class="flex-row">
                 <div class="pill-track" data-pill-group="dashBkView">
                   <button type="button" data-bkview="list" data-pill-active="${dashBkView === 'list'}" class="pill-btn ${dashBkView === 'list' ? 'on' : ''}">${ic('list')}<span>Danh sách</span></button>
@@ -1608,7 +1623,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
             <div class="dash-bk-filters flex-row">
               <div class="search-wrap"><span class="s-ico">${ic('search')}</span><input id="dashBkSearch" type="search" enterkeyhint="search" value="${esc(dashBkSearch)}" placeholder="Tìm tên khách, SĐT..."></div>
               <div class="pill-track" data-pill-group="dashBkChip">
-                ${[['all', 'Tất cả'], ['cho', 'Chờ đón'], ['decor', 'Có decor'], ['deposit', 'Có cọc']].map(([k, l]) => `<button type="button" data-chip="${k}" data-pill-active="${dashBkChip === k}" class="pill-btn ${dashBkChip === k ? 'on' : ''}">${l}</button>`).join('')}
+                ${[['cho', 'Chờ đón'], ['decor', 'Có decor'], ['deposit', 'Có cọc'], ['daden', 'Đã đón']].map(([k, l]) => `<button type="button" data-chip="${k}" data-pill-active="${dashBkChip === k}" class="pill-btn ${dashBkChip === k ? 'on' : ''}">${l}</button>`).join('')}
               </div>
             </div>
             <div id="dashBkBody" class="subpanel-stage">${buildDashBkStage(todayBk)}</div>
@@ -1707,7 +1722,7 @@ async function tongQuan(el, mySeq = routeSeq, signal) {
       switchSubPanel('dashBkBody', dir, () => { dashBkView = next; }, () => buildDashBkStage(lastBk), st => wireDashBkStage(st), el);
     });
     $$('[data-chip]', el).forEach(x => x.onclick = () => {
-      const order = ['all', 'cho', 'decor', 'deposit'];
+      const order = ['cho', 'decor', 'deposit', 'daden'];
       const next = x.dataset.chip;
       if (next === dashBkChip) return;
       const dir = order.indexOf(next) >= order.indexOf(dashBkChip) ? 1 : -1;
