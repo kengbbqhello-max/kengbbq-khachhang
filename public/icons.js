@@ -142,13 +142,6 @@ const P = {
     '<ellipse cx="11.2" cy="4.9" rx="1.6" ry="1" fill="url(#t3-shine)" opacity="0.75"/>' +
     '<circle cx="12" cy="12" r="4.5" fill="url(#t3-red)" stroke="#FFF8D2" stroke-width="0.9"/>' +
     '<rect x="10.4" y="10.4" width="3.2" height="3.2" rx="0.5" fill="#2A0808" stroke="#FDE078" stroke-width="0.7"/>',
-  gear:
-    '<ellipse cx="12" cy="21.8" rx="7.6" ry="1.3" fill="#000" opacity="0.4"/>' +
-    '<g transform="translate(0,1)" opacity="0.55"><circle cx="12" cy="6.2" r="4" fill="#5E3304"/><circle cx="17.6" cy="10.3" r="4" fill="#5E3304"/><circle cx="15.5" cy="16.8" r="4" fill="#5E3304"/><circle cx="8.5" cy="16.8" r="4" fill="#5E3304"/><circle cx="6.4" cy="10.3" r="4" fill="#5E3304"/></g>' +
-    '<g><circle cx="12" cy="6.1" r="4" fill="url(#t3-gold)"/><circle cx="17.6" cy="10.2" r="4" fill="url(#t3-gold)"/><circle cx="15.5" cy="16.7" r="4" fill="url(#t3-gold)"/><circle cx="8.5" cy="16.7" r="4" fill="url(#t3-gold)"/><circle cx="6.4" cy="10.2" r="4" fill="url(#t3-gold)"/></g>' +
-    '<ellipse cx="11.2" cy="4.9" rx="1.6" ry="1" fill="url(#t3-shine)" opacity="0.75"/>' +
-    '<circle cx="12" cy="12" r="4.5" fill="url(#t3-red)" stroke="#FFF8D2" stroke-width="0.9"/>' +
-    '<rect x="10.4" y="10.4" width="3.2" height="3.2" rx="0.5" fill="#2A0808" stroke="#FDE078" stroke-width="0.7"/>',
 
   // === KPI & TRẠNG THÁI ===
   // Chờ xác nhận: Chuông Kẻng Vàng 24K 3D & Tua Rua Đỏ
@@ -307,90 +300,30 @@ const P = {
   // === BỘ ICON 3D PHỤ TRỢ ĐỒNG BỘ PHONG CÁCH TẾT ===
   chart:
     '<rect x="4.5" y="12.5" width="3.8" height="7.5" rx="1.2" fill="url(#t3-red)"/><rect x="10.1" y="7.5" width="3.8" height="12.5" rx="1.2" fill="url(#t3-gold)"/><rect x="15.7" y="10" width="3.8" height="10" rx="1.2" fill="url(#t3-jade)"/><rect x="3" y="19.5" width="18" height="1.8" rx="0.9" fill="url(#t3-gold-v)"/>',
-  receipt:
-    '<rect x="5" y="3.5" width="14" height="17" rx="2.4" fill="url(#t3-cream)"/><path d="M5 6.2A2.4 2.4 0 017.4 3.5h9.2A2.4 2.4 0 0119 6.2v2.3H5V6.2z" fill="url(#t3-red)"/><path d="M8.5 12h7M8.5 15.5h5" stroke="#8C0D16" stroke-width="1.5" stroke-linecap="round"/>',
   box:
     '<rect x="3.8" y="7.5" width="16.4" height="13" rx="2.6" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><rect x="10.6" y="7.5" width="2.8" height="13" fill="url(#t3-gold)"/><rect x="3.8" y="12.4" width="16.4" height="2.6" fill="url(#t3-gold)"/><path d="M12 7.5c-2.6-3.2-5.4-1.2-3.5 0M12 7.5c2.6-3.2 5.4-1.2 3.5 0" fill="none" stroke="url(#t3-gold)" stroke-width="2" stroke-linecap="round"/>',
-  meat:
-    '<path d="M12 3c2 4 6 5.5 6 10.2a6 6 0 01-12 0c0-2.5 1.2-4.2 2.4-5.2 0 2.2 1.2 3.4 2.2 3.4 0-3.8-1-6 1.4-8.4z" fill="url(#t3-fire)"/><rect x="5" y="19.2" width="14" height="2" rx="1" fill="url(#t3-gold)"/>',
-  inbox:
-    '<path d="M4 13l2-6h12l2 6v5.2a2.2 2.2 0 01-2.2 2.2H6.2A2.2 2.2 0 014 18.2V13z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.6"/><path d="M12 3.5v8.5M9 9.2l3 3 3-3" fill="none" stroke="url(#t3-gold)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   store:
     '<path d="M2.5 10.5Q12 3.5 21.5 10.5L19.5 11.5H4.5z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><rect x="5.2" y="11" width="13.6" height="9.5" rx="1.2" fill="url(#t3-cream)"/><rect x="9.5" y="14" width="5" height="6.5" rx="1" fill="url(#t3-wood)"/>',
-  wallet:
-    '<rect x="4.5" y="3" width="15" height="18" rx="2.8" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.8"/><path d="M4.5 8.5Q12 12.8 19.5 8.5" fill="none" stroke="#FFFCE6" stroke-width="1.3"/><circle cx="12" cy="12" r="2.6" fill="url(#t3-gold)"/>',
-  contact:
-    '<path d="M4.8 20.5c1-3.4 3.2-5 7.2-5s6.2 1.6 7.2 5H4.8z" fill="url(#t3-red)"/><circle cx="12" cy="12.5" r="2.6" fill="url(#t3-cream)"/><path d="M3.5 10.5L12 4l8.5 6.5c-5.4 1.4-11.6 1.4-17 0z" fill="url(#t3-bamboo)"/>',
-  truck:
-    '<rect x="2.5" y="6.8" width="11.5" height="9.4" rx="2" fill="url(#t3-red)"/><path d="M14 9.8h4.2l3.3 3.6v2.8H14z" fill="url(#t3-gold)"/><circle cx="7" cy="17.5" r="2.3" fill="url(#t3-wood)" stroke="#FDE078" stroke-width="0.7"/><circle cx="17.5" cy="17.5" r="2.3" fill="url(#t3-wood)" stroke="#FDE078" stroke-width="0.7"/>',
   tag:
     '<rect x="11.2" y="2.2" width="1.6" height="3" rx="0.8" fill="url(#t3-gold)"/><path d="M6.8 5.2h10.4l1.4 12L12 21.5l-6.6-4.3 1.4-12z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.8"/><circle cx="12" cy="12" r="2.4" fill="url(#t3-gold)"/>',
-  phone:
-    '<rect x="6" y="2.5" width="12" height="19" rx="3" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.8"/><rect x="7.8" y="5" width="8.4" height="11.5" rx="1" fill="url(#t3-cream)"/><circle cx="12" cy="18.8" r="1.1" fill="url(#t3-gold)"/>',
   users:
     '<path d="M3.2 20c.7-3.4 2.6-5 5.6-5s4.9 1.6 5.6 5H3.2z" fill="url(#t3-red)"/><circle cx="8.8" cy="11.8" r="2.3" fill="url(#t3-cream)"/><path d="M2.2 10L8.8 4.4 15.4 10c-4.2 1.1-9 1.1-13.2 0z" fill="url(#t3-bamboo)"/><path d="M15.2 14.6c2.4.5 4.2 2 4.8 5.4h-4.8z" fill="url(#t3-gold)"/>',
   home:
     '<path d="M2.2 11Q12 3.2 21.8 11L19.5 12H4.5z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.8"/><rect x="5.5" y="11" width="13" height="9.5" rx="1.2" fill="url(#t3-cream)"/><rect x="9.8" y="14.2" width="4.4" height="6.3" rx="0.8" fill="url(#t3-red)"/>',
-  cart:
-    '<path d="M4 10.8h16l-2 7.8a2.2 2.2 0 01-2.1 1.6H8.1A2.2 2.2 0 016 18.6l-2-7.8z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><path d="M7.5 10.8c.8-4 2.6-6 4.5-6s3.7 2 4.5 6" fill="none" stroke="url(#t3-gold)" stroke-width="2.1"/>',
-  user:
-    '<path d="M5 20.5c1-3.6 3.4-5.2 7-5.2s6 1.6 7 5.2H5z" fill="url(#t3-red)"/><circle cx="12" cy="12.2" r="2.6" fill="url(#t3-cream)"/><path d="M3.5 10.2L12 3.8l8.5 6.4c-5.4 1.4-11.6 1.4-17 0z" fill="url(#t3-bamboo)"/>',
-  menu:
-    '<rect x="3.5" y="5" width="17" height="2.6" rx="1.3" fill="url(#t3-gold)"/><rect x="3.5" y="10.7" width="17" height="2.6" rx="1.3" fill="url(#t3-red)"/><rect x="3.5" y="16.4" width="17" height="2.6" rx="1.3" fill="url(#t3-gold)"/>',
-  camera:
-    '<path d="M4 8.5h3.2l1.8-3h6l1.8 3H20a1.5 1.5 0 011.5 1.5v9.5A1.5 1.5 0 0120 21H4a1.5 1.5 0 01-1.5-1.5V10A1.5 1.5 0 014 8.5z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><circle cx="12" cy="14.5" r="3.6" fill="url(#t3-gold)"/><circle cx="12" cy="14.5" r="1.8" fill="url(#t3-jade)"/>',
-  torch:
-    '<rect x="11" y="2" width="2" height="2.5" rx="1" fill="url(#t3-gold)"/><path d="M8.5 4.8h7l1.6 6.8-1.6 6h-7L6.9 11.6z" fill="url(#t3-lantern)"/><rect x="10.8" y="17.6" width="2.4" height="4.4" rx="1.2" fill="url(#t3-gold)"/>',
-  printer:
-    '<rect x="7" y="3.5" width="10" height="5.5" rx="1.2" fill="url(#t3-cream)"/><rect x="3.5" y="8.5" width="17" height="8.5" rx="2.2" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.6"/><rect x="7" y="14" width="10" height="6.5" rx="1" fill="url(#t3-cream)"/>',
   cash:
     '<path d="M3.5 14c1.2 3.8 4.4 5.5 8.5 5.5s7.3-1.7 8.5-5.5l-2.2-3.6c-1.8 1.2-4 2-6.3 2s-4.5-.8-6.3-2L3.5 14z" fill="url(#t3-gold)"/><ellipse cx="12" cy="10.8" rx="4.8" ry="2.6" fill="url(#t3-gold-v)" stroke="#FFFCE6" stroke-width="0.6"/>',
-  save:
-    '<rect x="4.5" y="3.5" width="15" height="17" rx="2.4" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><rect x="8" y="3.5" width="8" height="5.2" rx="0.8" fill="url(#t3-cream)"/><circle cx="12" cy="14.2" r="2.6" fill="url(#t3-gold)"/>',
   broom:
     '<path d="M14.5 3.5l6 6-7 7-6-6z" fill="url(#t3-bamboo)"/><path d="M12.5 11.5l-8 8 1.4 2.2 3.6-1 6-6.2z" fill="url(#t3-wood)"/>',
-  book:
-    '<rect x="6" y="5.5" width="12" height="13" fill="url(#t3-cream)"/><rect x="3.5" y="3.5" width="17" height="2.8" rx="1.4" fill="url(#t3-gold)"/><rect x="3.5" y="17.7" width="17" height="2.8" rx="1.4" fill="url(#t3-gold)"/><path d="M9.5 10h5M9.5 13.5h4" stroke="#8C0D16" stroke-width="1.4" stroke-linecap="round"/>',
-  pin:
-    '<path d="M12 21.5s-6.8-6-6.8-10.8a6.8 6.8 0 0113.6 0C18.8 15.5 12 21.5 12 21.5z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><circle cx="12" cy="10.4" r="2.6" fill="url(#t3-gold)"/>',
-  flame:
-    '<path d="M12 2.5c2.2 4.2 6.2 5.8 6.2 11a6.2 6.2 0 01-12.4 0c0-2.6 1.3-4.3 2.5-5.5 0 2.2 1.2 3.5 2.3 3.5 0-4-1.1-6.4 1.4-9z" fill="url(#t3-fire)"/>',
-  drink:
-    '<path d="M6.5 8.5h11l-1.5 9.5a3 3 0 01-3 2.5h-2a3 3 0 01-3-2.5L6.5 8.5z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><path d="M5.2 8.5h13.6" stroke="url(#t3-gold)" stroke-width="2" stroke-linecap="round"/><path d="M10 5.2c0-1.4 1-2.2 1-2.2M14 5.2c0-1.4 1-2.2 1-2.2" fill="none" stroke="#FFFCE6" stroke-width="1.4" stroke-linecap="round"/>',
-  fish:
-    '<path d="M3 12c3.2-5 9.2-6 13-3l5-2v10l-5-2c-3.8 3-9.8 2-13-3z" fill="url(#t3-fire)" stroke="#FFF8D2" stroke-width="0.6"/><circle cx="8" cy="11.2" r="1.1" fill="#FFFCE6"/>',
-  leaf:
-    '<path d="M5 19.5c0-9.2 5.2-14.5 15-14.5 0 10-5.2 15-14.5 15z" fill="url(#t3-leaf)" stroke="#9DF08E" stroke-width="0.6"/><path d="M5 19.5l9-9" stroke="#FFFCE6" stroke-width="1.4" stroke-linecap="round"/>',
-  can:
-    '<path d="M6 6.5v11.2c0 1.5 2.7 2.8 6 2.8s6-1.3 6-2.8V6.5z" fill="url(#t3-red)"/><ellipse cx="12" cy="6.5" rx="6" ry="2.5" fill="url(#t3-gold)"/>',
-  bowl:
-    '<path d="M3.5 12h17a8.5 8.5 0 01-17 0z" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.7"/><path d="M8.5 12l2-7.8M13.5 12l2.6-7.8" stroke="url(#t3-gold)" stroke-width="1.8" stroke-linecap="round"/>',
-  ice:
-    '<rect x="4" y="4" width="16" height="16" rx="4" fill="url(#t3-jade)" stroke="#B0FCE0" stroke-width="0.7"/><path d="M8.5 9l2 2M13.5 13.5l2 2" stroke="#FFFCE6" stroke-width="1.8" stroke-linecap="round"/>',
   utensils:
     '<path d="M6 20L10.5 4M11.5 20L14.5 4" stroke="url(#t3-gold)" stroke-width="2" stroke-linecap="round"/><path d="M16 13h5a3.5 3.5 0 01-7 0h2z" fill="url(#t3-red)"/>',
   up: '<path d="M6 15l6-6 6 6" fill="none" stroke="url(#t3-gold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   down: '<path d="M6 9l6 6 6-6" fill="none" stroke="url(#t3-gold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="url(#t3-gold)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
-  clock:
-    '<circle cx="12" cy="12" r="9.2" fill="url(#t3-gold)"/><circle cx="12" cy="12" r="7.2" fill="url(#t3-red)"/><path d="M12 7.2V12l3.2 2" fill="none" stroke="#FFFCE6" stroke-width="2" stroke-linecap="round"/>',
   table:
     '<rect x="3.5" y="4.5" width="17" height="15" rx="2.6" fill="url(#t3-red)" stroke="#FDE078" stroke-width="0.8"/><path d="M3.5 10h17M3.5 15h17M9.5 10v9.5" stroke="#FFF6CC" stroke-width="1.2"/>',
-  qr:
-    '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2" fill="url(#t3-gold)"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2" fill="url(#t3-gold)"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2" fill="url(#t3-gold)"/><rect x="14.5" y="14.5" width="5.5" height="5.5" rx="1" fill="url(#t3-red)"/>',
   send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" fill="url(#t3-gold)" stroke="#FFFCE6" stroke-width="0.6"/>',
-  hand: '<path d="M8 12V5a1.5 1.5 0 013 0v6M11 11V3.5a1.5 1.5 0 013 0V11M14 11V5.5a1.5 1.5 0 013 0V14c0 4-2 7-6 7-3 0-4.5-2-6-5l-1.5-3a1.5 1.5 0 012.5-1.5L8 14" fill="url(#t3-cream)" stroke="#D99422" stroke-width="0.9"/>',
 };
-
-// emoji → tên icon
-const EMO = {
-  '📊': 'chart', '🧾': 'receipt', '📦': 'box', '🥩': 'meat', '📥': 'inbox', '🏬': 'store', '💰': 'wallet', '🤝': 'contact', '🚚': 'truck',
-  '🏷': 'tag', '📱': 'phone', '📤': 'upload', '👥': 'users', '🔔': 'bell', '🏠': 'home', '🛒': 'cart', '📋': 'clipboard', '👤': 'user', '☰': 'menu',
-  '🔑': 'key', '⚠': 'alert', '🗑': 'trash', '✓': 'check', '✅': 'checkc', '✕': 'x', '📷': 'camera', '🔦': 'torch', '🖨': 'printer', '💵': 'cash',
-  '↩': 'undo', '✏': 'pencil', '📞': 'call', '💾': 'save', '🧹': 'broom', '📜': 'book', '📖': 'book', '📘': 'book', '📍': 'pin', '🔥': 'flame',
-  '🥤': 'drink', '🦐': 'fish', '🥬': 'leaf', '🥫': 'can', '🍜': 'bowl', '🧊': 'ice', '🍽': 'utensils', '▲': 'up', '▼': 'down', '→': 'arrow',
-};
-const RE = new RegExp(`(${Object.keys(EMO).join('|')})️?`, 'gu');
+P.gear = P.cog;
 
 const svg = n => {
   ensureTetDefs();
@@ -398,35 +331,3 @@ const svg = n => {
 };
 export const ic = n => svg(n);
 export const gi = (n, cls = '') => `<span class="gi ${cls}" aria-hidden="true">${svg(n)}</span>`;
-const PLAIN = new Set(['arrow', 'up', 'down', 'check', 'x']);
-
-const SKIP = 'script, style, textarea, option, title, #bill, [data-noicon], .gi, svg';
-function convert(node) {
-  const t = node.nodeValue; RE.lastIndex = 0;
-  if (!t || !RE.test(t) || node.parentElement?.closest(SKIP)) return;
-  RE.lastIndex = 0;
-  const frag = document.createDocumentFragment(); let last = 0, m;
-  while ((m = RE.exec(t))) {
-    if (m.index > last) frag.append(t.slice(last, m.index));
-    const n = EMO[m[1]], box = document.createElement('span');
-    box.className = PLAIN.has(n) ? 'ip' : 'gi'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = svg(n);
-    frag.append(box); last = m.index + m[0].length;
-  }
-  if (last < t.length) frag.append(t.slice(last));
-  node.replaceWith(frag);
-}
-export function glassify(root = document.body) {
-  ensureTetDefs();
-  if (!root) return;
-  if (root.nodeType === 3) return convert(root);
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
-  while (w.nextNode()) list.push(w.currentNode);
-  list.forEach(convert);
-}
-
-let queued = false;
-const run = () => { ensureTetDefs(); glassify(); new MutationObserver(ms => {
-  if (queued) return; queued = true;
-  queueMicrotask(() => { queued = false; ensureTetDefs(); for (const m of ms) for (const n of m.addedNodes) glassify(n); for (const m of ms) if (m.type === 'characterData') glassify(m.target); });
-}).observe(document.body, { childList: true, subtree: true, characterData: true }); };
-if (document.body) run(); else addEventListener('DOMContentLoaded', run);
