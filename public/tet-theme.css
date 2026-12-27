@@ -1084,7 +1084,7 @@ body.has-side .branch-bar.topbar-scrolled {
 
 .mag-inner { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .btn-ripple {
-  position: absolute; border-radius: 9999px; pointer-events: none; z-index: 6;
+  position: absolute !important; border-radius: 9999px; pointer-events: none; z-index: 6;
   transform: translate(-50%, -50%) scale(0);
   background: radial-gradient(circle, rgba(252, 233, 184, 0.68) 0%, rgba(232, 190, 103, 0.28) 58%, transparent 72%);
   animation: rippleOut 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1251,7 +1251,7 @@ label { color: #E6C999; font-size: 13px; font-weight: 600; letter-spacing: 0.01e
   z-index: 1;
 }
 .spotlight-card:hover::after { opacity: 0; }
-.spotlight-card > :not(.foil-glare):not(.gold-beam-track):not(.abs-deco):not(.hero-flap-svg):not(.gong-hit-wrap):not(.lien-doc):not(.hero-scene):not(.hero-shockwave):not(.hero-specular):not(.kpi-bg-wm):not(#heroGongMeter):not(.tet-env-3d):not(.hero-lion-slot):not(.kpi-cap-line) { position: relative; z-index: 2; }
+.spotlight-card > :not(.foil-glare):not(.btn-ripple):not(.gold-beam-track):not(.abs-deco):not(.hero-flap-svg):not(.gong-hit-wrap):not(.lien-doc):not(.hero-scene):not(.hero-shockwave):not(.hero-specular):not(.kpi-bg-wm):not(#heroGongMeter):not(.tet-env-3d):not(.hero-lion-slot):not(.kpi-cap-line) { position: relative; z-index: 2; }
 
 .foil-glare {
   position: absolute !important; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; opacity: 0;
@@ -3981,13 +3981,17 @@ body.auth .tet-toast:not(.is-shown) { transform: translate3d(0, -14px, 0) scale(
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
 }
 .br-vig-pill svg { width: 13px; height: 13px; flex-shrink: 0; }
-.br-vig-card {
+.br-vig-card, button.br-vig-card {
   padding: 12px; border-radius: 16px; text-align: left; cursor: pointer;
-  display: flex; flex-direction: column; width: 100%;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%;
   background: linear-gradient(165deg, rgba(38, 17, 16, 0.92) 0%, rgba(20, 9, 9, 0.96) 100%);
   border: 1px solid rgba(232, 190, 103, 0.26);
 }
-.br-vig-card:hover { border-color: rgba(252, 233, 184, 0.52); }
+.br-vig-card:hover, button.br-vig-card:hover {
+  background: linear-gradient(165deg, rgba(54, 23, 21, 0.96) 0%, rgba(26, 11, 11, 0.98) 100%);
+  border-color: rgba(252, 233, 184, 0.56);
+  color: inherit;
+}
 .br-vig-body { width: 100%; display: flex; flex-direction: column; gap: 6px; }
 .br-vig-name {
   color: var(--ink-main); font-size: 15px; font-weight: 700; line-height: 1.25;
