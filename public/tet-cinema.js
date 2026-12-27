@@ -8,7 +8,7 @@ const COARSE = () => window.matchMedia('(pointer: coarse)').matches;
 // 1. VERLET MULTI-NODE ROPE PHYSICS (Hanging Lantern Cord + Silk Tassel)
 // ============================================================================
 export function createVerletRope({ cordPath, tasselPath, lanternGroup, observeEl = null, anchorX = 62, anchorY = 0, cordLen = 34, bodyH = 60, tLen = 10, segs = 5, gravity = 0.42, damping = 0.965 } = {}) {
-  if (!cordPath || REDUCED()) return { applyWind() {}, impulse() {}, destroy() {} };
+  if (!cordPath || REDUCED()) return { applyWind() {}, impulse() {}, setPaused() {}, destroy() {} };
   const segLen = cordLen / segs;
   const pts = Array.from({ length: segs + 1 }, (_, i) => ({
     x: anchorX, y: anchorY + i * segLen,
@@ -22,7 +22,7 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, observeEl
     pinned: i === 0,
   }));
   const FIXED_DT = 16.667;
-  let raf = 0, dead = false, inView = true, idleFrames = 0, windX = 0, phase = Math.random() * 6.28, prevT = 0, acc = 0;
+  let raf = 0, dead = false, paused = false, inView = true, idleFrames = 0, windX = 0, phase = Math.random() * 6.28, prevT = 0, acc = 0;
 
   const stepChain = (chain, sLen, grav, damp, wind) => {
     for (let i = 1; i < chain.length; i++) {
@@ -82,7 +82,7 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, observeEl
   };
 
   const tick = (now = performance.now()) => {
-    if (dead || !inView || document.hidden || !cordPath.isConnected) { raf = 0; prevT = 0; acc = 0; return; }
+    if (dead || paused || !inView || document.hidden || !cordPath.isConnected) { raf = 0; prevT = 0; acc = 0; return; }
     // Fixed 60Hz Verlet accumulator + smooth sub-frame interpolation => identical serene sway at 60/120/240Hz
     const dt = prevT ? Math.min(50, Math.max(0, now - prevT)) : FIXED_DT;
     prevT = now;
@@ -109,7 +109,7 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, observeEl
   };
 
   const wake = () => {
-    if (dead || !inView || document.hidden) return;
+    if (dead || paused || !inView || document.hidden) return;
     idleFrames = 0;
     if (!raf) { prevT = 0; raf = requestAnimationFrame(tick); }
   };
@@ -124,6 +124,11 @@ export function createVerletRope({ cordPath, tasselPath, lanternGroup, observeEl
   wake();
 
   return {
+    setPaused(p) {
+      paused = !!p;
+      if (paused) { if (raf) { cancelAnimationFrame(raf); raf = 0; prevT = 0; acc = 0; } }
+      else wake();
+    },
     applyWind(fx) { windX = Math.max(-1.6, Math.min(1.6, windX + fx * 0.028)); wake(); },
     impulse(fx = 1.2) {
       pts[pts.length - 1].ox -= fx * 5.2;
@@ -192,12 +197,13 @@ export function createSvgMorpher(pathEl, labelEl = null) {
   if (!pathEl) return { morphTo() {}, scrubProgress() {}, cycle() {}, destroy() {} };
   const LABELS = { mai: 'Hoa Mai', flame: 'Lửa Kẻng', cloud: 'Vân Cát' };
   let cur = MORPH_SHAPES.mai.slice();
-  let curIdx = 0, raf = 0, dead = false, manualLockUntil = 0;
+  let curIdx = 0, raf = 0, dead = false, manualLockUntil = 0, lastScrub = -1;
   pathEl.setAttribute('d', segsToPath(cur));
   if (labelEl) labelEl.textContent = LABELS.mai;
 
   const morphTo = (name, duration = 640) => {
     if (dead || !MORPH_SHAPES[name]) return;
+    lastScrub = -1;
     curIdx = SHAPE_ORDER.indexOf(name);
     if (labelEl) labelEl.textContent = LABELS[name] || '';
     const target = MORPH_SHAPES[name];
@@ -220,6 +226,8 @@ export function createSvgMorpher(pathEl, labelEl = null) {
   const scrubProgress = t => {
     if (dead || REDUCED() || performance.now() < manualLockUntil) return;
     const clamped = Math.max(0, Math.min(1, t));
+    if (Math.abs(clamped - lastScrub) < 0.008) return;
+    lastScrub = clamped;
     const scaled = clamped * (SHAPE_ORDER.length - 1);
     const idx = Math.min(SHAPE_ORDER.length - 2, Math.floor(scaled));
     const local = scaled - idx;
@@ -247,24 +255,9 @@ export function createSvgMorpher(pathEl, labelEl = null) {
 // ============================================================================
 // 3. INTERACTIVE 3D ENVIRONMENT + CINEMATIC CAMERA + PARTICLE PHYSICS CANVAS
 // ============================================================================
-export function mount3DEnvironment(container, { level = 'cinema', interactive = true, mode = 'hero', onLanternLaunch = null } = {}) {
-  if (!container || REDUCED() || level === 'minimal') return { setWind() {}, setScroll() {}, setLevel() {}, burst() {}, destroy() {} };
-
-  let cv = container.querySelector('canvas.tet-env-3d');
-  if (!cv) {
-    cv = document.createElement('canvas');
-    cv.className = 'tet-env-3d';
-    cv.setAttribute('aria-hidden', 'true');
-    container.prepend(cv);
-  }
-  const ctx = cv.getContext('2d');
-  if (!ctx) return { setWind() {}, setScroll() {}, setLevel() {}, burst() {}, destroy() {} };
-
-  let w = 0, h = 0, dpr = 1, raf = 0, prevT = 0, dead = false, inView = true, curLevel = level;
-  let camYaw = 0, camPitch = 0, tYaw = 0, tPitch = 0, camZ = 0, tCamZ = 0;
-  let windVx = 0, windVy = 0;
-
-  // Pre-bake 2x Retina lantern & hearth glow sprites ONCE (full crispness at 120fps, 0 per-frame gradient allocations!)
+let envSpriteCache = null;
+function getEnvSprites() {
+  if (envSpriteCache) return envSpriteCache;
   const makeLanternSprite = hue => {
     const s = 192, c = document.createElement('canvas');
     c.width = s; c.height = s;
@@ -286,7 +279,6 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     g.fillStyle = '#FFFDF0'; g.beginPath(); g.arc(0, r * 0.42, r * 0.2, 0, Math.PI * 2); g.fill();
     return c;
   };
-  const sprLantern = { crimson: makeLanternSprite('crimson'), gold: makeLanternSprite('gold') };
   const makePetalSprite = kind => {
     const s = 48, c = document.createElement('canvas');
     c.width = s; c.height = s;
@@ -304,7 +296,6 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     g.fill();
     return c;
   };
-  const sprPetal = { mai: makePetalSprite('mai'), dao: makePetalSprite('dao') };
   const makeEmberSprite = color => {
     const s = 24, c = document.createElement('canvas');
     c.width = s; c.height = s;
@@ -315,17 +306,41 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     g.fillStyle = gr; g.fillRect(0, 0, s, s);
     return c;
   };
-  const sprEmber = { '#FCE9B8': makeEmberSprite('#FCE9B8'), '#FF8642': makeEmberSprite('#FF8642') };
-  const sprHearth = (() => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-    const g = c.getContext('2d');
-    const gr = g.createRadialGradient(128, 128, 6, 128, 128, 126);
-    gr.addColorStop(0, 'rgba(218, 68, 36, 0.18)');
-    gr.addColorStop(0.5, 'rgba(232, 190, 103, 0.08)');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
-    return c;
-  })();
+  const sprHearth = document.createElement('canvas'); sprHearth.width = 256; sprHearth.height = 128;
+  const hg = sprHearth.getContext('2d');
+  const hgr = hg.createRadialGradient(128, 128, 6, 128, 128, 126);
+  hgr.addColorStop(0, 'rgba(218, 68, 36, 0.18)');
+  hgr.addColorStop(0.5, 'rgba(232, 190, 103, 0.08)');
+  hgr.addColorStop(1, 'rgba(0,0,0,0)');
+  hg.fillStyle = hgr; hg.fillRect(0, 0, 256, 128);
+  envSpriteCache = {
+    sprLantern: { crimson: makeLanternSprite('crimson'), gold: makeLanternSprite('gold') },
+    sprPetal: { mai: makePetalSprite('mai'), dao: makePetalSprite('dao') },
+    sprEmber: { '#FCE9B8': makeEmberSprite('#FCE9B8'), '#FF8642': makeEmberSprite('#FF8642') },
+    sprHearth,
+  };
+  return envSpriteCache;
+}
+
+export function mount3DEnvironment(container, { level = 'cinema', interactive = true, mode = 'hero', onLanternLaunch = null } = {}) {
+  if (!container || REDUCED() || level === 'minimal') return { setPaused() {}, setWind() {}, setScroll() {}, setLevel() {}, burst() {}, destroy() {} };
+
+  let cv = container.querySelector('canvas.tet-env-3d');
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.className = 'tet-env-3d';
+    cv.setAttribute('aria-hidden', 'true');
+    container.prepend(cv);
+  }
+  const ctx = cv.getContext('2d');
+  if (!ctx) return { setPaused() {}, setWind() {}, setScroll() {}, setLevel() {}, burst() {}, destroy() {} };
+
+  let w = 0, h = 0, dpr = 1, raf = 0, prevT = 0, dead = false, inView = true, curLevel = level;
+  let camYaw = 0, camPitch = 0, tYaw = 0, tPitch = 0, camZ = 0, tCamZ = 0;
+  let windVx = 0, windVy = 0;
+
+  // Reuse module-cached 2x Retina sprites across mounts (0 re-allocation on route switches!)
+  const { sprLantern, sprPetal, sprEmber, sprHearth } = getEnvSprites();
 
   const lanterns = [], embers = [], petals = [], rings = [];
   let rsRaf = 0;
@@ -785,22 +800,24 @@ export function mount3DLionMascot(container, { compact = false, onCelebrate = nu
   const ears = container.querySelector('.lion-ears');
 
   let tRy = 0, tRx = 0, cRy = 0, cRx = 0, vRy = 0, vRx = 0;
-  let danceT = 0, raf = 0, prevT = 0, blinkTimer = 0, dead = false;
+  let danceT = 0, raf = 0, prevT = 0, blinkTimer = 0, dead = false, paused = false;
 
   const scheduleBlink = () => {
     if (dead || REDUCED()) return;
     blinkTimer = setTimeout(() => {
       if (dead || !eyeGroup) return;
-      eyeGroup.style.transformOrigin = '70px 65px';
-      eyeGroup.style.transform = 'scaleY(0.1)';
-      setTimeout(() => { if (eyeGroup) eyeGroup.style.transform = 'scaleY(1)'; }, 125);
+      if (!paused && !document.hidden && !document.body.classList.contains('has-modal-focus') && !document.body.classList.contains('has-curtain-cover')) {
+        eyeGroup.style.transformOrigin = '70px 65px';
+        eyeGroup.style.transform = 'scaleY(0.1)';
+        setTimeout(() => { if (eyeGroup) eyeGroup.style.transform = 'scaleY(1)'; }, 125);
+      }
       scheduleBlink();
     }, 3000 + Math.random() * 2800);
   };
   scheduleBlink();
 
   const step = (now = performance.now()) => {
-    if (dead || document.hidden) { raf = 0; prevT = 0; return; }
+    if (dead || paused || document.hidden) { raf = 0; prevT = 0; return; }
     // Delta-normalized 2nd-order spring-damper physics (identical playful tempo at 60Hz & 120Hz)
     const dt = prevT ? Math.min(2.2, Math.max(0.1, (now - prevT) / 16.667)) : 1;
     prevT = now;
@@ -831,7 +848,7 @@ export function mount3DLionMascot(container, { compact = false, onCelebrate = nu
     if (active) raf = requestAnimationFrame(step);
     else { raf = 0; prevT = 0; }
   };
-  const wake = () => { if (!dead && !REDUCED() && !raf) { prevT = 0; raf = requestAnimationFrame(step); } };
+  const wake = () => { if (!dead && !paused && !REDUCED() && !raf) { prevT = 0; raf = requestAnimationFrame(step); } };
 
   const celebrate = () => {
     if (REDUCED()) return;
@@ -850,6 +867,11 @@ export function mount3DLionMascot(container, { compact = false, onCelebrate = nu
   wake();
 
   return {
+    setPaused(p) {
+      paused = !!p;
+      if (paused) { if (raf) { cancelAnimationFrame(raf); raf = 0; prevT = 0; } }
+      else wake();
+    },
     celebrate,
     destroy() {
       dead = true;

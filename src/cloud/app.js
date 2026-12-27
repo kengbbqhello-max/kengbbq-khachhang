@@ -92,11 +92,13 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     return p;
   };
   const okPayload = x => !!x && !x.error;
-  const nvData = async (from, to, bypass = false) => {
+  const nvData = async (from, to, bypass = false, singleId = 0) => {
     const st = als.getStore() || {};
     if (directPg) {
       try {
-        const rows = await q('select f.id, f.branch_id, f.date, f.kind, f.category, f.content, f.solution, f.thanked, u.name author from nv_cust_feedback f left join nv_users u on u.id = f.created_by where f.date between ? and ? order by f.date desc, f.id desc', from, to);
+        const rows = singleId
+          ? await q('select f.id, f.branch_id, f.date, f.kind, f.category, f.content, f.solution, f.thanked, u.name author from nv_cust_feedback f left join nv_users u on u.id = f.created_by where f.branch_id = ? and f.date between ? and ? order by f.date desc, f.id desc', singleId, from, to)
+          : await q('select f.id, f.branch_id, f.date, f.kind, f.category, f.content, f.solution, f.thanked, u.name author from nv_cust_feedback f left join nv_users u on u.id = f.created_by where f.date between ? and ? order by f.date desc, f.id desc', from, to);
         return {
           feedback: rows.map(f => ({
             id: f.id, date: f.date, kind: f.kind, category: f.category,
@@ -135,7 +137,11 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     return cached('sheet', 30000, fetchSheetOnce, bypass, okPayload);
   };
 
-  const statsBetween = async (from, to) => (await q('select * from kh_cust_stats where date between ? and ? order by date desc', from, to)).map(x => ({ branch_id: x.branch_id, date: x.date, revenue: x.revenue, tables: x.tables_n, guests: x.guests, gender: x.gender, crowd: x.crowd }));
+  const statsBetween = async (from, to, singleId = 0) => (
+    singleId
+      ? await q('select * from kh_cust_stats where branch_id = ? and date between ? and ? order by date desc', singleId, from, to)
+      : await q('select * from kh_cust_stats where date between ? and ? order by date desc', from, to)
+  ).map(x => ({ branch_id: x.branch_id, date: x.date, revenue: x.revenue, tables: x.tables_n, guests: x.guests, gender: x.gender, crowd: x.crowd }));
 
   // ---------- phiên đăng nhập, quyền ----------
   const parseCookie = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, v.join('=')]));
@@ -185,18 +191,27 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     return { days: rows.length, revenue: sum(rows, 'revenue'), tables: sum(rows, 'tables'), guests: sum(rows, 'guests'), per_guest_rev: fg ? Math.round(fr / fg) : null }; };
   const surveySummary = rows => ({ n: rows.length, overall: avg(rows.map(r => r.overall)), back: avg(rows.map(r => r.back)), refer: avg(rows.map(r => r.refer)),
     happy_pct: rows.filter(r => r.overall !== null).length ? Math.round(rows.filter(r => r.overall >= 4).length / rows.filter(r => r.overall !== null).length * 100) : null,
+    low_n: rows.filter(r => r.overall !== null && r.overall <= 3).length,
+    cmt_n: rows.filter(r => r.comment).length,
     criteria: CRITERIA.map(([name, group], i) => ({ name, group, avg: avg(rows.map(r => r.scores[i])) })) });
   const surveyItem = (r, bname = '') => ({ ts: r.ts, date: r.date, branch: bname || r.branch, who: r.who, age: r.age, overall: r.overall, back: r.back, refer: r.refer, comment: r.comment });
   const branchName = (branches, r) => branches.find(b => keyOf(b) === branchKey(r.branch))?.name || r.branch;
+  const singleBranchId = (user, req, query) => {
+    const pk = user.branch_id ? String(user.branch_id) : String(req.headers['x-branch'] || query.branch || 'all');
+    return pk !== 'all' && Number.isInteger(Number(pk)) && Number(pk) > 0 ? Number(pk) : 0;
+  };
 
   async function dashboard(user, req, query) {
     const days = [7, 30, 90].includes(Number(query.days)) ? Number(query.days) : 7, t = todayStr(), from = addDays(t, -(days - 1)), pFrom = addDays(from, -days), pTo = addDays(from, -1);
+    const singleId = singleBranchId(user, req, query);
     const [branches, nv, sh, allStats, allBk] = await Promise.all([
       activeBranches(),
-      nvData(pFrom, t),
+      nvData(from, t, false, singleId),
       sheet(),
-      statsBetween(pFrom, t),
-      q('select * from kh_bookings where date between ? and ? order by date, time', pFrom, addDays(t, 7)),
+      statsBetween(pFrom, t, singleId),
+      singleId
+        ? q('select * from kh_bookings where branch_id = ? and date between ? and ? order by date, time, id', singleId, from, addDays(t, 7))
+        : q('select * from kh_bookings where date between ? and ? order by date, time, id', from, addDays(t, 7)),
     ]);
     const allIds = branches.map(b => b.id);
     let ids;
@@ -216,8 +231,9 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
       return { id: b.id, name: b.name, revenue: st.revenue, guests: st.guests, per_guest_rev: st.per_guest_rev, upcoming: bk.filter(x => x.branch_id === b.id && x.date >= t && x.status !== 'huy').length,
         khen: f.filter(r => r.kind === 'Khen').length, che: f.filter(r => r.kind === 'Chê').length, che_open: f.filter(r => r.kind === 'Chê' && !r.solution).length, survey_n: sv.n, survey_overall: sv.overall };
     }) : [];
+    const today_list = bk.filter(b => b.date === t).map(b => bookingOut(b, branches));
     return { days, from, to: t, errors: [nv.error, sh.error].filter(Boolean),
-      booking: { today: day(t), tomorrow: day(addDays(t, 1)), upcoming, pending: bk.filter(b => b.date >= t && b.status === 'moi').length, no_show_pct: done.length ? Math.round(done.filter(b => b.status === 'khongden').length / done.length * 100) : null },
+      booking: { today: day(t), tomorrow: day(addDays(t, 1)), upcoming, pending: bk.filter(b => b.date >= t && b.status === 'moi').length, no_show_pct: done.length ? Math.round(done.filter(b => b.status === 'khongden').length / done.length * 100) : null, today_list },
       stats: { cur: sumStats(cur), prev: sumStats(prev), series },
       feedback: { khen: fbCur.filter(r => r.kind === 'Khen').length, che: che.length, dong_gop: fbCur.filter(r => r.kind === 'Đóng góp').length, che_open: che.filter(r => !r.solution).length,
         recent_che: che.slice(0, 5).map(r => ({ ...r, branch: branches.find(b => b.id === r.branch_id)?.name || '' })) },
@@ -339,8 +355,8 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
   // feedback nhân viên, thống kê khách (đọc từ QL Nhân Sự) và khảo sát (Google Sheet)
   const range = query => { const from = date(query.from, 'từ ngày'), to = date(query.to, 'đến ngày'); if (from > to) throw bad('Khoảng ngày không hợp lệ'); return [from, to]; };
   R('GET', '/api/feedback', async ({ user, req, query }) => {
-    const [from, to] = range(query);
-    const [br, nv] = await Promise.all([activeBranches(), nvData(from, to)]);
+    const [from, to] = range(query), singleId = singleBranchId(user, req, query);
+    const [br, nv] = await Promise.all([activeBranches(), nvData(from, to, false, singleId)]);
     const ids = scopeFrom(br, user, req, query);
     return { error: nv.error, list: nv.feedback.filter(r => ids.includes(r.branch_id)).map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })) };
   });
@@ -351,8 +367,8 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     if (f.date > todayStr()) throw bad('Chưa ghi được cho ngày chưa tới'); if (f.revenue === null) throw bad('Thiếu doanh thu'); return f; };
   const csSave = async (bid, f, uid) => await run('insert into kh_cust_stats (branch_id, date, revenue, tables_n, guests, gender, crowd, created_by, created_at) values (?,?,?,?,?,?,?,?,?) on conflict(branch_id, date) do update set revenue = excluded.revenue, tables_n = excluded.tables_n, guests = excluded.guests, gender = excluded.gender, crowd = excluded.crowd, created_by = excluded.created_by, created_at = excluded.created_at', bid, f.date, f.revenue, f.tables, f.guests, f.gender, f.crowd, uid, now().toISOString());
   R('GET', '/api/stats', async ({ user, req, query }) => {
-    statUser(user); const [from, to] = range(query);
-    const [br, allRows] = await Promise.all([activeBranches(), statsBetween(from, to)]);
+    statUser(user); const [from, to] = range(query), singleId = singleBranchId(user, req, query);
+    const [br, allRows] = await Promise.all([activeBranches(), statsBetween(from, to, singleId)]);
     const ids = scopeFrom(br, user, req, query), rows = allRows.filter(r => ids.includes(r.branch_id));
     const by = br.filter(b => ids.includes(b.id)).map(b => ({ id: b.id, name: b.name, ...sumStats(rows.filter(r => r.branch_id === b.id)) }));
     return { gender: GENDER, crowd: CROWD, list: rows.map(r => ({ ...r, branch: br.find(b => b.id === r.branch_id)?.name || '' })), total: sumStats(rows), by_branch: by };
@@ -383,7 +399,18 @@ export function createApp({ demo = false, syncSecret = '', sessionSecret = '', n
     const [br, sh] = await Promise.all([activeBranches(), sheet()]);
     const ids = scopeFrom(br, user, req, query);
     const rows = surveyFor(sh.rows, br, ids).filter(r => r.date >= from && r.date <= to), known = new Set(br.map(keyOf));
-    return { error: sh.error, fetched_at: sh.at, summary: surveySummary(rows), list: rows.slice().reverse().map(r => surveyItem(r, branchName(br, r))),
+    const fullRev = rows.slice().reverse().map(r => surveyItem(r, branchName(br, r)));
+    const only = String(query.only || ''), qTxt = String(query.q || '').trim().toLowerCase();
+    const filtered = (only || qTxt) ? fullRev.filter(r => {
+      if (only === 'cmt' && !r.comment) return false;
+      if (only === 'low' && !(r.overall != null && r.overall <= 3)) return false;
+      if (qTxt && !`${r.comment || ''} ${r.who || ''} ${r.age || ''} ${r.branch || ''} ${r.ts || ''}`.toLowerCase().includes(qTxt)) return false;
+      return true;
+    }) : fullRev;
+    const lim = query.limit !== undefined ? Math.max(1, Math.min(500, Number(query.limit) || 100)) : 0;
+    const off = query.offset !== undefined ? Math.max(0, Number(query.offset) || 0) : 0;
+    const list = lim ? filtered.slice(off, off + lim) : filtered;
+    return { error: sh.error, fetched_at: sh.at, summary: surveySummary(rows), total_list: filtered.length, list,
       by_branch: br.filter(b => ids.includes(b.id)).map(b => { const s = surveySummary(rows.filter(r => branchKey(r.branch) === keyOf(b))); return { id: b.id, name: b.name, n: s.n, overall: s.overall, happy_pct: s.happy_pct }; }),
       unmatched: isChain(user) ? [...new Set(sh.rows.map(r => r.branch).filter(n => n && !known.has(branchKey(n))))] : [] };
   });

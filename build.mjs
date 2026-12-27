@@ -88,7 +88,7 @@ const bundleCssInHtml = (html, label) => html.replace(cssLinkRe, block => {
   return `<link rel="stylesheet" href="${cssBundles.get(key).url}">\n`;
 });
 
-const swSnippet = `<script>(()=>{if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));const show=on=>{let b=document.getElementById('keng-off');if(!on){if(!b){b=document.createElement('div');b.id='keng-off';b.setAttribute('role','status');b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:10px 14px;border-radius:12px;background:#241a12;color:#fff;font:600 13px/1.3 sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)';b.textContent='Mất kết nối mạng — đang giữ giao diện tạm thời';document.body.appendChild(b);}}else if(b)b.remove();};addEventListener('offline',()=>show(false));addEventListener('online',()=>show(true));if(!navigator.onLine)show(false);})();</script>`;
+const swSnippet = `<script>(()=>{if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));const show=on=>{let b=document.getElementById('keng-off');if(!on){if(!b){b=document.createElement('div');b.id='keng-off';b.setAttribute('role','status');b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(var(--tabbar, 68px) + env(safe-area-inset-bottom, 0px) + 12px);z-index:9999;padding:10px 14px;border-radius:12px;background:#241a12;border:1px solid rgba(232,190,103,.42);color:#FAF2E6;font:600 13px/1.3 sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.45)';b.textContent='Mất kết nối mạng — đang giữ giao diện tạm thời';document.body.appendChild(b);}}else if(b)b.remove();};addEventListener('offline',()=>show(false));addEventListener('online',()=>show(true));if(!navigator.onLine)show(false);})();</script>`;
 
 const oldUrls = [...jsFiles.map(f => '/' + f), ...cssFiles.map(f => '/' + f)];
 const verifyText = (label, text) => {
@@ -119,19 +119,29 @@ for (const f of htmlFiles) {
   verifyText(f, updated);
 }
 for (const f of cssFiles) unlinkSync(join('dist', f));
-// GSAP đã gộp thẳng vào assets/app.*.js nên bỏ bản sao thừa trong dist/vendor/
+// Dọn tài nguyên không còn dùng trong dist/
 if (existsSync(join('dist', 'vendor', 'gsap-bundle.js'))) unlinkSync(join('dist', 'vendor', 'gsap-bundle.js'));
+if (existsSync(join('dist', 'logo.png'))) unlinkSync(join('dist', 'logo.png'));
 for (const { url, css } of cssBundles.values()) verifyText(url, css);
 for (const f of outJsFiles) verifyText(finalMap.get('/' + f), finalContents.get(f));
 
 const buildHash = hash8([...writtenAssets].sort().join('|'));
-const precache = ['/', '/favicon.svg', '/fonts/charm-vietnamese-700.woff2', '/fonts/charm-latin-700.woff2', '/fonts/charm-vietnamese-400.woff2', '/fonts/charm-latin-400.woff2', finalMap.get('/app.js'), ...[...cssBundles.values()].map(x => x.url)];
-writeFileSync('dist/sw.js', `const PFX='keng-kh-',C=PFX+'${buildHash}',P=${JSON.stringify(precache)};
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(P)).then(()=>self.skipWaiting()));});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(PFX)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+const cinemaUrl = finalMap.get('/tet-cinema.js');
+const assetPrecache = ['/favicon.svg', '/fonts/charm-vietnamese-700.woff2', '/fonts/charm-latin-700.woff2', '/fonts/charm-vietnamese-400.woff2', '/fonts/charm-latin-400.woff2', finalMap.get('/app.js'), ...(cinemaUrl ? [cinemaUrl] : []), ...[...cssBundles.values()].map(x => x.url)];
+const activeAssets = [...writtenAssets];
+writeFileSync('dist/sw.js', `const PFX='keng-kh-',SHELL=PFX+'shell-${buildHash}',ASSETS=PFX+'assets-v1',AP=${JSON.stringify(assetPrecache)},KEEP=new Set(${JSON.stringify(activeAssets)});
+self.addEventListener('install',e=>{e.waitUntil(Promise.all([
+  caches.open(SHELL).then(c=>c.add('/')),
+  caches.open(ASSETS).then(async c=>{const miss=[];for(const u of AP){if(!(await c.match(u)))miss.push(u);}if(miss.length)await c.addAll(miss);})
+]).then(()=>self.skipWaiting()));});
+self.addEventListener('activate',e=>{e.waitUntil(Promise.all([
+  caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(PFX)&&k!==SHELL&&k!==ASSETS).map(k=>caches.delete(k)))),
+  caches.open(ASSETS).then(async c=>{const reqs=await c.keys();await Promise.all(reqs.filter(r=>{const p=new URL(r.url).pathname;return p.startsWith('/assets/')&&!KEEP.has(p);}).map(r=>c.delete(r)));})
+]).then(()=>self.clients.claim()));});
+const isStatic=p=>p.startsWith('/assets/')||p.startsWith('/fonts/')||p.startsWith('/audio/')||p.startsWith('/vendor/')||p==='/favicon.svg'||p==='/manifest.webmanifest'||p.startsWith('/icon-')||p==='/apple-touch-icon.png';
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;const p=u.pathname;if(p.startsWith('/api/')||p.startsWith('/internal/')||p==='/sso'||p==='/sw.js')return;
-if(p.startsWith('/assets/')||p.startsWith('/fonts/')||p.startsWith('/audio/')){e.respondWith(caches.match(r).then(c=>c||fetch(r).then(res=>{if(res.ok&&res.type==='basic'){const cp=res.clone();caches.open(C).then(ca=>ca.put(r,cp));}return res;})));return;}
-if(r.mode==='navigate'){e.respondWith(caches.open(C).then(async ca=>{try{const res=await fetch(r,{cache:'no-cache'});if(res.ok&&res.type==='basic'&&!res.redirected)ca.put(r,res.clone());return res;}catch{return (await ca.match(r))||Response.error();}}));}});
+if(isStatic(p)){e.respondWith(caches.open(ASSETS).then(ca=>ca.match(r).then(c=>c||fetch(r).then(res=>{if(res.ok&&res.type==='basic')ca.put(r,res.clone());return res;}))));return;}
+if(r.mode==='navigate'){e.respondWith(caches.open(SHELL).then(async ca=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),1500);try{const res=await fetch(r,{cache:'no-cache',signal:ac.signal});clearTimeout(tm);if(res.ok&&res.type==='basic'&&!res.redirected)ca.put('/',res.clone());return res;}catch{clearTimeout(tm);return (await ca.match(r))||(await ca.match('/'))||Response.error();}}));}});
 `);
 
 writeFileSync('dist/robots.txt', 'User-agent: *\nDisallow: /\n');

@@ -177,7 +177,12 @@ export const SoundFX = (() => {
     if (!decodeP) {
       decodeP = fetchRaw().then(ab => {
         if (!ab || !c) return null;
-        return c.decodeAudioData(ab.slice(0)).then(buf => { fwBuf = buf; return buf; }).catch(() => null);
+        return c.decodeAudioData(ab.slice(0)).then(buf => {
+          fwBuf = buf;
+          rawP = null;
+          if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch {} blobUrl = ''; }
+          return buf;
+        }).catch(() => null);
       });
     }
     return decodeP;
@@ -195,18 +200,24 @@ export const SoundFX = (() => {
     window.addEventListener('pointerdown', fire, { capture: true, once: true });
     window.addEventListener('keydown', fire, { capture: true, once: true });
   };
-  const playHtmlAudio = (vol, maxDur = 6, onBlocked = null) => {
+  const playHtmlUrl = (url, vol, maxDur = 6, onBlocked = null) => {
     try {
-      const a = new Audio(blobUrl || FW_URL);
+      const a = new Audio(url);
       a.volume = Math.max(0, Math.min(1, vol));
       const p = a.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => { onBlocked?.(); });
-      }
+      if (p && typeof p.catch === 'function') p.catch(() => { onBlocked?.(); });
       if (maxDur && maxDur < 5.8) {
         setTimeout(() => { try { a.pause(); a.src = ''; } catch {} }, maxDur * 1000);
       }
     } catch { onBlocked?.(); }
+  };
+  const playHtmlAudio = (vol, maxDur = 6, onBlocked = null) => {
+    if (blobUrl) { playHtmlUrl(blobUrl, vol, maxDur, onBlocked); return; }
+    // Single-fetch guarantee: reuse fetchRaw() blob instead of issuing a second <audio> network request
+    fetchRaw().then(() => {
+      if (blobUrl) playHtmlUrl(blobUrl, vol, maxDur, onBlocked);
+      else onBlocked?.();
+    });
   };
   const playSynthSpark = v => {
     const c = ctx(); if (!c) return;
@@ -220,11 +231,43 @@ export const SoundFX = (() => {
     osc.connect(g); g.connect(c.destination);
     osc.start(now); osc.stop(now + 0.24);
   };
+  let preloadTimer = 0;
+  const playDecodedBuf = (c, vol, maxDur) => {
+    while (activeVoices.length >= 2) {
+      const old = activeVoices.shift();
+      try {
+        old.g.gain.cancelScheduledValues(c.currentTime);
+        old.g.gain.setValueAtTime(Math.max(0.001, old.g.gain.value), c.currentTime);
+        old.g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.16);
+        old.src.stop(c.currentTime + 0.18);
+      } catch {}
+    }
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = fwBuf;
+    src.playbackRate.value = 0.97 + Math.random() * 0.06;
+    const dur = Math.min(fwBuf.duration, maxDur || fwBuf.duration);
+    const now = c.currentTime;
+    g.gain.setValueAtTime(vol, now);
+    if (dur < fwBuf.duration - 0.15) {
+      g.gain.setValueAtTime(vol, now + Math.max(0.2, dur - 0.42));
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    }
+    src.connect(g); g.connect(c.destination);
+    const entry = { src, g };
+    activeVoices.push(entry);
+    src.onended = () => { const idx = activeVoices.indexOf(entry); if (idx >= 0) activeVoices.splice(idx, 1); };
+    try { src.start(now, 0, dur + 0.04); } catch {}
+  };
   const api = {
-    preload() {
+    preload(immediate = false) {
       const p = getTetPrefs();
-      if (!p.soundEnabled || p.fxLevel === 'minimal') return;
-      fetchRaw();
+      if (!p.soundEnabled || p.fxLevel === 'minimal' || fwBuf || rawP) return;
+      if (!immediate && navigator.connection?.saveData) return;
+      if (immediate) { fetchRaw(); return; }
+      if (preloadTimer) return;
+      const run = () => { preloadTimer = 0; if (getTetPrefs().soundEnabled && !fwBuf) fetchRaw(); };
+      if (typeof requestIdleCallback === 'function') preloadTimer = requestIdleCallback(run, { timeout: 1800 });
+      else preloadTimer = setTimeout(run, 1400);
     },
     // Detect whether the browser currently allows audio without a fresh gesture
     // (true after login/logout click-reload, false on a bare F5 / browser reload).
@@ -257,36 +300,23 @@ export const SoundFX = (() => {
       }) : null;
       const c = ctx();
       if (!c) { playHtmlAudio(vol, maxDur, onBlocked); return; }
-      if (fwBuf && c.state === 'running') {
-        // Keep at most 2 concurrent firework voices cleanly
-        while (activeVoices.length >= 2) {
-          const old = activeVoices.shift();
-          try {
-            old.g.gain.cancelScheduledValues(c.currentTime);
-            old.g.gain.setValueAtTime(Math.max(0.001, old.g.gain.value), c.currentTime);
-            old.g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.16);
-            old.src.stop(c.currentTime + 0.18);
-          } catch {}
-        }
-        const src = c.createBufferSource(), g = c.createGain();
-        src.buffer = fwBuf;
-        src.playbackRate.value = 0.97 + Math.random() * 0.06;
-        const dur = Math.min(fwBuf.duration, maxDur || fwBuf.duration);
-        const now = c.currentTime;
-        g.gain.setValueAtTime(vol, now);
-        if (dur < fwBuf.duration - 0.15) {
-          g.gain.setValueAtTime(vol, now + Math.max(0.2, dur - 0.42));
-          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-        }
-        src.connect(g); g.connect(c.destination);
-        const entry = { src, g };
-        activeVoices.push(entry);
-        src.onended = () => { const idx = activeVoices.indexOf(entry); if (idx >= 0) activeVoices.splice(idx, 1); };
-        try { src.start(now, 0, dur + 0.04); } catch {}
+      if (fwBuf) {
+        if (c.state === 'running') { playDecodedBuf(c, vol, maxDur); return; }
+        c.resume().then(() => {
+          if (c.state === 'running') playDecodedBuf(c, vol, maxDur);
+          else playHtmlAudio(vol, maxDur, onBlocked);
+        }).catch(() => playHtmlAudio(vol, maxDur, onBlocked));
+        return;
+      }
+      if (c.state === 'running') {
+        ensureFwBuffer(c).then(buf => {
+          if (buf && c.state === 'running') playDecodedBuf(c, vol, maxDur);
+          else if (!buf) playSynthSpark(v);
+        });
         return;
       }
       playHtmlAudio(vol, maxDur, onBlocked);
-      ensureFwBuffer(c).then(buf => { if (!buf) playSynthSpark(v); });
+      ensureFwBuffer(c);
     },
     gong(force = false) {
       const p = getTetPrefs();
@@ -610,7 +640,7 @@ function bindGlobalRipples() {
   if (ripplesBound || REDUCED()) return;
   ripplesBound = true;
   document.addEventListener('pointerdown', e => {
-    const btn = e.target.closest?.('button:not(.toggle-track):not(.ch-btn):not(.gong-hit-wrap):not(.fab-3d-add), .btn, a.sm');
+    const btn = e.target.closest?.('button:not(.toggle-track):not(.ch-btn):not(.gong-hit-wrap):not(.fab-3d-add):not(.bk-menu-btn):not(.icon-btn), .btn, a.sm');
     if (!btn || btn.disabled) return;
     const r = btn.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -621,7 +651,7 @@ function bindGlobalRipples() {
     sp.style.left = `${e.clientX - r.left}px`; sp.style.top = `${e.clientY - r.top}px`;
     btn.appendChild(sp);
     sp.addEventListener('animationend', () => sp.remove());
-  });
+  }, { passive: true });
   document.addEventListener('click', e => {
     const btn = e.target.closest?.('button:not(.ch-btn):not(.gong-hit-wrap), .btn, a.sm');
     if (!btn || btn.disabled) return;
@@ -659,8 +689,8 @@ export function initLoginAtmosphere() {
   if (!REDUCED() && prefs.fxLevel !== 'minimal') {
     setTimeout(() => {
       SoundFX.firework(false, { scale: 0.95, maxDur: 6, armUnlock: true });
-      FW.rocket(window.innerWidth * 0.24, Math.max(54, window.innerHeight * 0.16));
-      setTimeout(() => FW.rocket(window.innerWidth * 0.76, Math.max(58, window.innerHeight * 0.14)), 180);
+      FW.rocket(window.innerWidth * 0.24, Math.max(54, window.innerHeight * 0.16), { silent: true });
+      setTimeout(() => FW.rocket(window.innerWidth * 0.76, Math.max(58, window.innerHeight * 0.14), { silent: true }), 180);
     }, 220);
   }
   if (loginEnv3D) { loginEnv3D.destroy(); loginEnv3D = null; }
@@ -862,8 +892,10 @@ function awaitCurtainGesture(c) {
   SoundFX.warm();
   const W = () => window.innerWidth, H = () => window.innerHeight;
   FW.rocket(W() * 0.24, Math.max(64, H() * 0.18), { silent: true });
+  let teaserTicks = 0;
   const teaser = setInterval(() => {
     if (document.hidden) return;
+    if (++teaserTicks > 13) { clearInterval(teaser); return; }
     const x = W() * (0.14 + Math.random() * 0.72), y = Math.max(60, H() * (0.12 + Math.random() * 0.2));
     if (Math.random() < 0.5) FW.rocket(x, y, { silent: true }); else FW.burst(x, y, 0.55);
   }, 1500);
@@ -993,14 +1025,30 @@ export function openTetDialog(html, cls = '') {
     }
   });
   const vv = window.visualViewport;
+  const isTouchOrNarrow = () => window.innerWidth <= 640 || COARSE();
   const syncDlgVh = () => {
     if (!d.isConnected) return;
-    if (window.innerWidth <= 640 && vv) d.style.setProperty('--dlg-vh', `${Math.max(260, Math.round(vv.height))}px`);
-    else d.style.removeProperty('--dlg-vh');
+    if (vv && isTouchOrNarrow()) {
+      const vvh = Math.max(240, Math.round(vv.height));
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const hasKb = kb > 40;
+      if (window.innerWidth <= 640 || hasKb) {
+        d.style.setProperty('--dlg-vh', `${vvh}px`);
+        d.style.setProperty('--dlg-kb', `${kb}px`);
+      } else {
+        d.style.removeProperty('--dlg-vh');
+        d.style.removeProperty('--dlg-kb');
+      }
+      d.classList.toggle('has-kb', hasKb);
+    } else {
+      d.style.removeProperty('--dlg-vh');
+      d.style.removeProperty('--dlg-kb');
+      d.classList.remove('has-kb');
+    }
   };
   let focusScrollT = 0;
   const onFocusIn = e => {
-    if (window.innerWidth > 640) return;
+    if (!isTouchOrNarrow()) return;
     const inp = e.target?.closest?.('input, textarea, select');
     if (!inp || !d.contains(inp)) return;
     clearTimeout(focusScrollT);
@@ -1011,11 +1059,13 @@ export function openTetDialog(html, cls = '') {
   };
   d.addEventListener('focusin', onFocusIn);
   vv?.addEventListener('resize', syncDlgVh);
+  vv?.addEventListener('scroll', syncDlgVh);
   window.addEventListener('resize', syncDlgVh, { passive: true });
   d.addEventListener('cancel', e => { e.preventDefault(); closeSmooth(); });
   d.addEventListener('close', () => {
     clearTimeout(focusScrollT);
     vv?.removeEventListener('resize', syncDlgVh);
+    vv?.removeEventListener('scroll', syncDlgVh);
     window.removeEventListener('resize', syncDlgVh);
     openDlgCount = Math.max(0, openDlgCount - 1);
     if (openDlgCount === 0) {
@@ -1023,6 +1073,11 @@ export function openTetDialog(html, cls = '') {
       document.body.classList.remove('has-modal-focus');
       activeEnv3D?.setPaused?.(false);
       loginEnv3D?.setPaused?.(false);
+      sidebarRope?.setPaused?.(false);
+      activeRopes.forEach(r => r?.setPaused?.(false));
+      activeLion?.setPaused?.(false);
+      loginLion?.setPaused?.(false);
+      marqueeSetPaused?.(false);
     }
     d.remove();
   });
@@ -1030,6 +1085,11 @@ export function openTetDialog(html, cls = '') {
   if (openDlgCount === 0) {
     activeEnv3D?.setPaused?.(true);
     loginEnv3D?.setPaused?.(true);
+    sidebarRope?.setPaused?.(true);
+    activeRopes.forEach(r => r?.setPaused?.(true));
+    activeLion?.setPaused?.(true);
+    loginLion?.setPaused?.(true);
+    marqueeSetPaused?.(true);
   }
   openDlgCount++;
   document.body.style.overflow = 'hidden';
@@ -1094,7 +1154,7 @@ export function initTetAtmosphere() {
     if (sideLinks.length) waapi(sideLinks, [{ transform: 'translate3d(-16px, 0, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 420, stagger: 45, delay: 120, easing: EASE_P3 });
     const bb = document.getElementById('branchBar');
     if (bb) waapi(bb, [{ transform: 'translate3d(0, -14px, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 420, delay: 80, easing: EASE_P3 });
-    const mqSide = window.matchMedia('(min-width: 901px)');
+    const mqSide = window.matchMedia('(min-width: 1024px)');
     const syncSideRope = () => {
       if (!mqSide.matches || REDUCED() || getTetPrefs().fxLevel === 'minimal') {
         if (sidebarRope) { sidebarRope.destroy(); sidebarRope = null; }
@@ -1170,13 +1230,13 @@ export function initTetAtmosphere() {
   if (!ambientTimer) {
     ambientTimer = setInterval(() => {
       const p = getTetPrefs();
-      if (p.fxLevel !== 'cinema' || document.hidden || REDUCED() || perfTier === 'lite') return;
+      if (p.fxLevel !== 'cinema' || document.hidden || REDUCED() || perfTier === 'lite' || openDlgCount > 0) return;
       if (activeRouteId !== 'tong-quan' || window.scrollY > 320) return;
       FW.ambientBurst(window.innerWidth * (0.74 + Math.random() * 0.18), window.innerHeight * (0.08 + Math.random() * 0.08));
     }, 20000);
   }
 
-  // 11. Adaptive FPS Watchdog (waits until opening curtain & fireworks fully finish so native 60/90/120Hz reads accurately)
+  // 11. Adaptive FPS Watchdog (waits until opening curtain & fireworks fully finish; ignores iOS 30fps Low Power Mode)
   if (!REDUCED()) {
     const sampleFps = (applyDowngrade = true) => {
       if (document.hidden || openDlgCount > 0) return;
@@ -1188,12 +1248,13 @@ export function initTetAtmosphere() {
         const fps = Math.round(frames / Math.max(0.1, (now - t0) / 1000));
         measuredFps = Math.max(measuredFps, fps);
         if (!applyDowngrade) return;
-        if (fps < 20) {
+        const isTouch = COARSE();
+        if (fps < (isTouch ? 16 : 20)) {
           perfTier = 'lite';
           document.documentElement.classList.add('perf-lite');
           activeEnv3D?.setLevel('minimal');
           syncMaiPetals(Math.min(35, getTetPrefs().maiIntensity));
-        } else if (fps < 36 && getTetPrefs().fxLevel === 'cinema') {
+        } else if (fps < (isTouch ? 24 : 36) && getTetPrefs().fxLevel === 'cinema') {
           perfTier = 'balanced';
           activeEnv3D?.setLevel('balanced');
         }
@@ -1237,10 +1298,26 @@ function bindScrollEngine() {
   const rail = document.getElementById('chapterRail');
   const railBtns = rail ? [1, 2, 3].map(n => rail.querySelector(`.ch-btn[data-ch="${n}"]`)) : [];
   let chEls = [], chMetrics = [null, null, null], heroEl = null, spinEls = [], unfoldEls = [], unfoldDocTops = [], unfoldSettled = [];
-  let lanternNodes = [], lanternDocCenters = [], lastLitNode = null;
+  let lanternIO = null, lanternBand = new Map(), lastLitNode = null;
   let cachedVh = window.innerHeight, cachedVw = window.innerWidth, cachedDocH = 1;
   let targetY = window.scrollY || 0, currentY = targetY, lastY = targetY, raf = 0, prevT = 0, lastTopScrolled = false;
   let geoTimer = 0;
+
+  const pickLitLantern = () => {
+    if (REDUCED()) return;
+    const mid = cachedVh * 0.45;
+    let nextLit = null, bestD = Infinity;
+    lanternBand.forEach((cy, node) => {
+      if (!node.isConnected) { lanternBand.delete(node); return; }
+      const d = Math.abs(cy - mid);
+      if (d < bestD) { bestD = d; nextLit = node; }
+    });
+    if (nextLit !== lastLitNode) {
+      if (lastLitNode && lastLitNode.isConnected) lastLitNode.classList.remove('lantern-center-lit');
+      if (nextLit && nextLit.isConnected) nextLit.classList.add('lantern-center-lit');
+      lastLitNode = nextLit;
+    }
+  };
 
   const measureScrollGeo = () => {
     const sy = window.scrollY || 0;
@@ -1253,11 +1330,6 @@ function bindScrollEngine() {
       return { top: r.top + sy, h: Math.max(180, r.height) };
     });
     unfoldDocTops = unfoldEls.map(el => (el && el.isConnected) ? (el.getBoundingClientRect().top + sy) : -999999);
-    lanternDocCenters = lanternNodes.map(n => {
-      if (!n || !n.isConnected) return -999999;
-      const r = n.getBoundingClientRect();
-      return r.top + sy + r.height * 0.5;
-    });
   };
 
   scrollRefreshTargets = () => {
@@ -1266,8 +1338,27 @@ function bindScrollEngine() {
     spinEls = [...document.querySelectorAll('.scroll-spin-ornament')];
     unfoldEls = [...document.querySelectorAll('[data-scroll-scrub="unfold"]')];
     unfoldSettled = unfoldEls.map(() => false);
-    lanternNodes = [...document.querySelectorAll('.lantern-time-node')];
+    lanternIO?.disconnect();
+    lanternIO = null;
+    lanternBand.clear();
+    if (lastLitNode && lastLitNode.isConnected) lastLitNode.classList.remove('lantern-center-lit');
     lastLitNode = null;
+    const lNodes = document.querySelectorAll('.lantern-time-node');
+    if (lNodes.length && !REDUCED() && 'IntersectionObserver' in window) {
+      lanternIO = new IntersectionObserver(entries => {
+        for (let i = 0; i < entries.length; i++) {
+          const en = entries[i];
+          if (en.isIntersecting) {
+            const r = en.boundingClientRect;
+            lanternBand.set(en.target, r.top + r.height * 0.5);
+          } else {
+            lanternBand.delete(en.target);
+          }
+        }
+        pickLitLantern();
+      }, { rootMargin: '-34% 0px -34% 0px', threshold: 0 });
+      lNodes.forEach(n => lanternIO.observe(n));
+    }
     measureScrollGeo();
   };
   scrollRefreshTargets();
@@ -1299,17 +1390,6 @@ function bindScrollEngine() {
         const top = m.top - targetY;
         if (top <= mid) activeCh = String(i + 1);
         chProgs[i] = Math.max(0, Math.min(1, (mid - top) / m.h));
-      }
-    }
-
-    let bestNode = null, bestD = Infinity;
-    if (!isReduced && lanternNodes.length) {
-      const mid = vh * 0.45;
-      for (let i = 0; i < lanternNodes.length; i++) {
-        const cy = lanternDocCenters[i];
-        if (cy === -999999) continue;
-        const d = Math.abs((cy - targetY) - mid);
-        if (d < bestD) { bestD = d; bestNode = lanternNodes[i]; }
       }
     }
 
@@ -1379,14 +1459,6 @@ function bindScrollEngine() {
             ? `translate3d(0, ${(inv * 18).toFixed(1)}px, 0)`
             : `perspective(1000px) translate3d(0, ${(inv * 22).toFixed(1)}px, 0) rotateX(${(inv * 5.5).toFixed(2)}deg) scale(${(0.968 + enter * 0.032).toFixed(3)})`;
         }
-      }
-    }
-    if (lanternNodes.length) {
-      const nextLit = (bestNode && bestD < vh * 0.28) ? bestNode : null;
-      if (nextLit !== lastLitNode) {
-        if (lastLitNode && lastLitNode.isConnected) lastLitNode.classList.remove('lantern-center-lit');
-        if (nextLit && nextLit.isConnected) nextLit.classList.add('lantern-center-lit');
-        lastLitNode = nextLit;
       }
     }
   }
@@ -1663,7 +1735,22 @@ export function showTetToast(msg, isError = false, opts = null) {
   el.className = 'tet-toast' + (isError ? ' err' : '');
   const mai = '<svg width="16" height="16" viewBox="0 0 24 24" style="flex-shrink:0" aria-hidden="true"><circle cx="12" cy="5.5" r="3.4" fill="#FBE085"/><circle cx="18.2" cy="10" r="3.4" fill="#F5C954"/><circle cx="15.8" cy="17.2" r="3.4" fill="#DF9F26"/><circle cx="8.2" cy="17.2" r="3.4" fill="#F0BC42"/><circle cx="5.8" cy="10" r="3.4" fill="#FFF0B8"/><circle cx="12" cy="12" r="2.2" fill="#9E1620"/></svg>';
   const span = document.createElement('span');
-  span.textContent = msg;
+  const txt = String(msg ?? '');
+  if (txt.includes('→')) {
+    const parts = txt.split('→');
+    parts.forEach((p, idx) => {
+      if (p) span.append(document.createTextNode(p));
+      if (idx < parts.length - 1) {
+        const ip = document.createElement('span');
+        ip.className = 'ip';
+        ip.setAttribute('aria-hidden', 'true');
+        ip.innerHTML = '<svg class="i i-3d" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="url(#t3-gold)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        span.append(ip);
+      }
+    });
+  } else {
+    span.textContent = txt;
+  }
   const bar = document.createElement('span');
   bar.className = 'toast-bar';
   bar.style.animationDuration = `${life}ms`;
@@ -1946,6 +2033,7 @@ export function bindMagnetic() {
 }
 
 // ---------- #13 Double Counter-Scrolling Velocity Marquee (120fps Delta-Normalized + Cached Widths) ----------
+let marqueeSetPaused = null;
 function bindMarquee(root) {
   if (marqueeStop) { marqueeStop(); marqueeStop = null; }
   const wrap = root.querySelector('#kineticMarquee');
@@ -1963,13 +2051,16 @@ function bindMarquee(root) {
   const ro = ('ResizeObserver' in window) ? new ResizeObserver(measure) : null;
   ro?.observe(wrap);
 
-  let xA = 0, xB = -wB, hovered = false, inView = true, raf = 0, prevT = 0;
+  let xA = 0, xB = -wB, hovered = false, inView = true, paused = openDlgCount > 0, raf = 0, prevT = 0;
+  const isTouch = COARSE();
   const onEnter = () => { hovered = true; };
   const onLeave = () => { hovered = false; };
-  wrap.addEventListener('mouseenter', onEnter);
-  wrap.addEventListener('mouseleave', onLeave);
+  if (!isTouch) {
+    wrap.addEventListener('mouseenter', onEnter);
+    wrap.addEventListener('mouseleave', onLeave);
+  }
   function tick(now) {
-    if (!inView || document.hidden) { raf = 0; prevT = 0; return; }
+    if (paused || !inView || document.hidden) { raf = 0; prevT = 0; return; }
     const step = prevT ? Math.min(2.5, (now - prevT) / 16.667) : 1;
     prevT = now;
     const base = (hovered ? 0.12 : 0.6) * step;
@@ -1980,7 +2071,12 @@ function bindMarquee(root) {
     tB.style.transform = `translate3d(${xB.toFixed(1)}px,0,0)`;
     raf = requestAnimationFrame(tick);
   }
-  const wake = () => { if (inView && !document.hidden && !raf) { prevT = 0; raf = requestAnimationFrame(tick); } };
+  const wake = () => { if (!paused && inView && !document.hidden && !raf) { prevT = 0; raf = requestAnimationFrame(tick); } };
+  marqueeSetPaused = p => {
+    paused = !!p;
+    if (paused) { if (raf) { cancelAnimationFrame(raf); raf = 0; prevT = 0; } }
+    else wake();
+  };
   const io = ('IntersectionObserver' in window) ? new IntersectionObserver(en => {
     inView = en[0].isIntersecting;
     if (inView) wake();
@@ -1988,14 +2084,17 @@ function bindMarquee(root) {
   io?.observe(wrap);
   const onVis = () => wake();
   document.addEventListener('visibilitychange', onVis);
-  raf = requestAnimationFrame(tick);
+  wake();
   marqueeStop = () => {
+    marqueeSetPaused = null;
     if (raf) cancelAnimationFrame(raf);
     io?.disconnect();
     ro?.disconnect();
     document.removeEventListener('visibilitychange', onVis);
-    wrap.removeEventListener('mouseenter', onEnter);
-    wrap.removeEventListener('mouseleave', onLeave);
+    if (!isTouch) {
+      wrap.removeEventListener('mouseenter', onEnter);
+      wrap.removeEventListener('mouseleave', onLeave);
+    }
   };
 }
 
@@ -2105,7 +2204,7 @@ export function bindHorizontalScroll3D(root = document) {
 
 // ---------- Survey Bar Wave Magnification ----------
 export function bindSurveyWave(root = document) {
-  if (REDUCED()) return;
+  if (REDUCED() || COARSE()) return;
   root.querySelectorAll('[data-scroll-hbars]').forEach(group => {
     const rows = [...group.querySelectorAll('.survey-row')];
     rows.forEach((row, idx) => {
