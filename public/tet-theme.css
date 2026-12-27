@@ -129,12 +129,17 @@ html, body {
   letter-spacing: 0.012em;
   min-height: 100%;
   overflow-x: clip;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
   scrollbar-width: thin;
   scrollbar-color: rgba(232, 190, 103, 0.35) #140B0A;
 }
 body {
   position: relative;
   background-color: var(--bg);
+}
+button, .btn, a, input, select, textarea, [role="button"] {
+  touch-action: manipulation;
 }
 button, .btn, a.sm, input, select, textarea, code, svg text {
   font-family: var(--font);
@@ -249,12 +254,13 @@ code { background: rgba(232, 190, 103, 0.1); color: var(--gold-hi); border: 1px 
   transition: opacity 0.19s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   position: relative; z-index: 10;
 }
-#view.view-exit-fwd, #view.view-exit-back, body.has-modal-focus #view {
+#view.view-exit-fwd, #view.view-exit-back {
   will-change: transform, opacity;
 }
 body.has-modal-focus #view {
   transform: scale(0.984) translate3d(0, 3px, 0);
 }
+body.has-modal-focus #maiLayer .mai-petal { animation-play-state: paused; }
 #view.view-exit-fwd { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.985); }
 #view.view-exit-back { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.985); }
 
@@ -914,7 +920,7 @@ body.has-side .branch-bar.topbar-scrolled {
   .side { display: none; }
   .topbar {
     display: flex; align-items: center; position: sticky; top: 0; z-index: 30;
-    padding: 10px 14px; border-radius: 0; overflow: visible;
+    padding: max(10px, env(safe-area-inset-top)) 14px 10px; border-radius: 0; overflow: visible;
     background:
       radial-gradient(240px 80px at 14% 0%, rgba(196, 26, 36, 0.44), transparent 72%),
       radial-gradient(180px 70px at 88% 100%, rgba(232, 190, 103, 0.16), transparent 72%),
@@ -946,7 +952,7 @@ body.has-side .branch-bar.topbar-scrolled {
   .topbar .icon-btn .i { width: 18px; height: 18px; }
 
   body.has-side .branch-bar {
-    position: sticky; top: 58px; z-index: 22; margin-left: 0; padding: 9px 14px;
+    position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 22; margin-left: 0; padding: 9px 14px;
     background:
       radial-gradient(260px 70px at 50% 0%, rgba(164, 20, 30, 0.28), transparent 72%),
       linear-gradient(180deg, rgba(30, 10, 11, 0.97), rgba(16, 6, 7, 0.97));
@@ -3824,18 +3830,26 @@ dialog.is-submitting .modal-loading-bar::after { animation: shimmerBarGpu 1s lin
 .input-flash { animation: inputGoldFlash 0.65s ease-out; }
 .just-saved-pulse { animation: savedPulse 1.6s ease-out; }
 
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus,
+textarea:-webkit-autofill, select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #1A0E0D inset !important;
+  -webkit-text-fill-color: #F7EFE4 !important;
+  caret-color: #FCE9B8;
+  transition: background-color 9999s ease-out 0s;
+}
+
 @media (max-width: 640px) {
-  body.has-modal-focus #view { transform: none; filter: none; }
+  body.has-modal-focus #view { transform: none; filter: none; will-change: auto; }
   dialog, dialog:modal, dialog.dlg-bk, dialog.dlg-bk:modal {
     position: fixed; inset: auto 0 0 0; left: 0; right: 0; bottom: 0; top: auto;
     margin: auto 0 0 0; width: 100%; max-width: 100%; box-sizing: border-box;
-    height: auto; max-height: 88vh; max-height: 88dvh;
+    height: auto; max-height: 88vh; max-height: 88dvh; max-height: calc(var(--dlg-vh, 100dvh) * 0.90);
     border-radius: 24px 24px 0 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
     border-bottom: 0; border-left: 0; border-right: 0;
   }
   dialog.dlg-flex[open], dialog.dlg-flex.dlg-bk[open] {
     display: block; padding: 0;
-    max-height: 88vh; max-height: 88dvh;
+    max-height: 88vh; max-height: 88dvh; max-height: calc(var(--dlg-vh, 100dvh) * 0.90);
   }
   dialog[open] { animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
   dialog.is-closing { transform: translateY(100%); opacity: 0.35; }
@@ -3843,7 +3857,8 @@ dialog.is-submitting .modal-loading-bar::after { animation: shimmerBarGpu 1s lin
   dialog.dlg-flex .dlg-lacquer-head { margin: 0; border-radius: 0; padding: 10px 16px 12px; touch-action: none; }
   dialog.dlg-flex .dlg-scroll-body {
     padding: 14px 16px;
-    max-height: calc(88vh - 160px); max-height: calc(88dvh - 160px);
+    max-height: calc(88vh - 160px); max-height: calc(88dvh - 160px); max-height: calc(var(--dlg-vh, 100dvh) * 0.90 - 154px);
+    contain: layout style;
   }
   dialog.dlg-flex .dlg-foot-row { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
   .dlg-lacquer-head { margin: 0 -16px 14px; border-radius: 0; padding: 10px 16px 12px; }
@@ -4085,7 +4100,7 @@ body.auth {
 }
 /* Mobile & narrow screens: keep BOTH couplets as gleaming horizontal gold-roller scrolls! */
 @media (max-width: 819px) {
-  body.auth { padding: 66px 14px 24px; }
+  body.auth { padding: max(66px, calc(env(safe-area-inset-top) + 46px)) 14px max(24px, env(safe-area-inset-bottom)); }
   .login-stage { flex-direction: column; gap: 16px; max-width: 390px; }
   .login-stage .lien-scroll-wrap:first-child { margin-bottom: 36px; }
   .lien-scroll-wrap { flex-direction: row; align-items: center; justify-content: center; width: 100%; }
@@ -4273,6 +4288,14 @@ body.auth {
 }
 @keyframes dlgSpringIn { from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.92); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
 @keyframes sheetSlideUp { from { opacity: 0; transform: translate3d(0, 28px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+/* Touch Devices (Phones & Tablets): Prevent 3D Z-clipping & GPU Tile VRAM Eviction while keeping 100% visual quality */
+@media (hover: none), (pointer: coarse) {
+  body.has-modal-focus #view { transform: none; filter: none; will-change: auto; }
+  .card-interactive, .lacquer-hero-3d { transform-style: flat; will-change: auto; }
+  .tilt-pop { transform: none; }
+  .px-plane, .scroll-spin-ornament { will-change: auto; }
+}
 
 /* Low-FPS & Reduced-Motion Performance Discipline */
 .perf-lite .gold-beam-track::before, .perf-lite .dongson-spin-med, .perf-lite .dongson-spin-slow, .perf-lite .px-starfield, .perf-lite .timeline-silk::after { animation: none !important; }

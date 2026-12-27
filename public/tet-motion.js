@@ -331,7 +331,7 @@ export const SoundFX = (() => {
 
 // ---------- 120fps Delta-Normalized Two-Stage Golden Willow & Brocade Chrysanthemum Fireworks ----------
 export const FW = (() => {
-  let cv = null, ctx = null, raf = 0, prevT = 0, lastTrailAt = 0, sprBloom = null;
+  let cv = null, ctx = null, raf = 0, prevT = 0, lastTrailAt = 0, sprBloom = null, active = false;
   const rockets = [], sparks = [], trails = [], blooms = [];
   const PALETTE = ['#FCE9B8', '#E8BE67', '#FF785A', '#D12C35', '#FFFDF0', '#F5B841'];
 
@@ -348,8 +348,8 @@ export const FW = (() => {
     return c;
   }
   function resize() {
-    if (!cv) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!cv || !active) return;
+    const dpr = Math.min(COARSE() ? 1.5 : 2, window.devicePixelRatio || 1);
     cv.width = Math.floor(window.innerWidth * dpr);
     cv.height = Math.floor(window.innerHeight * dpr);
     cv.style.width = window.innerWidth + 'px';
@@ -365,13 +365,18 @@ export const FW = (() => {
       document.body.appendChild(cv);
     }
     ctx = cv.getContext('2d');
-    resize();
+    if (!active) { cv.style.display = 'none'; cv.width = 1; cv.height = 1; }
+    else resize();
     if (!cv._boundResize) {
       cv._boundResize = true;
       window.addEventListener('resize', resize, { passive: true });
     }
   }
-  function start() { if (!raf && !REDUCED()) { prevT = 0; raf = requestAnimationFrame(tick); } }
+  function start() {
+    if (REDUCED() || !cv) return;
+    if (!active) { active = true; cv.style.display = ''; resize(); }
+    if (!raf) { prevT = 0; raf = requestAnimationFrame(tick); }
+  }
   function burst(x, y, scale = 1, alphaScale = 1) {
     if (REDUCED() || !ctx) return;
     blooms.push({ x, y, r: 8 * scale, maxR: 72 * scale, life: 1, alpha: 0.42 * alphaScale });
@@ -477,7 +482,11 @@ export const FW = (() => {
     }
     ctx.restore();
     if (rockets.length || sparks.length || trails.length || blooms.length) raf = requestAnimationFrame(tick);
-    else { raf = 0; prevT = 0; ctx.clearRect(0, 0, window.innerWidth, window.innerHeight); }
+    else {
+      raf = 0; prevT = 0; active = false;
+      cv.style.display = 'none';
+      cv.width = 1; cv.height = 1;
+    }
   }
   return { init, burst, ambientBurst, rocket, trail };
 })();
@@ -983,19 +992,49 @@ export function openTetDialog(html, cls = '') {
       if (!inside) closeSmooth();
     }
   });
+  const vv = window.visualViewport;
+  const syncDlgVh = () => {
+    if (!d.isConnected) return;
+    if (window.innerWidth <= 640 && vv) d.style.setProperty('--dlg-vh', `${Math.max(260, Math.round(vv.height))}px`);
+    else d.style.removeProperty('--dlg-vh');
+  };
+  let focusScrollT = 0;
+  const onFocusIn = e => {
+    if (window.innerWidth > 640) return;
+    const inp = e.target?.closest?.('input, textarea, select');
+    if (!inp || !d.contains(inp)) return;
+    clearTimeout(focusScrollT);
+    focusScrollT = setTimeout(() => {
+      syncDlgVh();
+      try { inp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch {}
+    }, 190);
+  };
+  d.addEventListener('focusin', onFocusIn);
+  vv?.addEventListener('resize', syncDlgVh);
+  window.addEventListener('resize', syncDlgVh, { passive: true });
   d.addEventListener('cancel', e => { e.preventDefault(); closeSmooth(); });
   d.addEventListener('close', () => {
+    clearTimeout(focusScrollT);
+    vv?.removeEventListener('resize', syncDlgVh);
+    window.removeEventListener('resize', syncDlgVh);
     openDlgCount = Math.max(0, openDlgCount - 1);
     if (openDlgCount === 0) {
       document.body.style.overflow = '';
       document.body.classList.remove('has-modal-focus');
+      activeEnv3D?.setPaused?.(false);
+      loginEnv3D?.setPaused?.(false);
     }
     d.remove();
   });
   document.body.append(d);
+  if (openDlgCount === 0) {
+    activeEnv3D?.setPaused?.(true);
+    loginEnv3D?.setPaused?.(true);
+  }
   openDlgCount++;
   document.body.style.overflow = 'hidden';
   document.body.classList.add('has-modal-focus');
+  syncDlgVh();
   d.showModal();
   bindModalSheetDrag(d, closeSmooth);
   if (!COARSE()) bindMagnetic(d);
@@ -1292,9 +1331,16 @@ function bindScrollEngine() {
     activeEnv3D?.setScroll(pct, scrollVel);
     if (currentY < 620) activeMorph?.scrubProgress(pct);
 
-    if (heroEl && heroEl.isConnected && currentY < 560) {
-      const t = Math.max(0, Math.min(1, currentY / 460));
-      heroEl.style.transform = `perspective(1100px) translate3d(0, ${(t * 18).toFixed(1)}px, 0) scale(${(1 - t * 0.035).toFixed(3)})`;
+    const isTouch = COARSE();
+    if (heroEl && heroEl.isConnected) {
+      if (currentY <= 2) {
+        if (heroEl.style.transform) heroEl.style.transform = '';
+      } else if (currentY < 560) {
+        const t = Math.max(0, Math.min(1, currentY / 460));
+        heroEl.style.transform = isTouch
+          ? `translate3d(0, ${(t * 14).toFixed(1)}px, 0) scale(${(1 - t * 0.025).toFixed(3)})`
+          : `perspective(1100px) translate3d(0, ${(t * 18).toFixed(1)}px, 0) scale(${(1 - t * 0.035).toFixed(3)})`;
+      }
     }
     for (let i = 0; i < spinEls.length; i++) {
       if (spinEls[i].isConnected) spinEls[i].style.transform = `rotate(${(currentY * 0.45).toFixed(1)}deg)`;
@@ -1311,11 +1357,13 @@ function bindScrollEngine() {
         if (inv <= 0.004) {
           if (!unfoldSettled[i]) {
             unfoldSettled[i] = true;
-            unfoldEls[i].style.transform = 'perspective(1000px) translate3d(0, 0px, 0) rotateX(0deg) scale(1)';
+            unfoldEls[i].style.transform = '';
           }
         } else {
           unfoldSettled[i] = false;
-          unfoldEls[i].style.transform = `perspective(1000px) translate3d(0, ${(inv * 22).toFixed(1)}px, 0) rotateX(${(inv * 5.5).toFixed(2)}deg) scale(${(0.968 + enter * 0.032).toFixed(3)})`;
+          unfoldEls[i].style.transform = isTouch
+            ? `translate3d(0, ${(inv * 18).toFixed(1)}px, 0) scale(${(0.978 + enter * 0.022).toFixed(3)})`
+            : `perspective(1000px) translate3d(0, ${(inv * 22).toFixed(1)}px, 0) rotateX(${(inv * 5.5).toFixed(2)}deg) scale(${(0.968 + enter * 0.032).toFixed(3)})`;
         }
       }
     }

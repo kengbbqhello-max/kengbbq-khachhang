@@ -335,7 +335,8 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     const nh = Math.max(120, Math.min(window.innerHeight, Math.floor(r.height)));
     if (Math.abs(nw - w) <= 2 && Math.abs(nh - h) <= 2) return;
     w = nw; h = nh;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const isCoarse = window.matchMedia?.('(pointer: coarse)')?.matches;
+    dpr = Math.min(isCoarse ? 1.5 : 2, window.devicePixelRatio || 1);
     cv.width = Math.floor(w * dpr);
     cv.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -407,8 +408,9 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
   };
 
   const screenLanterns = [];
+  let paused = false;
   const tick = (now = performance.now()) => {
-    if (dead || !inView || document.hidden) { raf = 0; prevT = 0; return; }
+    if (dead || paused || !inView || document.hidden) { raf = 0; prevT = 0; return; }
     // Full native 120fps / 60fps smooth rAF (delta-normalized for consistent serene motion!)
     const step = prevT ? Math.min(2.4, (now - prevT) / 16.667) : 1;
     prevT = now;
@@ -503,7 +505,7 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
     raf = requestAnimationFrame(tick);
   };
 
-  const wake = () => { if (!dead && inView && !document.hidden && !raf && curLevel !== 'minimal') raf = requestAnimationFrame(tick); };
+  const wake = () => { if (!dead && !paused && inView && !document.hidden && !raf && curLevel !== 'minimal') raf = requestAnimationFrame(tick); };
 
   const onClick = e => {
     if (!interactive || e.target.closest?.('button, a, input, select')) return;
@@ -535,6 +537,14 @@ export function mount3DEnvironment(container, { level = 'cinema', interactive = 
   wake();
 
   return {
+    setPaused(p) {
+      paused = !!p;
+      if (paused) {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; prevT = 0; }
+      } else {
+        wake();
+      }
+    },
     setWind(vx, vy = 0) {
       windVx = Math.max(-2.5, Math.min(2.5, windVx + vx * 0.04));
       windVy = Math.max(-1.5, Math.min(1.5, windVy + vy * 0.03));
@@ -852,7 +862,7 @@ export function mount3DLionMascot(container, { compact = false, onCelebrate = nu
 // ============================================================================
 // 5. CONTEXTUAL BURST PARTICLES (Pre-Baked 2x Retina Sprites: 3D Hoa Mai + Embers)
 // ============================================================================
-let burstCv = null, burstCtx = null, burstRaf = 0, burstPrevT = 0;
+let burstCv = null, burstCtx = null, burstRaf = 0, burstPrevT = 0, burstActive = false;
 const burstItems = [];
 const burstSpriteCache = new Map();
 
@@ -885,27 +895,36 @@ function getBurstSprite(kind, color) {
   return c;
 }
 
+function resizeBurstCanvas() {
+  if (!burstCv || !burstCtx || !burstActive) return;
+  const isCoarse = window.matchMedia?.('(pointer: coarse)')?.matches;
+  const dpr = Math.min(isCoarse ? 1.5 : 2, window.devicePixelRatio || 1);
+  burstCv.width = Math.floor(window.innerWidth * dpr);
+  burstCv.height = Math.floor(window.innerHeight * dpr);
+  burstCv.style.width = window.innerWidth + 'px';
+  burstCv.style.height = window.innerHeight + 'px';
+  burstCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
 function ensureBurstCanvas() {
-  if (burstCv && burstCv.isConnected) return true;
-  burstCv = document.getElementById('cinemaBurstCanvas');
-  if (!burstCv) {
-    burstCv = document.createElement('canvas');
-    burstCv.id = 'cinemaBurstCanvas';
-    burstCv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(burstCv);
+  if (!burstCv || !burstCv.isConnected) {
+    burstCv = document.getElementById('cinemaBurstCanvas');
+    if (!burstCv) {
+      burstCv = document.createElement('canvas');
+      burstCv.id = 'cinemaBurstCanvas';
+      burstCv.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(burstCv);
+    }
+    burstCtx = burstCv.getContext('2d');
+    if (!burstCv._rs) { burstCv._rs = true; window.addEventListener('resize', resizeBurstCanvas, { passive: true }); }
   }
-  burstCtx = burstCv.getContext('2d');
-  const resize = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    burstCv.width = Math.floor(window.innerWidth * dpr);
-    burstCv.height = Math.floor(window.innerHeight * dpr);
-    burstCv.style.width = window.innerWidth + 'px';
-    burstCv.style.height = window.innerHeight + 'px';
-    burstCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  resize();
-  if (!burstCv._rs) { burstCv._rs = true; window.addEventListener('resize', resize, { passive: true }); }
-  return !!burstCtx;
+  if (!burstCtx) return false;
+  if (!burstActive) {
+    burstActive = true;
+    burstCv.style.display = '';
+    resizeBurstCanvas();
+  }
+  return true;
 }
 
 function tickBurst(now = performance.now()) {
@@ -931,7 +950,11 @@ function tickBurst(now = performance.now()) {
     burstCtx.restore();
   }
   if (burstItems.length) burstRaf = requestAnimationFrame(tickBurst);
-  else { burstRaf = 0; burstPrevT = 0; burstCtx.clearRect(0, 0, window.innerWidth, window.innerHeight); }
+  else {
+    burstRaf = 0; burstPrevT = 0; burstActive = false;
+    burstCv.style.display = 'none';
+    burstCv.width = 1; burstCv.height = 1;
+  }
 }
 
 export function emitMaiBurst(x, y, count = 14) {
