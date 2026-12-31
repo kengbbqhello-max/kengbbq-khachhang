@@ -18,7 +18,6 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
-    "@fontsource-variable/playfair-display": "^6.0.0",
     "esbuild": "^0.28.2"
   },
   "dependencies": {
